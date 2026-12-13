@@ -283,15 +283,19 @@ mcpServer.close();
   const badKind = await a.rest("profiles", { method: "POST", body: { name: "Vinyl", kind: "vinyl" } });
   check("an unknown kind is refused", badKind.status >= 400, `status ${badKind.status}`);
 
-  // P-33: feedback brand. Users can insert but not read feedback, so read back
-  // with the service key.
+  // P-33: feedback brand. Users may insert feedback but not read it, so the
+  // insert asks for nothing back (as ContactModal's does; asking for the row
+  // would be refused) and the check reads it back with the service key.
   const tag = `r5-${Date.now()}`;
-  await a.rest("feedback", { method: "POST", body: { email: TEST_A, message: `${tag} audiolib` } });
-  await a.rest("feedback", { method: "POST", body: { email: TEST_A, message: `${tag} storylib`, brand: "storylib" } });
+  const send = (body) => a.rest("feedback", { method: "POST", body, headers: { Prefer: "return=minimal" } });
+  const fbAudio = await send({ email: TEST_A, message: `${tag} audiolib` });
+  const fbStory = await send({ email: TEST_A, message: `${tag} storylib`, brand: "storylib" });
   const fb = await serviceRest(`feedback?message=like.${encodeURIComponent(tag)}*&select=message,brand&order=message`);
-  check("feedback brand", fb.length === 2 && fb[0].brand === null && fb[1].brand === "storylib", JSON.stringify(fb));
-  const badBrand = await a.rest("feedback", { method: "POST", body: { email: TEST_A, message: `${tag} x`, brand: "evil" } });
-  check("an unknown feedback brand is refused", badBrand.status >= 400, `status ${badBrand.status}`);
+  check("feedback brand", fbAudio.status === 201 && fbStory.status === 201 && fb.length === 2 && fb[0].brand === null && fb[1].brand === "storylib",
+    `statuses ${fbAudio.status}, ${fbStory.status}; ${JSON.stringify(fb)}`);
+  const badBrand = await send({ email: TEST_A, message: `${tag} x`, brand: "evil" });
+  check("an unknown feedback brand is refused by the check constraint", badBrand.status === 400 && /feedback_brand_check/.test(badBrand.data?.message ?? ""),
+    `status ${badBrand.status} ${badBrand.data?.message ?? ""}`);
   await serviceRest(`feedback?message=like.${encodeURIComponent(tag)}*`, { method: "DELETE" });
 
   // R5-04: the round trip again, on an ebook library

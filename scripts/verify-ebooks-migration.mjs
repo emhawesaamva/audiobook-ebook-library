@@ -6,7 +6,7 @@
 //
 // Against the local stack only. It records a hash of every existing row in the
 // tables the migration touches, applies the pending migrations
-// (supabase migration up --local), and then requires:
+// (supabase migration up), and then requires:
 //   - every existing row unchanged, apart from the new columns
 //   - every profile kind 'audiobook', every book page_count NULL, every
 //     feedback brand NULL
@@ -69,8 +69,8 @@ if (probe.ok) {
 const before = await snapshot();
 for (const [t, m] of Object.entries(before)) console.log(`before: ${m.size} ${t}`);
 
-console.log("\napplying pending migrations (supabase migration up --local)…");
-execFileSync("npx", ["supabase", "migration", "up", "--local"], { cwd: root, stdio: "inherit" });
+console.log("\napplying pending migrations (supabase migration up)…");
+execFileSync("npx", ["supabase", "migration", "up"], { cwd: root, stdio: "inherit" });
 
 const after = await snapshot();
 console.log("");

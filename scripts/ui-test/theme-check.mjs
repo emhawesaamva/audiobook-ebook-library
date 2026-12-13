@@ -79,30 +79,34 @@ async function seed() {
     if (!account) await new Promise((r) => setTimeout(r, 250));
   }
   if (!account) throw new Error("no accounts row for the theme-check user");
-  const [profile] = await rest("profiles", {
-    method: "POST", headers: { Prefer: "return=representation" },
-    body: { account_id: account.id, name: "Theme Shelf" },
-  });
-  const pid = profile.id;
-  const rows = [
-    { title: "Chip Read", status: "read" },
-    { title: "Chip Reading", status: "reading" },
-    { title: "Chip Want", status: "wanttoread" },
-    { title: "Chip Rec", status: "recommended" },
-    { title: "Chip Dnf", status: "dnf" },
-  ].map((b) => ({ ...b, author: "Theme Author", profile_id: pid }));
-  await rest("books", { method: "POST", body: rows });
-  const [header] = await rest("books", {
-    method: "POST", headers: { Prefer: "return=representation" },
-    body: { profile_id: pid, title: "Sparkline Saga", author: "Theme Author", is_series: true },
-  });
-  await rest("books", {
-    method: "POST",
-    body: [4.1, 3.6, 4.4].map((g, i) => ({
-      profile_id: pid, parent_id: header.id, title: `Saga ${i + 1}`, author: "Theme Author",
-      status: "read", series_position: i + 1, goodreads_rating: g,
-    })),
-  });
+  // One library per kind, same contents: each brand lists only its own kind
+  // (plan R5-02), so AudioLib shows the audiobook one and StoryLib the ebook one.
+  for (const kind of ["audiobook", "ebook"]) {
+    const [profile] = await rest("profiles", {
+      method: "POST", headers: { Prefer: "return=representation" },
+      body: { account_id: account.id, name: "Theme Shelf", kind },
+    });
+    const pid = profile.id;
+    const rows = [
+      { title: "Chip Read", status: "read" },
+      { title: "Chip Reading", status: "reading" },
+      { title: "Chip Want", status: "wanttoread" },
+      { title: "Chip Rec", status: "recommended" },
+      { title: "Chip Dnf", status: "dnf" },
+    ].map((b) => ({ ...b, author: "Theme Author", profile_id: pid }));
+    await rest("books", { method: "POST", body: rows });
+    const [header] = await rest("books", {
+      method: "POST", headers: { Prefer: "return=representation" },
+      body: { profile_id: pid, title: "Sparkline Saga", author: "Theme Author", is_series: true },
+    });
+    await rest("books", {
+      method: "POST",
+      body: [4.1, 3.6, 4.4].map((g, i) => ({
+        profile_id: pid, parent_id: header.id, title: `Saga ${i + 1}`, author: "Theme Author",
+        status: "read", series_position: i + 1, goodreads_rating: g,
+      })),
+    });
+  }
   // Keep the MCP promo card out of the way (it stores the book count it was dismissed at).
   await rest("user_settings", {
     method: "POST", headers: { Prefer: "resolution=merge-duplicates" },
