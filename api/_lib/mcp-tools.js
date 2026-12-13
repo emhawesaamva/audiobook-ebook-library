@@ -107,6 +107,24 @@ async function loadAllBooks(scope, { order = "created_at" } = {}) {
   }
 }
 
+// Is this library book the same as a catalogue volume? An ASIN match settles
+// it. Different ASINs don't rule it out — Audible lists several editions of one
+// book (Murderbot's Artificial Condition is both B07BFDDWXN and B0CK9HTFG5) and
+// keeps only one per position. Otherwise the titles must match AND the authors must not disagree,
+// because a match can move a book into a series and a short title ("Rapport",
+// "Run") is not enough on its own to do that. A missing author on either side
+// doesn't count as disagreement.
+function sameVolume(book, vol) {
+  if (book.asin && book.asin === vol.asin) return true;
+  const key = titleKey(book.title);
+  if (!key || key !== titleKey(vol.title)) return false;
+  const norm = (s) => (s ?? "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+  const a = norm(book.author), b = norm(vol.author);
+  if (!a || !b) return true;
+  const surname = (s) => s.split(" ").pop();
+  return a.includes(surname(b)) || b.includes(surname(a));
+}
+
 // ------------------------------------------------------- the taste profile
 
 // Everything the in-app recommender puts into its system prompt
@@ -144,12 +162,15 @@ export function buildTasteProfile(profile, rows, { maxTitles = 400 } = {}) {
     profile_name: profile.name,
     age_group: profile.age_group,
     guidance: audienceInstruction(profile.age_group) ?? ADULT_AUDIENCE_GUIDANCE,
-    loved_books: lovedBooks.map((b) => ({
+    // "Favourites" = marked loved OR rated 5★ — the in-app recommender's
+    // definition. Named apart from the app's Loved count (the flag alone), which
+    // is a different, smaller number.
+    favourites: lovedBooks.map((b) => ({
       title: b.title, author: b.author, rating: b.rating == null ? null : Number(b.rating),
       genre: b.genre, subgenre: b.subgenre,
     })),
-    loved_authors: lovedAuthors,
-    loved_genres: lovedGenres,
+    favourite_authors: lovedAuthors,
+    favourite_genres: lovedGenres,
     reading_now: readingNow.map((b) => ({
       title: b.title, author: b.author, progress_percent: b.progress_percent,
     })),
@@ -171,7 +192,7 @@ export function buildTasteProfile(profile, rows, { maxTitles = 400 } = {}) {
     counts: {
       total: rows.length,
       entries: nested.length,
-      loved: lovedBooks.length,
+      favourites: lovedBooks.length,
       finished: stats.finishedEver,
       hours_listened: Math.round(stats.minutesEver / 60),
     },
@@ -195,14 +216,14 @@ export function renderTasteBlock(p) {
   const join = (xs) => xs.join(" · ");
   const star = (r) => (r ? ` (${r}★)` : "");
 
-  if (p.loved_books.length) {
-    L.push(`LOVED (${p.loved_books.length}): ` +
-      join(p.loved_books.slice(0, 40).map((b) => `${b.title}${b.author ? ` — ${b.author}` : ""}${star(b.rating)}`)));
+  if (p.favourites.length) {
+    L.push(`FAVOURITES — loved or rated 5★ (${p.favourites.length}): ` +
+      join(p.favourites.slice(0, 40).map((b) => `${b.title}${b.author ? ` — ${b.author}` : ""}${star(b.rating)}`)));
   } else {
-    L.push("LOVED: not yet established");
+    L.push("FAVOURITES: not yet established");
   }
-  L.push(`LOVED AUTHORS: ${p.loved_authors.join(", ") || "not yet established"}`);
-  L.push(`ENJOYED GENRES: ${p.loved_genres.join(", ") || "not yet established — default to adult fiction"}`);
+  L.push(`FAVOURITE AUTHORS: ${p.favourite_authors.join(", ") || "not yet established"}`);
+  L.push(`ENJOYED GENRES: ${p.favourite_genres.join(", ") || "not yet established — default to adult fiction"}`);
   L.push(`LISTENING NOW: ${
     p.reading_now.map((b) => `${b.title}${b.author ? ` — ${b.author}` : ""}${b.progress_percent ? ` (${b.progress_percent}%)` : ""}`).join(" · ") || "nothing"
   }`);
@@ -314,13 +335,13 @@ export const TOOLS = [
     description:
       "Call this FIRST, before answering, whenever the listener asks what to read or listen to next, " +
       "asks for a recommendation, asks for something 'like X', or describes a mood they want matched. " +
-      "Returns their listening profile as a ready-to-use prompt block: loved books and authors, genres, " +
+      "Returns their listening profile as a ready-to-use prompt block: favourite books (loved or rated 5★) and authors, genres, " +
       "what they are listening to now, what they abandoned, and every title they already own (never " +
       "recommend those). This server does no inference — reason from this block yourself.",
     inputSchema: {
       type: "object",
       properties: {
-        max_titles: { type: "integer", minimum: 50, maximum: 2000, description: "Cap on the owned-titles exclusion list. Default 400." },
+        max_titles: { type: "integer", minimum: 50, maximum: 2000, description: "Caps only the already-owned exclusion list (exclude_titles), and even that keeps every favourite, so it can run over. The favourites list itself is never capped. Default 400." },
         format: { type: "string", enum: ["prompt", "data", "both"], description: "Default 'both'." },
       },
     },
@@ -675,7 +696,9 @@ export const TOOLS = [
           if (state.libby_state === "wait") anyWait = true;
           results[i] = {
             title: b.title, author: b.author ?? null,
-            owned: !!avail?.owned, available: !!avail?.available,
+            // Whether the public library has a copy to lend — NOT whether it is
+            // on the listener's shelf (that is search_catalog's in_library).
+            library_owns: !!avail?.owned, available: !!avail?.available,
             wait_days: avail?.waitDays ?? null, holds: avail?.holds ?? 0, copies: avail?.copies ?? 0,
             libby_state: state.libby_state,
             audible_url: audibleSearchUrl(b, tag),
@@ -789,6 +812,13 @@ export const TOOLS = [
     async handler(scope, args) {
       scope.assertWritable();
       const todayStr = resolveToday(args);
+      // Shape every volume before writing anything, so a bad volume fails the
+      // call with nothing saved.
+      const shapedVolumes = [];
+      for (const [i, v] of (args.volumes ?? []).slice(0, MAX_BULK).entries()) {
+        const shaped = await shapeBook(scope, v, { todayStr });
+        shapedVolumes.push({ ...shaped, is_series: false, series_position: shaped.series_position ?? i + 1 });
+      }
       const [header] = await scope.insertBooks([
         cleanBookFields({
           title: args.title, author: args.author, genre: args.genre, subgenre: args.subgenre,
@@ -796,13 +826,15 @@ export const TOOLS = [
         }),
       ]);
       let volumes = [];
-      if (args.volumes?.length) {
-        const rows = [];
-        for (const [i, v] of args.volumes.slice(0, MAX_BULK).entries()) {
-          const shaped = await shapeBook(scope, v, { todayStr });
-          rows.push({ ...shaped, parent_id: header.id, is_series: false, series_position: shaped.series_position ?? i + 1 });
+      if (shapedVolumes.length) {
+        try {
+          volumes = await scope.insertBooks(shapedVolumes.map((r) => ({ ...r, parent_id: header.id })));
+        } catch (e) {
+          // The volumes went in as one insert, so none were saved: take the
+          // header back out rather than leave an empty series behind.
+          await scope.deleteBook(header.id).catch(() => {});
+          throw e;
         }
-        volumes = await scope.insertBooks(rows);
       }
       return { series: summarise(header), volumes: volumes.map(summarise) };
     },
@@ -811,7 +843,10 @@ export const TOOLS = [
   {
     name: "add_series_volumes",
     write: true,
-    description: "Add volumes to an existing series. With fetch_missing, looks the series up in Audible and adds whatever volumes the library doesn't have yet, as 'want to listen'.",
+    description:
+      "Add volumes to an existing series. With fetch_missing, looks the series up in Audible and adds whatever volumes the library " +
+      "doesn't have yet, as 'want to listen'. A volume already in the library as a standalone book is moved into the series instead " +
+      "(its status and rating kept); one that belongs to another series is left there and listed in in_other_series.",
     inputSchema: {
       type: "object", required: ["series_id"],
       properties: {
@@ -827,10 +862,13 @@ export const TOOLS = [
       const todayStr = resolveToday(args);
       const header = await scope.getBook(args.series_id);
       if (!header.is_series) throw new McpScopeError("That book is not a series header");
-      const existing = (await loadAllBooks(scope, { order: "series_position" })).filter((b) => b.parent_id === header.id);
+      const library = await loadAllBooks(scope, { order: "series_position" });
+      const existing = library.filter((b) => b.parent_id === header.id);
 
       let incoming = args.volumes ?? [];
       let skipped = 0;
+      const moved = [];
+      const inOtherSeries = [];
       if (args.fetch_missing) {
         let asin = args.series_asin;
         if (!asin) {
@@ -839,10 +877,26 @@ export const TOOLS = [
         }
         if (!asin) throw new McpScopeError("Couldn't find that series in the catalogue — pass series_asin from a search_catalog result");
         const { volumes } = await seriesVolumes(asin);
-        const haveTitles = new Set(existing.map((b) => titleKey(b.title)));
-        const haveAsins = new Set(existing.map((b) => b.asin).filter(Boolean));
-        const fresh = (volumes ?? []).filter((v) => !haveTitles.has(titleKey(v.title)) && !haveAsins.has(v.asin));
-        skipped = (volumes ?? []).length - fresh.length;
+
+        // "Doesn't have yet" means anywhere in the library, not just in this
+        // series. A copy already here is skipped; a standalone copy is moved
+        // into the series (status, rating and dates untouched); a copy that is
+        // a volume of some other series stays put and is reported, since moving
+        // it would take it out of that series.
+        const headersById = new Map(library.filter((b) => b.is_series).map((b) => [b.id, b]));
+        const taken = new Set();
+        const fresh = [];
+        for (const v of volumes ?? []) {
+          const copy = library.find((b) => !b.is_series && !taken.has(b.id) && sameVolume(b, v));
+          if (!copy) { fresh.push(v); continue; }
+          taken.add(copy.id);
+          if (copy.parent_id === header.id) skipped++;
+          else if (copy.parent_id) inOtherSeries.push({ title: copy.title, book_id: copy.id, series: headersById.get(copy.parent_id)?.title ?? null });
+          else {
+            const patched = await scope.patchBook(copy.id, { parent_id: header.id, series_position: v.position ?? copy.series_position ?? null });
+            moved.push(summarise(patched));
+          }
+        }
         incoming = fresh.map((v) => ({
           title: v.title, author: v.author, narrator: v.narrator, year: v.year,
           duration_minutes: v.duration_minutes, cover_url: v.cover_url, asin: v.asin,
@@ -853,14 +907,17 @@ export const TOOLS = [
         }));
       }
 
-      if (!incoming.length) return { added: 0, skipped, volumes: [], note: "Nothing new to add — the library already has every volume." };
+      const report = { skipped, moved, in_other_series: inOtherSeries };
+      if (!incoming.length) {
+        return { added: 0, ...report, volumes: [], note: "Nothing new to add — the library already has every volume." };
+      }
       const rows = [];
       for (const [i, v] of incoming.slice(0, MAX_BULK).entries()) {
         const shaped = await shapeBook(scope, v, { todayStr });
         rows.push({ ...shaped, parent_id: header.id, is_series: false, series_position: shaped.series_position ?? existing.length + i + 1 });
       }
       const added = await scope.insertBooks(rows);
-      return { added: added.length, skipped, volumes: added.map(summarise) };
+      return { added: added.length, ...report, volumes: added.map(summarise) };
     },
   },
 
@@ -997,6 +1054,9 @@ export const TOOLS = [
       return {
         book: summarise(updated), reread_count: updated.reread_count, dated_entry_logged: logged,
         listened_minutes: listenedMinutes(updated),
+        ...(updated.status !== "read" && {
+          note: `listened_minutes counts finished books only. This one is '${updated.status}', so it shows 0 until it is marked finished.`,
+        }),
       };
     },
   },

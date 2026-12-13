@@ -2,7 +2,7 @@
   "tools": [
     {
       "name": "get_taste_profile",
-      "description": "Call this FIRST, before answering, whenever the listener asks what to read or listen to next, asks for a recommendation, asks for something 'like X', or describes a mood they want matched. Returns their listening profile as a ready-to-use prompt block: loved books and authors, genres, what they are listening to now, what they abandoned, and every title they already own (never recommend those). This server does no inference — reason from this block yourself.",
+      "description": "Call this FIRST, before answering, whenever the listener asks what to read or listen to next, asks for a recommendation, asks for something 'like X', or describes a mood they want matched. Returns their listening profile as a ready-to-use prompt block: favourite books (loved or rated 5★) and authors, genres, what they are listening to now, what they abandoned, and every title they already own (never recommend those). This server does no inference — reason from this block yourself.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -10,7 +10,7 @@
             "type": "integer",
             "minimum": 50,
             "maximum": 2000,
-            "description": "Cap on the owned-titles exclusion list. Default 400."
+            "description": "Caps only the already-owned exclusion list (exclude_titles), and even that keeps every favourite, so it can run over. The favourites list itself is never capped. Default 400."
           },
           "format": {
             "type": "string",
@@ -740,7 +740,7 @@
     },
     {
       "name": "add_series_volumes",
-      "description": "Add volumes to an existing series. With fetch_missing, looks the series up in Audible and adds whatever volumes the library doesn't have yet, as 'want to listen'.",
+      "description": "Add volumes to an existing series. With fetch_missing, looks the series up in Audible and adds whatever volumes the library doesn't have yet, as 'want to listen'. A volume already in the library as a standalone book is moved into the series instead (its status and rating kept); one that belongs to another series is left there and listed in in_other_series.",
       "inputSchema": {
         "type": "object",
         "properties": {

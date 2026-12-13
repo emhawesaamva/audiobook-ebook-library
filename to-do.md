@@ -1,6 +1,6 @@
 # To-do
 
-Last reviewed: 2026-08-18.
+Last reviewed: 2026-12-13.
 
 ---
 
@@ -22,17 +22,52 @@ Kindle test and the Libby check.
 - [ ] **Libby export check** (F-13). Export a real Libby timeline as JSON and as
       a spreadsheet, and note what the ebook entries say about format (the
       `cover.format` value, and any CSV column that shows it).
-- [ ] **Export today's auth emails** from Supabase → Auth → Email templates into
-      `supabase/templates/audiolib/` (F-06 step 0). Needed for R0.
+- [x] **Export today's auth emails** into `supabase/templates/audiolib/`
+      (F-06 step 0). Done in R0 (#51).
 - [ ] **Confirm or reverse two calls** made for you:
       - RA-1: unknown pages on audiolib.io stay "not found" after StoryLib launches.
       - RA-2: StoryLib's Admin keeps the shared settings (sign-ups, affiliate tag,
         model) with copy saying they apply to both apps. The alternative is to
         hide them on StoryLib.
 - [ ] **Optional:** an independent review of the plan as revised in PR #44.
+- [ ] **R5 migration to production** (PR #63, draft until this is done):
+      confirm the `profiles` constraint name on production, run
+      `npm run db:clone-prod` then `node scripts/verify-ebooks-migration.mjs`
+      locally, then apply `supabase/migrations/20261213000000_ebooks.sql` to
+      "Library". Only then merge #63.
 
 Later owner tasks (domain, Supabase and Google sign-in settings, Amazon
 Associates, branch protection) are in the plan's Part F, tied to R0, R6 and R8.
+
+***
+
+## 0.5 MCP / live-site bug triage (2026-12-13)
+
+Observations from testing the MCP connector and the live site. Each item was
+checked against the code and, where possible, reproduced on the local stack.
+
+| # | Item | Outcome |
+|---|---|---|
+| 1 | `create_series` / `add_books` fail on mixed statuses | Fixed, #52 |
+| 2 | Failed `create_series` leaves an empty header | Fixed, #52 |
+| 3 | `fetch_missing` duplicates owned books | Fixed, #52 (standalones are moved in; other series' volumes reported) |
+| 4 | Series positions are list order (Rapport #3, not #2.5) | Fixed, #52 |
+| 5 | Project Hail Mary "absent" on Libby | Not a bug: Fairfax and DC have only the English ebook and a Spanish audiobook |
+| 6 | `owned` disagrees with `in_library` | Renamed `library_owns`, #53 |
+| 7 | Header, Stats and API counts differ | Header now counts books, #55 |
+| 8 | `max_titles` didn't cap the output | Description corrected, #53 (favourites are deliberately uncapped) |
+| 9 | Taste profile "loved" ≠ app Loved | Renamed `favourites` (loved or 5★), #53 |
+| 10 | `log_reread` → 0 minutes | Correct for an unfinished book. Note added, #53 |
+| 11 | Short title-match keys | Not a bug (exact key equality). Guard test added |
+| 12 | Recommend slow, 1 result | Prompt now lists owned titles and asks for 6, #56. Latency is one Sonnet call, unchanged |
+| 13 | Up Next tab overlaps first card | Fixed, #54 (overlapped at every width ≥ 640px) |
+| 14 | Audible links are searches | Intended. Em chose to keep search links |
+| 15–17 | Duplicate Old Man's War, queue starting at 2, holds on finished/DNF | Em's data, left alone. The queue gap is cosmetic: removal doesn't renumber, and order is unaffected |
+
+### Not yet covered by e2e (from the triage)
+- Deleting a book from the site UI
+- Import screens
+- Changing a library's age group
 
 ***
 
