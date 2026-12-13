@@ -11,7 +11,9 @@ LOVED AUTHORS: Andy Weir, Richard Osman
 ENJOYED GENRES: Hard SF, Mystery
 READING NOW: Piranesi
 
-Only recommend real, well-known audiobooks you are confident exist.
+ALREADY OWNED — never recommend any of these: Project Hail Mary · The Thursday Murder Club · Caliban's War · Leviathan Wakes · Dune · Piranesi · The Expanse
+
+Only recommend real, well-known audiobooks you are confident exist. Give 6 recommendations unless the request asks for a different number.
 
 Return JSON only, no markdown:
 {"headline":"one short, punchy, enthusiastic sentence reacting to what they asked for — make them excited to scroll; no emoji","recommendations":[{"title":"","author":"","year":"","why":"one direct line","similarity":"most like: [title]","genre":"Science Fiction","subgenre":""}],"note":""}
