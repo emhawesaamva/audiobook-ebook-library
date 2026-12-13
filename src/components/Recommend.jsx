@@ -9,6 +9,8 @@ import { searchBooks, resultToBook, libbyAvailability } from "../lib/metadata.js
 import { flattenBooks, libbySearchUrl, sameTitle, audibleSearchUrl } from "../lib/bookUtils.js";
 import { suggestedHoldWeeks } from "../lib/libbyStatus.js";
 import { BookOpen, Plus } from "lucide-react";
+import { useBrand } from "../kinds/BrandContext.jsx";
+import { recommendationFields } from "../brand/index.js";
 
 // Shown when the user clicks a Libby badge without a library code configured.
 function LibbySetupDialog({ book, onSave, onClose }) {
@@ -63,13 +65,14 @@ function LibbyBadge({ status, book, libbyKey, onHold }) {
   if (status.available)
     return <a href={href} target="_blank" rel="noopener noreferrer" onClick={click} className={`${base} bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-950 dark:text-emerald-400 dark:hover:bg-emerald-900`}>LIBBY ✓ AVAILABLE</a>;
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" onClick={click} className={`${base} bg-sky-100 text-sky-700 hover:bg-sky-200 dark:bg-sky-950 dark:text-sky-400 dark:hover:bg-sky-900`}>
+    <a href={href} target="_blank" rel="noopener noreferrer" onClick={click} className={`${base} bg-info-100 text-info-700 hover:bg-info-200 dark:bg-info-950 dark:text-info-400 dark:hover:bg-info-900`}>
       LIBBY · {status.waitDays != null ? `~${status.waitDays}d wait` : `${status.holds} holds`}
     </a>
   );
 }
 
 export default function Recommend({ books, profileName, ageGroup, model, libbyKey, affiliateTag, onLibbyKeyChange, onAdd, onLibbyHold, onToast }) {
+  const brand = useBrand();
   const [q, setQ] = useState("");
   const [res, setRes] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -166,7 +169,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
         genre: r.genre || "Science Fiction",
         subgenre: r.subgenre || "",
         status: "wanttoread",
-        recommended_by: "AudioLib",
+        ...recommendationFields(brand),
         year: r.year ? Number(r.year) : null,
         ...enriched,
         title: enriched.title || r.title, // prefer canonical metadata title
@@ -243,7 +246,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
               ) : (
                 <button
                   onClick={() => setLibbySetup(r)}
-                  className="shrink-0 cursor-pointer rounded-md bg-sky-100 px-2.5 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-200 dark:bg-sky-950 dark:text-sky-400 dark:hover:bg-sky-900"
+                  className="shrink-0 cursor-pointer rounded-md bg-info-100 px-2.5 py-1.5 text-xs font-bold text-info-700 hover:bg-info-200 dark:bg-info-950 dark:text-info-400 dark:hover:bg-info-900"
                 >
                   LIBBY ↗
                 </button>

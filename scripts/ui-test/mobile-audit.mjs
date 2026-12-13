@@ -24,6 +24,9 @@ const MOBILE_CSV_PATH = path.join(FIXTURES, 'mobile-unknown.csv');
 writeFileSync(MOBILE_CSV_PATH, MOBILE_CSV);
 
 const BASE = process.env.UI_TEST_BASE || 'http://localhost:5173';
+// UI_TEST_BRAND=storylib runs the audit as StoryLib (plan R1-04): the first
+// navigation carries ?app=<brand>, which the app remembers for the tab.
+const FIRST_QUERY = process.env.UI_TEST_BRAND ? `?app=${encodeURIComponent(process.env.UI_TEST_BRAND)}` : '';
 const EMAIL = 'mobile-test@library-integration.test';
 const PASSWORD = 'mobile-test-1234';
 const T = 30000;
@@ -310,7 +313,7 @@ await ensureTestAccount();
 // ---------- 1. login ----------
 await step('01-login-page', async () => {
   // Signed-out visitors get the marketing landing page; /signin deep-links to the form.
-  await page.goto(BASE + '/signin', { waitUntil: 'domcontentloaded' });
+  await page.goto(BASE + '/signin' + FIRST_QUERY, { waitUntil: 'domcontentloaded' });
   await page.locator('input[type="email"]').waitFor({ state: 'visible' });
   await shot('01-login');
   await overflowCheck('login');

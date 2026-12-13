@@ -29,6 +29,11 @@ mkdirSync(SHOTS, { recursive: true });
 mkdirSync(FIXTURES, { recursive: true });
 
 const BASE = process.env.UI_TEST_BASE || "http://localhost:5173";
+// UI_TEST_BRAND=storylib runs the suite as StoryLib (plan R1-04): the first
+// navigation carries ?app=<brand>, which the app remembers for the tab.
+const BRAND = process.env.UI_TEST_BRAND || "audiolib";
+const FIRST_URL = process.env.UI_TEST_BRAND ? `${BASE}/?app=${encodeURIComponent(BRAND)}` : BASE;
+const BRAND_NAME = { audiolib: "AudioLib", storylib: "StoryLib" }[BRAND] ?? BRAND;
 const EMAIL = "coverage-test@library-integration.test";
 const PASSWORD = "coverage-test-1234";
 const STUB = process.env.USE_REAL_AI !== "1";
@@ -203,8 +208,8 @@ try {
 
   // ---------- AUTH ----------
   await step("landing-page", async () => {
-    await page.goto(BASE, { waitUntil: "domcontentloaded" });
-    if (!(await page.getByText("AudioLib").first().isVisible())) throw new Error("landing brand not shown");
+    await page.goto(FIRST_URL, { waitUntil: "domcontentloaded" });
+    if (!(await page.getByText(BRAND_NAME).first().isVisible())) throw new Error("landing brand not shown");
   });
 
   await step("signup-form-renders", async () => {
@@ -838,6 +843,33 @@ try {
     await page.locator('button[aria-label="Settings"]').click();
     await page.getByRole("button", { name: "Sign out" }).click();
     await page.locator("input[type=email]").waitFor({ state: "visible", timeout: 15000 });
+  });
+
+  // Appended (plan R0-02: new steps go at the end). The brand class must be on
+  // <html> by the first animation frame, so StoryLib never flashes amber. Its
+  // own context: this suite closes any tab opened in the main one, and a fresh
+  // tab starts with empty sessionStorage, so the override can't leak between
+  // the two loads.
+  await step("first-paint-brand", async () => {
+    const firstPaintClasses = async (url) => {
+      const c = await browser.newContext();
+      try {
+        const p = await c.newPage();
+        await p.addInitScript(() => {
+          requestAnimationFrame(() => { window.__firstPaintClass = document.documentElement.className; });
+        });
+        await p.goto(url, { waitUntil: "load" });
+        await p.waitForFunction(() => window.__firstPaintClass !== undefined);
+        return (await p.evaluate(() => window.__firstPaintClass)).split(/\s+/).filter(Boolean);
+      } finally {
+        await c.close();
+      }
+    };
+    const story = await firstPaintClasses(`${BASE}/?app=storylib`);
+    if (!story.includes("brand-storylib")) throw new Error(`?app=storylib first paint: [${story}]`);
+    const audio = await firstPaintClasses(`${BASE}/`);
+    const brands = audio.filter((x) => x.startsWith("brand-"));
+    if (brands.join() !== "brand-audiolib") throw new Error(`/ first paint brand classes: [${brands}]`);
   });
 } catch (e) {
   fatal = e;

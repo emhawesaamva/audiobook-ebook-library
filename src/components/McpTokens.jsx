@@ -12,8 +12,8 @@ import { useState, useEffect } from "react";
 import { listMcpTokens, createMcpToken, revokeMcpToken } from "../lib/db.js";
 import { btnSecondary, btnDanger, inputCls, selectCls, selectArrowStyle, labelCls, Spinner, ConfirmRow, pillToggle } from "./shared.jsx";
 import { Copy, Check, Plug } from "lucide-react";
+import { useBrand } from "../kinds/BrandContext.jsx";
 
-const MCP_URL = "https://audiolib.io/api/mcp";
 
 const EXPIRY_OPTIONS = [
   { value: "365", label: "1 year" },
@@ -50,6 +50,7 @@ function CopyButton({ value, label = "Copy" }) {
 }
 
 export default function McpTokens({ profile, onToast }) {
+  const MCP_URL = useBrand().mcpUrl;
   const [tokens, setTokens] = useState(null);
   const [name, setName] = useState("");
   const [expiry, setExpiry] = useState("365");

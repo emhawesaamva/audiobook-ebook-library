@@ -75,7 +75,7 @@ AudioLib's side of every row is proven by INV-1 (the `invariance` CI job and
 | P-21 | Card view (no narrator line; length in pages; blue heart and chips) | R6 | R3 | `test:test/components/BookCard.test.jsx › P-21 card view`; `e2e:view-toggles` | |
 | P-22 | Cover tile view | R6 | | `e2e:view-toggles` | |
 | P-23 | List row view (no narrator column; length in pages) | R6 | R3 | `test:test/components/BookCard.test.jsx › P-23 list row` | |
-| P-24 | Status chip colours | R1 | | `script:scripts/ui-test/theme-check.mjs › chip colours` | |
+| P-24 | Status chip colours | R1 | | `script:scripts/ui-test/theme-check.mjs › chip colours` | done |
 | P-25 | Libby chip: hold / available / wait / absent ("Kindle only") | R6 | | `test:test/libbyStatus.test.js › P-25 libbyBadge` | |
 | P-26 | Card action menu (Kindle link, `Tablet` icon) | R6 | R2 | `e2e:card-menu-switches-between-cards`; `e2e:hold-from-the-card-menu` | |
 | P-27 | Read-only menu on the shared page | R6 | | `e2e:share-signed-out` | |
@@ -101,7 +101,7 @@ AudioLib's side of every row is proven by INV-1 (the `invariance` CI job and
 | P-42 | More details (Pages input) | R6 | R3 | `test:test/components/BookForm.test.jsx › P-42 more details` | |
 | P-43 | Save / Add / Done / Create Series; "add another" | R6 | | `e2e:add-book-want`; `e2e:add-book-with-details-and-rating` | |
 | P-44 | Series modal | R6 | | `e2e:series-grouped-from-import` | |
-| P-45 | Crowd-ratings sparkline colour | R1 | | `script:scripts/ui-test/theme-check.mjs › sparkline colour` | |
+| P-45 | Crowd-ratings sparkline colour | R1 | | `script:scripts/ui-test/theme-check.mjs › sparkline colour` | done |
 | P-46 | Series volume rows (Kindle link) | R6 | | `e2e:series-volume-hold-prompt-sits-above-the-series-panel` | |
 | P-47 | "Fetch missing volumes" | R6 | R4 | `e2e:series-fetch-missing` | |
 
@@ -207,7 +207,7 @@ AudioLib's side of every row is proven by INV-1 (the `invariance` CI job and
 | P-108 | Rejected recommendations | R5 | | `script:scripts/test-integration.js › rejected insert` | |
 | P-109 | Series grouping on import (ebook series ids) | R6 | R4 | `test:test/importBooks.test.js › P-109 ebook series ids` | |
 | P-110 | Stale-response guard on library switch | R0 | | `e2e:rapid-library-switch` | |
-| P-111 | Theme, size and brand class before first paint | R1 | | `e2e:first-paint-brand` | |
+| P-111 | Theme, size and brand class before first paint | R1 | | `e2e:first-paint-brand` | done |
 | P-112 | Library names unique per account and kind | R5 | | `script:scripts/test-integration.js › library name unique per kind` | |
 | P-113 | Crowd thresholds (`config.crowd`) | R3 | R4 | `test:test/crowd.test.js › P-113 crowd thresholds` | |
 

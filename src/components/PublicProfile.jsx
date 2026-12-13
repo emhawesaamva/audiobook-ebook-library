@@ -16,6 +16,7 @@ import {
   Library, X, Check, Grid3x3, LayoutGrid, List,
   Headphones, BookOpen, Plus, BarChart3,
 } from "lucide-react";
+import { useBrand } from "../kinds/BrandContext.jsx";
 
 const anonClient = createClient(
   import.meta.env.VITE_SUPABASE_URL,
@@ -172,7 +173,7 @@ function AddToLibraryDialog({ book, profiles, onConfirm, onClose }) {
           {profiles.map((p) => (
             <label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-zinc-200 px-3 py-2.5 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800">
               <input type="radio" name="profile" value={p.id} checked={picked === p.id}
-                onChange={() => setPicked(p.id)} className="accent-amber-500" />
+                onChange={() => setPicked(p.id)} className="accent-accent-500" />
               <span className="flex-1 text-sm font-medium">{p.name}</span>
               {picked === p.id && <Check className="h-4 w-4 text-accent-600" />}
             </label>
@@ -194,6 +195,7 @@ function AddToLibraryDialog({ book, profiles, onConfirm, onClose }) {
 }
 
 export default function PublicProfile({ profileId }) {
+  const brand = useBrand();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -349,7 +351,7 @@ export default function PublicProfile({ profileId }) {
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-500 shadow-sm">
               <Headphones className="h-4 w-4 text-zinc-900" />
             </span>
-            <span className="hidden sm:inline">AudioLib<span className="text-accent-600">.io</span></span>
+            <span className="hidden sm:inline">{brand.name}<span className="text-accent-600">{brand.tld}</span></span>
           </a>
           <div className="hidden h-4 w-px bg-zinc-200 dark:bg-zinc-700 sm:block" />
           <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -466,7 +468,7 @@ export default function PublicProfile({ profileId }) {
 
       {affiliateTag && (
         <footer className="mt-8 pb-6 text-center text-xs text-zinc-400 dark:text-zinc-600 px-4">
-          As an Amazon Associate, AudioLib.io earns from qualifying purchases.
+          {brand.affiliateDisclosure}
         </footer>
       )}
 
