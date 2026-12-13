@@ -1,22 +1,27 @@
 // Browser client for the metadata proxy (api/metadata.js in prod,
 // Vite middleware in dev — same handler).
+//
+// kind (plan R4-01): which catalogue to ask. Audiobook requests carry no
+// kind, so AudioLib's URLs are exactly what they were; the server reads a
+// missing kind as "audiobook".
+const kindParam = (kind) => (kind && kind !== "audiobook" ? `&kind=${encodeURIComponent(kind)}` : "");
 
-export async function searchBooks(q, limit = 8) {
-  const r = await fetch(`/api/metadata?q=${encodeURIComponent(q)}&limit=${limit}`);
+export async function searchBooks(q, limit = 8, kind = "audiobook") {
+  const r = await fetch(`/api/metadata?q=${encodeURIComponent(q)}&limit=${limit}${kindParam(kind)}`);
   if (!r.ok) throw new Error("Metadata search failed");
   return r.json();
 }
 
-export async function libbyAvailability(libraryKey, title, author) {
+export async function libbyAvailability(libraryKey, title, author, kind = "audiobook") {
   const r = await fetch(
-    `/api/metadata?libby=${encodeURIComponent(libraryKey)}&q=${encodeURIComponent(title)}&author=${encodeURIComponent(author ?? "")}`
+    `/api/metadata?libby=${encodeURIComponent(libraryKey)}&q=${encodeURIComponent(title)}&author=${encodeURIComponent(author ?? "")}${kindParam(kind)}`
   );
   if (!r.ok) throw new Error("Availability check failed");
   return r.json();
 }
 
-export async function seriesVolumes(seriesAsin) {
-  const r = await fetch(`/api/metadata?series=${encodeURIComponent(seriesAsin)}`);
+export async function seriesVolumes(seriesAsin, kind = "audiobook") {
+  const r = await fetch(`/api/metadata?series=${encodeURIComponent(seriesAsin)}${kindParam(kind)}`);
   if (!r.ok) throw new Error("Series lookup failed");
   return r.json();
 }

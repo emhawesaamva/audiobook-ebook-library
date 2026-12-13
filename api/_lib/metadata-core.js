@@ -257,12 +257,27 @@ const CACHE_CATALOGUE = "public, max-age=3600";
 const CACHE_AVAILABILITY = "public, max-age=60";
 
 // Connect/Vercel-compatible request handler.
+const KINDS_KNOWN = new Set(["audiobook", "ebook"]);
+const KINDS_SERVED = new Set(["audiobook"]);
+
 export async function handleMetadataRequest(req, res) {
   try {
     const url = new URL(req.url, "http://x");
     const q = url.searchParams.get("q");
     const series = url.searchParams.get("series");
     const libby = url.searchParams.get("libby");
+    // kind (plan R4-01): missing means audiobook, which is every client from
+    // before StoryLib, with no change in behaviour. The ebook catalogue
+    // arrives in R4-02; until then an ebook request says so rather than
+    // quietly answering with audiobooks.
+    const kind = url.searchParams.get("kind") ?? "audiobook";
+    if (!KINDS_SERVED.has(kind)) {
+      res.statusCode = KINDS_KNOWN.has(kind) ? 501 : 400;
+      res.setHeader("Content-Type", "application/json");
+      res.setHeader("Cache-Control", "no-store");
+      res.end(JSON.stringify({ error: KINDS_KNOWN.has(kind) ? `No ${kind} catalogue yet` : `Unknown kind: ${kind}` }));
+      return;
+    }
     let payload;
     let cache = CACHE_CATALOGUE;
     if (libby && q) {

@@ -434,3 +434,48 @@ test("errors and bad requests are never cached", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+// ---- kind (plan R4-01) ----
+
+test("an explicit kind=audiobook behaves exactly as no kind", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ products: [{ asin: "X", title: "Dune", authors: [], narrators: [] }] }) });
+    const a = fakeRes(), b = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?q=dune"), a);
+    await handleMetadataRequest(fakeReq("/api/metadata?q=dune&kind=audiobook"), b);
+    assert.deepEqual(b.json, a.json);
+    assert.equal(b.headers["Cache-Control"], a.headers["Cache-Control"]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("an unknown kind is a 400 and never reaches a catalogue", async () => {
+  const realFetch = globalThis.fetch;
+  let called = false;
+  try {
+    globalThis.fetch = async () => { called = true; return { ok: true, json: async () => ({}) }; };
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?q=dune&kind=vinyl"), res);
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.headers["Cache-Control"], "no-store");
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("an ebook request says there's no ebook catalogue yet rather than answering with audiobooks", async () => {
+  const realFetch = globalThis.fetch;
+  let called = false;
+  try {
+    globalThis.fetch = async () => { called = true; return { ok: true, json: async () => ({}) }; };
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?q=dune&kind=ebook"), res);
+    assert.equal(res.statusCode, 501);
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
