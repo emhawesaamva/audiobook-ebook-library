@@ -7,6 +7,7 @@ import {
   BookOpen, ArrowRight, Moon, Sun, Plug, MessageSquare, Wand2,
 } from "lucide-react";
 import { btnPrimary, btnSecondary, Stars, StatusChip, Cover } from "./shared.jsx";
+import { useBrand } from "../kinds/BrandContext.jsx";
 
 const FEATURES = [
   {
@@ -62,13 +63,14 @@ const STEPS = [
 ];
 
 function Logo({ className = "" }) {
+  const brand = useBrand();
   return (
     <span className={`flex items-center gap-2 ${className}`}>
       <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-500 shadow-sm">
         <Headphones className="h-5 w-5 text-zinc-900" />
       </span>
       <span className="text-lg font-bold">
-        AudioLib<span className="text-accent-600">.io</span>
+        {brand.name}<span className="text-accent-600">{brand.tld}</span>
       </span>
     </span>
   );
@@ -98,6 +100,7 @@ const SHELF = [
 
 // A static, decorative "peek at the app" built from real cover art + design tokens.
 function AppMockup() {
+  const brand = useBrand();
   return (
     <div className="mx-auto max-w-md animate-fade-up overflow-hidden rounded-2xl border border-zinc-300/90 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
       {/* title bar */}
@@ -105,7 +108,7 @@ function AppMockup() {
         <span className="h-3 w-3 rounded-full bg-red-400" />
         <span className="h-3 w-3 rounded-full bg-amber-400" />
         <span className="h-3 w-3 rounded-full bg-emerald-400" />
-        <span className="flex-1 text-center text-xs font-medium text-zinc-400 dark:text-zinc-500">AudioLib.io</span>
+        <span className="flex-1 text-center text-xs font-medium text-zinc-400 dark:text-zinc-500">{brand.titleSuffix}</span>
       </div>
       {/* body */}
       <div className="space-y-4 p-4">
@@ -144,6 +147,7 @@ function AppMockup() {
 }
 
 export default function Landing({ onSignIn }) {
+  const brand = useBrand();
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
 
   const toggleDark = () => {
@@ -230,7 +234,7 @@ export default function Landing({ onSignIn }) {
           <div className="mt-10 grid gap-5 md:grid-cols-2">
             <div className="rounded-xl border border-zinc-300/90 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
               <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-500 shadow-sm">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-info-500 shadow-sm">
                   <Library className="h-5 w-5 text-white" />
                 </span>
                 <h3 className="text-lg font-semibold">Borrow free with Libby</h3>
@@ -370,7 +374,7 @@ export default function Landing({ onSignIn }) {
             <Logo />
             <p className="mt-2">The smart audiobook library.</p>
           </div>
-          <p>© {year} AudioLib.io</p>
+          <p>© {year} {brand.titleSuffix}</p>
         </div>
       </footer>
     </div>

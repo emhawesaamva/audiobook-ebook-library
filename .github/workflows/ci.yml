@@ -29,6 +29,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # React components in jsdom (plan R1-05).
+      - run: npm run test:components
 
   # End-to-end (Playwright). Runs only on PRs into master — it's slower than the
   # unit suite, so dev pushes stay fast. coverage.mjs stubs the paid APIs (Claude
@@ -87,6 +89,8 @@ jobs:
           npm run dev &
           npx wait-on -t 60000 http://localhost:5173
           npm run test:e2e
+          # Each brand's computed colours: accent, chips, sparkline (plan R1-01).
+          npm run test:theme
       - name: Supabase logs on failure
         if: failure()
         run: npx supabase status || true

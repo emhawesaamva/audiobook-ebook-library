@@ -6,7 +6,24 @@ import Landing from "./components/Landing.jsx";
 import App from "./App.jsx";
 import PublicProfile from "./components/PublicProfile.jsx";
 import { btnPrimary, inputCls, labelCls, Dialog } from "./components/shared.jsx";
+import { BrandProvider } from "./kinds/BrandContext.jsx";
+import { resolveBrandId, brandConfig } from "./brand/index.js";
 import "./index.css";
+
+// Which product this is, decided once from the address (plan R1-02).
+const brand = brandConfig(resolveBrandId({
+  hostname: window.location.hostname,
+  search: window.location.search,
+  session: (() => { try { return window.sessionStorage; } catch { return null; } })(),
+  metaBrand: document.querySelector('meta[name="app-brand"]')?.getAttribute("content") ?? null,
+  envDefault: import.meta.env.VITE_DEFAULT_BRAND ?? null,
+}));
+// index.html's inline script already set it before first paint; this is the
+// authoritative pass (it also knows the build default), so drop any other.
+for (const c of [...document.documentElement.classList]) {
+  if (c.startsWith("brand-") && c !== `brand-${brand.id}`) document.documentElement.classList.remove(c);
+}
+document.documentElement.classList.add(`brand-${brand.id}`);
 
 // Apply saved theme and display size before first paint to avoid a flash.
 // Defaults: light theme, large size.
@@ -82,8 +99,8 @@ function AuthGate({ startOnLogin = false }) {
 const path = window.location.pathname;
 const shareMatch = path.match(/^\/share\/([^/]+)/);
 if (shareMatch) {
-  createRoot(document.getElementById("root")).render(<PublicProfile profileId={shareMatch[1]} />);
+  createRoot(document.getElementById("root")).render(<BrandProvider brand={brand}><PublicProfile profileId={shareMatch[1]} /></BrandProvider>);
 } else {
   const startOnLogin = path === "/signin" || path === "/login";
-  createRoot(document.getElementById("root")).render(<AuthGate startOnLogin={startOnLogin} />);
+  createRoot(document.getElementById("root")).render(<BrandProvider brand={brand}><AuthGate startOnLogin={startOnLogin} /></BrandProvider>);
 }
