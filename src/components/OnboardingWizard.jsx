@@ -9,6 +9,7 @@ import ImportConfirm from "./ImportConfirm.jsx";
 import { runImport, formatToSource } from "../lib/importBooks.js";
 import { parseImportFile } from "../lib/importPipeline.js";
 import { Upload, ArrowRight, ArrowLeft, Check, Sparkles } from "lucide-react";
+import { useKind } from "../kinds/KindContext.jsx";
 
 const AGE_GROUPS = [
   { value: "adult", label: "Adult", hint: "No content limits on recommendations." },
@@ -19,6 +20,7 @@ const AGE_GROUPS = [
 const STEP_TITLES = ["Name your library", "Who's it for?", "Bring in your books"];
 
 export default function OnboardingWizard({ profile, books, onRename, onAgeGroupChange, onImportBooks, onUpdateBooks, onToast, onClose }) {
+  const { t } = useKind();
   const [step, setStep] = useState(1);
   const [name, setName] = useState(profile.name);
   const [ageGroup, setAgeGroup] = useState(profile.age_group ?? "adult");
@@ -121,7 +123,7 @@ export default function OnboardingWizard({ profile, books, onRename, onAgeGroupC
             <input
               autoFocus value={name} onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && next1()}
-              placeholder="e.g. Sam's Audiobooks" className={inputCls}
+              placeholder={t("wizard.namePlaceholder")} className={inputCls}
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
@@ -169,8 +171,7 @@ export default function OnboardingWizard({ profile, books, onRename, onAgeGroupC
       {step === 3 && (
         <div className="space-y-4">
           <p className="text-sm text-zinc-600 dark:text-zinc-300">
-            Bring your books over from Audible, Goodreads, StoryGraph, or Libby — any other book CSV works too, and
-            you can skip for now and let the AI librarian add a couple of popular titles to get you started.
+            {t("wizard.importIntro")}
           </p>
 
           {analyzing ? (
@@ -190,7 +191,7 @@ export default function OnboardingWizard({ profile, books, onRename, onAgeGroupC
             <>
               <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
                 <input type="checkbox" checked={enrich} onChange={(e) => setEnrich(e.target.checked)} className="accent-accent-500" />
-                Enrich imports with covers, narrators &amp; durations (slower)
+                {t("import.enrichLabel")}
               </label>
               <div className="flex flex-wrap gap-2">
                 <button onClick={() => fileRef.current?.click()} className={btnSecondary}>

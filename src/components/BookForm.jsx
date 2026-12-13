@@ -7,6 +7,7 @@ import { Dialog, Stars, Cover, Spinner, btnPrimary, btnSecondary, inputCls, sele
 import { searchBooks, seriesVolumes, resultToBook } from "../lib/metadata.js";
 import { GENRE_GROUPS, STATUS_LABEL } from "../lib/bookUtils.js";
 import { Heart } from "lucide-react";
+import { useKind } from "../kinds/KindContext.jsx";
 
 const EMPTY = {
   title: "", author: "", narrator: "", genre: "Science Fiction", subgenre: "",
@@ -85,6 +86,7 @@ function TagInput({ value, onChange, suggestions = [] }) {
 export default function BookForm({
   book, isSub = false, seriesList = [], recommenders = [], allTags = [], onSave, onSaveSeries, onClose, onToast,
 }) {
+  const { t } = useKind();
   const isNew = !book?.id;
   const [f, setF] = useState(book ? { ...EMPTY, ...book } : { ...EMPTY });
   const [targetSeriesId, setTargetSeriesId] = useState("");
@@ -204,7 +206,7 @@ export default function BookForm({
       {/* ---- metadata search (new standalone books only) ---- */}
       {isNew && !seriesPanel && !f.is_series && (
         <div className="relative mb-4">
-          <label className={labelCls}>Search Audible</label>
+          <label className={labelCls}>{t("form.searchStore")}</label>
           <div className="relative">
             <input
               ref={searchRef}
@@ -320,7 +322,7 @@ export default function BookForm({
             </Field>
           </div>
           <p className="mb-3 text-xs text-zinc-500 dark:text-zinc-400">
-            {seriesPanel.checked.size} of {seriesPanel.volumes.length} volumes selected — added as a series, all marked Want to Listen.
+            {t("form.seriesSelected", { checked: seriesPanel.checked.size, total: seriesPanel.volumes.length })}
           </p>
         </div>
       ) : (

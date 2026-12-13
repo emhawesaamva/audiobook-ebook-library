@@ -7,6 +7,7 @@ import { ActionMenu, LibbyChip } from "./BookCard.jsx";
 import { calcSeriesRating, fmtDuration } from "../lib/bookUtils.js";
 import { Heart } from "lucide-react";
 import { searchBooks, seriesVolumes, resultToBook } from "../lib/metadata.js";
+import { useKind } from "../kinds/KindContext.jsx";
 
 // Crowd-rating sparkline across the volumes: does the series hold up?
 function SeriesQualityCurve({ books }) {
@@ -53,6 +54,7 @@ function SeriesQualityCurve({ books }) {
 }
 
 export default function SeriesModal({ series, recommenders = [], allTags = [], libbyKey, affiliateTag, onLibbyHold, onClose, onSaveSub, onDeleteSub, onEditHeader, onDeleteSeries, onAddVolumes, onToast }) {
+  const { t } = useKind();
   const [subForm, setSubForm] = useState(null);
   const [fetching, setFetching] = useState(false);
   const [missing, setMissing] = useState(null); // volumes not yet in the series
@@ -68,7 +70,7 @@ export default function SeriesModal({ series, recommenders = [], allTags = [], l
       let seriesAsin = null;
       const { results } = await searchBooks(series.title, 5);
       seriesAsin = results.find((r) => r.series)?.series?.asin ?? null;
-      if (!seriesAsin) throw new Error("Series not found on Audible");
+      if (!seriesAsin) throw new Error(t("series.notFound"));
       const { volumes } = await seriesVolumes(seriesAsin);
       const have = new Set(subBooks.map((b) => b.title.toLowerCase()));
       const haveAsins = new Set(subBooks.map((b) => b.asin).filter(Boolean));
@@ -140,7 +142,7 @@ export default function SeriesModal({ series, recommenders = [], allTags = [], l
               ))}
             </ul>
             <div className="flex gap-2">
-              <button onClick={addMissing} className={`${btnSecondary} !py-1 !px-2.5 text-xs`}>Add all as Want to Listen</button>
+              <button onClick={addMissing} className={`${btnSecondary} !py-1 !px-2.5 text-xs`}>{t("series.addAllWant")}</button>
               <button onClick={() => setMissing(null)} className="text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-600 cursor-pointer">Dismiss</button>
             </div>
           </div>

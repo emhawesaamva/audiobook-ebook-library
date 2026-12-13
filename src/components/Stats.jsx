@@ -5,6 +5,7 @@ import { flattenBooks, fmtDuration } from "../lib/bookUtils.js";
 import { computeStats, listeningYears } from "../lib/stats.js";
 import { inputCls, selectCls, selectArrowStyle, labelCls } from "./shared.jsx";
 import { Ruler, Repeat, Ban, Users, Flame, Gem, UserRound, RefreshCw } from "lucide-react";
+import { useKind } from "../kinds/KindContext.jsx";
 
 function StatCard({ value, label, sub }) {
   return (
@@ -57,7 +58,9 @@ function GoalRing({ label, current, target, unit }) {
   );
 }
 
-export default function Stats({ books, goals, onSetGoal, readOnly = false, title = "Your year in audiobooks", possessive = "Your" }) {
+export default function Stats({ books, goals, onSetGoal, readOnly = false, title: titleProp, possessive = "Your" }) {
+  const { t, tRich } = useKind();
+  const title = titleProp ?? t("stats.titleYour");
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
 
@@ -92,7 +95,7 @@ export default function Stats({ books, goals, onSetGoal, readOnly = false, title
             ? <GoalRing label={`${year} book goal`} current={stats.finishedThisYear} target={bookGoal.target} unit="books" />
             : (!readOnly && <GoalSetter label="books" year={year} onSet={(t) => onSetGoal(year, "books", t)} />)}
           {hourGoal
-            ? <GoalRing label={`${year} listening goal`} current={Math.round(stats.minutesYear / 60)} target={hourGoal.target} unit="hours" />
+            ? <GoalRing label={t("stats.effortGoal", { year })} current={Math.round(stats.minutesYear / 60)} target={hourGoal.target} unit="hours" />
             : (!readOnly && <GoalSetter label="hours" year={year} onSet={(t) => onSetGoal(year, "hours", t)} />)}
         </div>
       )}
@@ -100,14 +103,14 @@ export default function Stats({ books, goals, onSetGoal, readOnly = false, title
       {/* headline stats */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard value={stats.finishedThisYear} label={`Finished in ${year}`} />
-        <StatCard value={`${Math.round(stats.minutesYear / 60)}h`} label={`Listened in ${year}`} />
+        <StatCard value={`${Math.round(stats.minutesYear / 60)}h`} label={t("stats.effortInYear", { year })} />
         <StatCard value={stats.finishedEver} label="Finished all-time" sub={`${Math.round(stats.minutesEver / 60)}h total`} />
         <StatCard value={`${stats.avg}★`} label="Average rating" />
       </div>
 
       <div className="grid gap-3 lg:grid-cols-3">
         <TopList title="Top authors" items={stats.topAuthors} />
-        <TopList title="Top narrators" items={stats.topNarrators} />
+        <TopList title={t("stats.topSecondaryCreators")} items={stats.topNarrators} />
         <TopList title="Top genres" items={stats.topGenres} />
       </div>
 
@@ -131,9 +134,9 @@ export default function Stats({ books, goals, onSetGoal, readOnly = false, title
         <div className="space-y-3 rounded-xl border border-zinc-300/90 bg-white p-4 text-sm dark:border-zinc-800 dark:bg-zinc-900">
           <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Superlatives</div>
           {stats.longest && (
-            <p className="flex items-center gap-2"><Ruler className="h-4 w-4 text-zinc-500 dark:text-zinc-400" /> <span>Longest listen: <strong>{stats.longest.title}</strong> ({fmtDuration(stats.longest.duration_minutes)})</span></p>
+            <p className="flex items-center gap-2"><Ruler className="h-4 w-4 text-zinc-500 dark:text-zinc-400" /> <span>{tRich("stats.longest", { title: stats.longest.title, length: fmtDuration(stats.longest.duration_minutes) })}</span></p>
           )}
-          <p className="flex items-center gap-2"><Repeat className="h-4 w-4 text-zinc-500 dark:text-zinc-400" /> <span>Re-listens: <strong>{stats.rereads}</strong></span></p>
+          <p className="flex items-center gap-2"><Repeat className="h-4 w-4 text-zinc-500 dark:text-zinc-400" /> <span>{tRich("stats.rereads", { n: stats.rereads })}</span></p>
           <p className="flex items-center gap-2"><Ban className="h-4 w-4 text-zinc-500 dark:text-zinc-400" /> <span>Did-not-finish: <strong>{stats.dnf}</strong></span></p>
           {stats.crowd && (
             <>
@@ -156,7 +159,7 @@ export default function Stats({ books, goals, onSetGoal, readOnly = false, title
               </p>
             </>
           )}
-          {!stats.longest && <p className="text-zinc-500 dark:text-zinc-400">Add durations to books (autofill does this) to unlock listening-time stats.</p>}
+          {!stats.longest && <p className="text-zinc-500 dark:text-zinc-400">{t("stats.noLengths")}</p>}
         </div>
       </div>
 
@@ -167,8 +170,7 @@ export default function Stats({ books, goals, onSetGoal, readOnly = false, title
           <div>
             <p className="font-medium">Crowd comparisons aren't unlocked yet</p>
             <p className="mt-0.5 text-zinc-500 dark:text-zinc-400">
-              Open <strong>Settings → Refresh metadata</strong> to pull public Audible ratings for your library.
-              Once loaded, you'll see how your taste stacks up against the crowd, your hidden gems, and your most contrarian takes.
+              {tRich("stats.crowdLocked")}
             </p>
           </div>
         </div>
