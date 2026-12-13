@@ -93,6 +93,85 @@ function normalizeProduct(p) {
   };
 }
 
+// ---- ebooks: Google Books (D-08; plan R4-02, search part) ----------------
+//
+// GOOGLE_BOOKS_API_KEY is read here, on the server, and nowhere else. It goes
+// into the upstream URL only: never into a response, an error message or a
+// log line (errors name the host, not the URL).
+const GOOGLE_BOOKS = "https://www.googleapis.com/books/v1/volumes";
+// Fewer ratings than this and the average means little; show none (R4-02).
+const MIN_RATINGS = 10;
+
+const genreFromCategories = (cats) => {
+  const names = (cats ?? []).flatMap((c) => String(c).split("/").map((s) => s.trim()).reverse());
+  for (const n of names) {
+    const ln = n.toLowerCase();
+    for (const [re, g] of GENRE_PATTERNS) if (re.test(ln)) return { genre: g, subgenre: null };
+  }
+  return { genre: null, subgenre: null };
+};
+
+// One retry after a 429, and only if Google asks for a wait of 2 s or less.
+async function googleGet(params) {
+  const key = process.env.GOOGLE_BOOKS_API_KEY;
+  const qs = new URLSearchParams({ ...params, ...(key ? { key } : {}) });
+  const url = `${GOOGLE_BOOKS}?${qs}`;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    // A network error's message can carry the URL, and with it the key; the
+    // handler sends error messages to the browser, so replace it outright.
+    let r;
+    try { r = await fetch(url, { headers: UA }); } catch { throw new Error("Google Books unreachable"); }
+    if (r.ok) {
+      try { return await r.json(); } catch { throw new Error("Google Books sent an unreadable reply"); }
+    }
+    const wait = Number(r.headers?.get?.("retry-after"));
+    if (r.status === 429 && attempt === 0 && Number.isFinite(wait) && wait <= 2) {
+      await new Promise((res) => setTimeout(res, wait * 1000));
+      continue;
+    }
+    throw new Error(`Google Books -> ${r.status}`);
+  }
+}
+
+export function normalizeVolume(item) {
+  const v = item.volumeInfo ?? {};
+  const isbn13 = (v.industryIdentifiers ?? []).find((x) => x.type === "ISBN_13")?.identifier ?? null;
+  const cover = v.imageLinks?.thumbnail ?? v.imageLinks?.smallThumbnail ?? null;
+  return {
+    ...genreFromCategories(v.categories),
+    public_rating: Number(v.ratingsCount) >= MIN_RATINGS && v.averageRating
+      ? { average: Math.round(Number(v.averageRating) * 10) / 10, count: Number(v.ratingsCount), polarizing: false }
+      : null,
+    asin: null,
+    google_id: item.id ?? null,
+    title: v.title ?? null,
+    subtitle: v.subtitle ?? null,
+    author: (v.authors ?? []).join(", ") || null,
+    narrator: null,
+    duration_minutes: null,
+    page_count: Number(v.pageCount) > 0 ? Number(v.pageCount) : null,
+    cover_url: cover ? cover.replace(/^http:/, "https:") : null,
+    year: v.publishedDate ? Number(String(v.publishedDate).slice(0, 4)) || null : null,
+    isbn: isbn13,
+    language: v.language ?? null,
+    series: null,
+    description: v.description ? String(v.description).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 600) : null,
+  };
+}
+
+// Free text (the app's search box) or, when the caller knows them, a title and
+// author, which become Google's structured intitle:/inauthor: query.
+export async function searchEbooks(q, limit = 8, { title = null, author = null } = {}) {
+  const query = title
+    ? `intitle:${title}${author ? ` inauthor:${String(author).trim().split(/\s+/).pop()}` : ""}`
+    : q;
+  const data = await googleGet({
+    q: query, maxResults: String(Math.min(Math.max(1, limit), 40)), langRestrict: "en", printType: "books",
+  });
+  const results = (data.items ?? []).filter((i) => i.volumeInfo?.title).map(normalizeVolume);
+  return { source: "google_books", results };
+}
+
 async function jget(url) {
   const r = await fetch(url, { headers: UA });
   if (!r.ok) throw new Error(`${url.split("?")[0]} -> ${r.status}`);
@@ -258,7 +337,6 @@ const CACHE_AVAILABILITY = "public, max-age=60";
 
 // Connect/Vercel-compatible request handler.
 const KINDS_KNOWN = new Set(["audiobook", "ebook"]);
-const KINDS_SERVED = new Set(["audiobook"]);
 
 export async function handleMetadataRequest(req, res) {
   try {
@@ -271,11 +349,24 @@ export async function handleMetadataRequest(req, res) {
     // arrives in R4-02; until then an ebook request says so rather than
     // quietly answering with audiobooks.
     const kind = url.searchParams.get("kind") ?? "audiobook";
-    if (!KINDS_SERVED.has(kind)) {
-      res.statusCode = KINDS_KNOWN.has(kind) ? 501 : 400;
+    const refuse = (status, error) => {
+      res.statusCode = status;
       res.setHeader("Content-Type", "application/json");
       res.setHeader("Cache-Control", "no-store");
-      res.end(JSON.stringify({ error: KINDS_KNOWN.has(kind) ? `No ${kind} catalogue yet` : `Unknown kind: ${kind}` }));
+      res.end(JSON.stringify({ error }));
+    };
+    if (!KINDS_KNOWN.has(kind)) return refuse(400, `Unknown kind: ${kind}`);
+    if (kind === "ebook") {
+      // Search is served; series and availability come with the rest of R4-02.
+      if (series || libby) return refuse(501, "No ebook series or availability yet");
+      const title = url.searchParams.get("title");
+      if (!q && !title) return refuse(400, "q or title required");
+      const payload = await searchEbooks(q, Number(url.searchParams.get("limit")) || 8, {
+        title, author: url.searchParams.get("author"),
+      });
+      res.setHeader("Content-Type", "application/json");
+      res.setHeader("Cache-Control", CACHE_CATALOGUE);
+      res.end(JSON.stringify(payload));
       return;
     }
     let payload;
