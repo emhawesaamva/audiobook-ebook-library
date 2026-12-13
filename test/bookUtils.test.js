@@ -173,6 +173,18 @@ test("placeholderHue falls back to the first hue for an empty/missing title", ()
   assert.equal(placeholderHue(null), placeholderHue(undefined));
 });
 
+// ---- short title keys (bug triage item 11) ----
+
+test("a short title key only matches the identical title, never a longer one", () => {
+  // Keys like "lion", "run" and "empire" are fine because in_library and the
+  // exclusion lists compare keys for equality. Pin that, so nobody swaps in a
+  // prefix or substring match.
+  assert.equal(titleKey("The Lion: A Novel"), "lion");
+  assert.notEqual(titleKey("Lionheart"), titleKey("The Lion"));
+  assert.equal(sameTitle("Run", "Running Man"), false);
+  assert.equal(sameTitle("Empire", "Empire of Silence"), false);
+});
+
 // ---- cleanBookFields (write-path shaping used by db.js before every insert/update) ----
 
 test("cleanBookFields drops keys outside the known book columns", () => {
@@ -254,14 +266,3 @@ test("withStatusEffects leaves the queue alone when the patch carries no status"
   assert.equal(out.queue_position, 2);
 });
 
-// ---- short title keys (bug triage item 11) ----
-
-test("a short title key only matches the identical title, never a longer one", () => {
-  // Keys like "lion", "run" and "empire" are fine because in_library and the
-  // exclusion lists compare keys for equality. Pin that, so nobody swaps in a
-  // prefix or substring match.
-  assert.equal(titleKey("The Lion: A Novel"), "lion");
-  assert.notEqual(titleKey("Lionheart"), titleKey("The Lion"));
-  assert.equal(sameTitle("Run", "Running Man"), false);
-  assert.equal(sameTitle("Empire", "Empire of Silence"), false);
-});
