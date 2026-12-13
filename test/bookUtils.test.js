@@ -265,4 +265,3 @@ test("withStatusEffects leaves the queue alone when the patch carries no status"
   const out = withStatusEffects({ rating: 5, queue_position: 2 }, { status: "read" }, NOW);
   assert.equal(out.queue_position, 2);
 });
-
