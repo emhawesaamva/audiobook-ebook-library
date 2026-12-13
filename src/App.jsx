@@ -21,6 +21,8 @@ import OnboardingWizard from "./components/OnboardingWizard.jsx";
 import ContactModal from "./components/ContactModal.jsx";
 import { useBrand } from "./kinds/BrandContext.jsx";
 import { recommendationFields } from "./brand/index.js";
+import { crowdRating, sortGroupLabel, compareEntries } from "./lib/sorting.js";
+import { fieldWithRole } from "./kinds/fields.js";
 import { Toast, Spinner, btnPrimary, btnSecondary, inputCls, selectCls, selectArrowStyle, labelCls } from "./components/shared.jsx";
 import { Sun, Moon, Settings as SettingsIcon, HelpCircle, Plus, Grid3x3, LayoutGrid, List, LibraryBig, ALargeSmall, TrendingUp, Share2, Copy, Check, X, Sparkles } from "lucide-react";
 import { useKind } from "./kinds/KindContext.jsx";
@@ -89,7 +91,7 @@ function LoadFailed({ message, onRetry }) {
 const FILTERS = [
   ["all", "All"], ["reading", "Reading"], ["read", "Read"], ["loved", "Loved"],
   ["recommended", "Recommended"], ["want", "Want"], ["dnf", "DNF"],
-  ["crowd", "Crowd 4.5+"],
+  ["crowd", null], // "Crowd 4.5+": the kind's crowd filter threshold, filled in at render
 ];
 
 const SORTS = [
@@ -97,53 +99,6 @@ const SORTS = [
   ["recent", "Recently added"], ["title", "Title A–Z"], ["author", "Author A–Z"],
   ["duration", "Length"],
 ];
-
-// Best public rating attached to an entry (series use their best volume).
-const crowdRating = (b) =>
-  Math.max(
-    Number(b.goodreads_rating) || 0,
-    ...(b.books ?? []).map((c) => Number(c.goodreads_rating) || 0)
-  );
-
-// Sorting by anything other than status/rating orders books by a value that
-// isn't otherwise visible on the card (crowd rating, date added, first
-// letter, length) — so those sorts get section headings to surface it.
-// Bucketing must stay monotonic with each comparator in `shown` below so
-// same-bucket entries land adjacently and headings never repeat.
-function sortGroupLabel(sortBy, b) {
-  switch (sortBy) {
-    case "crowd": {
-      const r = crowdRating(b);
-      if (!(r > 0)) return "Crowd: unrated";
-      return `Crowd: ${(Math.round(r * 2) / 2).toFixed(1).replace(/\.0$/, "")}`;
-    }
-    case "title": {
-      const c = (b.title ?? "").trim()[0]?.toUpperCase() ?? "";
-      return `Title: ${/[A-Z]/.test(c) ? c : "#"}`;
-    }
-    case "author": {
-      const c = (b.author ?? "").trim()[0]?.toUpperCase() ?? "";
-      return `Author: ${/[A-Z]/.test(c) ? c : "#"}`;
-    }
-    case "recent": {
-      if (!b.created_at) return "Added: unknown";
-      return `Added: ${new Date(b.created_at).toLocaleDateString(undefined, { month: "long", year: "numeric" })}`;
-    }
-    case "duration": {
-      if (b.is_series) return "Length: series";
-      const m = b.duration_minutes;
-      if (!m) return "Length: unknown";
-      const h = Math.floor(m / 60);
-      if (h < 5) return "Length: under 5h";
-      if (h < 10) return "Length: 5–10h";
-      if (h < 15) return "Length: 10–15h";
-      if (h < 20) return "Length: 15–20h";
-      return "Length: 20h+";
-    }
-    default: // status, rating — already visible on every card, no heading
-      return null;
-  }
-}
 
 function GroupHeading({ label, grid = false }) {
   return (
@@ -157,7 +112,8 @@ function GroupHeading({ label, grid = false }) {
 
 export default function App({ session, onSignOut }) {
   const brand = useBrand();
-  const { t, tRich, icons: { brand: BrandIcon } } = useKind();
+  const { t, tRich, config, icons: { brand: BrandIcon } } = useKind();
+  const secondary = fieldWithRole(config, "secondaryCreator");
   const uid = session.user.id;
 
   const [account, setAccount] = useState(null);
@@ -535,13 +491,13 @@ export default function App({ session, onSignOut }) {
   // Want-to-Listen book.
   const crowdPick = useMemo(() => {
     const candidates = flattenBooks(books).filter(
-      (b) => b.status === "wanttoread" && Number(b.goodreads_rating) >= 4
+      (b) => b.status === "wanttoread" && Number(b.goodreads_rating) >= config.crowd.absolute.pick
     );
     if (!candidates.length) return null;
     return candidates.reduce((a, b) =>
       Number(b.goodreads_rating) > Number(a.goodreads_rating) ? b : a
     );
-  }, [books]);
+  }, [books, config]);
 
   const queueToggle = guard(async (book) => {
     const queued = book.queue_position != null;
@@ -681,13 +637,12 @@ export default function App({ session, onSignOut }) {
   );
 
   const shown = useMemo(() => {
-    const statusOrder = { recommended: 0, wanttoread: 1, reading: 2, read: 3, dnf: 4 };
     const q = search.toLowerCase();
     const matches = (b) =>
       !q ||
       b.title?.toLowerCase().includes(q) ||
       b.author?.toLowerCase().includes(q) ||
-      b.narrator?.toLowerCase().includes(q) ||
+      (secondary && b[secondary.key]?.toLowerCase().includes(q)) ||
       (b.tags ?? []).some((t) => t.toLowerCase().includes(q));
 
     const filtered = books.filter((b) => {
@@ -698,7 +653,7 @@ export default function App({ session, onSignOut }) {
       if (filter === "want" && st !== "wanttoread") return false;
       if (filter === "recommended" && st !== "recommended") return false;
       if (filter === "dnf" && st !== "dnf") return false;
-      if (filter === "crowd" && crowdRating(b) < 4.5) return false;
+      if (filter === "crowd" && crowdRating(b) < config.crowd.absolute.filter) return false;
       if (genre !== "all" && b.genre !== genre) return false;
       if (minRating > 0 && calcSeriesRating(b) < minRating) return false;
       if (q && !matches(b) && !b.books?.some(matches)) return false;
@@ -721,21 +676,8 @@ export default function App({ session, onSignOut }) {
       }
     }
 
-    return [...filtered, ...extra].sort((a, b) => {
-      const sa = statusOrder[getStatus(a)] ?? 2, sb = statusOrder[getStatus(b)] ?? 2;
-      const ra = calcSeriesRating(a), rb = calcSeriesRating(b);
-      switch (sortBy) {
-        case "rating": return rb - ra || (a.title ?? "").localeCompare(b.title ?? "");
-        case "crowd": return crowdRating(b) - crowdRating(a) || (a.title ?? "").localeCompare(b.title ?? "");
-        case "title": return (a.title ?? "").localeCompare(b.title ?? "");
-        case "author": return (a.author ?? "").localeCompare(b.author ?? "");
-        case "recent": return new Date(b.created_at) - new Date(a.created_at);
-        case "duration": return (b.duration_minutes ?? 0) - (a.duration_minutes ?? 0);
-        case "status":
-        default: return sa - sb || rb - ra;
-      }
-    });
-  }, [books, filter, genre, search, minRating, sortBy]);
+    return [...filtered, ...extra].sort(compareEntries(sortBy, config));
+  }, [books, filter, genre, search, minRating, sortBy, config, secondary]);
 
   // ---- infinite scroll ----
   const PAGE_SIZE = 40;
@@ -761,7 +703,7 @@ export default function App({ session, onSignOut }) {
     let prevLabel;
     const rows = [];
     for (const b of page) {
-      const label = sortGroupLabel(sortBy, b);
+      const label = sortGroupLabel(sortBy, b, config);
       if (label != null && label !== prevLabel) {
         rows.push({ type: "heading", label, key: `h-${rows.length}-${label}` });
         prevLabel = label;
@@ -769,7 +711,7 @@ export default function App({ session, onSignOut }) {
       rows.push({ type: "book", book: b });
     }
     return rows;
-  }, [page, sortBy]);
+  }, [page, sortBy, config]);
 
   const stats = useMemo(() => {
     const read = books.filter((b) => getStatus(b) === "read");
@@ -1030,7 +972,7 @@ export default function App({ session, onSignOut }) {
             {/* toolbar */}
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <div className="flex flex-wrap gap-1">
-                {FILTERS.map(([f, label]) => (
+                {FILTERS.map(([f, label]) => [f, label ?? `Crowd ${config.crowd.absolute.filter}+`]).map(([f, label]) => (
                   <button
                     key={f}
                     onClick={() => setFilter(f)}

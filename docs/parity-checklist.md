@@ -68,7 +68,7 @@ AudioLib's side of every row is proven by INV-1 (the `invariance` CI job and
 | P-14 | Search box (placeholder; fields matched) | R6 | R3 | `e2e:search-box` | |
 | P-15 | Genre and rating selects, search clear, "Clear filters" | R6 | | `e2e:sort-and-rating-filter`; `e2e:search-box` | |
 | P-16 | Sort options ("Length" by pages) | R6 | R3 | `e2e:sort-and-rating-filter` | |
-| P-17 | Sort section headings | R3 | | `test:test/sorting.test.js › P-17 sortGroupLabel` | |
+| P-17 | Sort section headings | R3 | | `test:test/sorting.test.js › P-17 sortGroupLabel` | done |
 | P-18 | View toggle: covers / cards / list | R6 | | `e2e:view-toggles` | |
 | P-19 | Entry count line, infinite scroll | R6 | | `e2e:view-toggles` | |
 | P-20 | Empty states (10 strings) | R6 | R2 | `test:test/components/EmptyStates.test.jsx › P-20 empty states` | |
@@ -209,7 +209,7 @@ AudioLib's side of every row is proven by INV-1 (the `invariance` CI job and
 | P-110 | Stale-response guard on library switch | R0 | | `e2e:rapid-library-switch` | |
 | P-111 | Theme, size and brand class before first paint | R1 | | `e2e:first-paint-brand` | done |
 | P-112 | Library names unique per account and kind | R5 | | `script:scripts/test-integration.js › library name unique per kind` | |
-| P-113 | Crowd thresholds (`config.crowd`) | R3 | R4 | `test:test/crowd.test.js › P-113 crowd thresholds` | |
+| P-113 | Crowd thresholds (`config.crowd`) | R3 | R4 | `test:test/crowd.test.js › P-113 crowd thresholds` | done |
 
 P-105…P-108 name existing checks; R5-04 runs them a second time against an
 ebook library, which is what makes them StoryLib checks.

@@ -5,6 +5,12 @@
 // Returns a summary so the caller can show progress, a toast/diff, and triage.
 import { searchBooks, resultToBook } from "./metadata.js";
 import { titleKey, flattenBooks } from "./bookUtils.js";
+import { kindConfig, DEFAULT_KIND } from "../kinds/index.js";
+import { fieldList, copyFields } from "../kinds/fields.js";
+
+// Fill-only scalar fields: set on re-import when the existing row lacks them.
+// From the field registry ("fill"); this is the audiobook list.
+export const FILL_FIELDS = fieldList(kindConfig(DEFAULT_KIND), "fill");
 
 // Map a detected import format (from parseImportFile) to a stable `source` slug
 // stored on each book so a later re-import can scope its diff to one service.
@@ -24,7 +30,7 @@ const isEmpty = (v) => v == null || v === "";
 // for the diff UI. Reading progress only advances; user-owned fields
 // (notes/loved/tags/recommended_by/queue_position/dnf_reason and a hand-set
 // rating) are never touched; empty incoming values never overwrite anything.
-export function mergeBook(existing, incoming) {
+export function mergeBook(existing, incoming, config = kindConfig(DEFAULT_KIND)) {
   const patch = {};
   const changes = [];
 
@@ -44,11 +50,7 @@ export function mergeBook(existing, incoming) {
   }
 
   // Fill-only scalar fields: set when missing on the existing row.
-  const FILL_FIELDS = [
-    "date_started", "date_finished", "year", "narrator", "duration_minutes",
-    "cover_url", "asin", "isbn", "goodreads_rating", "description",
-  ];
-  for (const f of FILL_FIELDS) {
+  for (const f of fieldList(config, "fill")) {
     if (isEmpty(existing[f]) && !isEmpty(incoming[f])) {
       patch[f] = incoming[f];
       changes.push(`+${f.replace(/_/g, " ")}`);
@@ -122,7 +124,7 @@ export function diffImport(parsed, existingBooks = [], { source = null } = {}) {
 // Enrich genuinely-new books with Audible metadata (best-effort) and attach a
 // transient `_series` descriptor for series grouping. Stamps `source` so future
 // re-imports can scope their diff. Shared by file and paste imports.
-async function enrichNewBooks(fresh, { enrich = false, source = null, onProgress } = {}) {
+async function enrichNewBooks(fresh, { enrich = false, source = null, onProgress, config = kindConfig(DEFAULT_KIND) } = {}) {
   const toCreate = [];
   let done = 0;
   if (!fresh.length) return toCreate;
@@ -137,15 +139,11 @@ async function enrichNewBooks(fresh, { enrich = false, source = null, onProgress
         const hit = results.find((r) => r.title?.toLowerCase().includes(probe)) ?? results[0];
         if (hit) {
           const meta = resultToBook(hit);
-          enriched = {
-            narrator: meta.narrator || null,
-            duration_minutes: meta.duration_minutes,
-            cover_url: meta.cover_url,
-            asin: meta.asin,
-            year: b.year ?? meta.year,
-            ...(meta.genre ? { genre: meta.genre } : {}),
-            ...(meta.subgenre ? { subgenre: meta.subgenre } : {}),
-          };
+          // The catalogue's values for the registry's "importEnrich" fields.
+          // A year already in the file wins, and an empty genre or subgenre
+          // from the catalogue is left out rather than written.
+          enriched = copyFields(config, "importEnrich", meta, { year: b.year ?? meta.year });
+          for (const k of ["genre", "subgenre"]) if (!meta[k]) delete enriched[k];
           if (hit.series?.asin) series = hit.series; // {asin, title, position}
         }
       } catch { /* enrichment is best-effort */ }

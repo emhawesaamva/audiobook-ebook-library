@@ -3,16 +3,71 @@
 // it was before the kind config existed; R0's prompt and URL snapshots and the
 // invariance job hold it to that. (Plan Part D, R2)
 import strings from "./audiobook.strings.js";
+import { fmtDuration } from "./format.js";
 
 export default {
   kind: "audiobook",
   strings,
 
-  // This kind's own book columns, beyond src/kinds/sharedFields.js. (R3)
+  // This kind's own book fields, beyond src/kinds/sharedFields.js (same
+  // shape; see that file). (R3-01)
   fields: [
-    { key: "narrator" },
-    { key: "duration_minutes" },
+    // The secondary creator (R3-04): shown on cards, searched, tallied in
+    // Stats and edited in the form. A kind without one shows none of that.
+    { key: "narrator", type: "text", label: "Narrator", role: "secondaryCreator",
+      in: { mappable: 10, export: 3, fill: 4, summary: 4, form: { at: 3, empty: "" }, mcp: { at: 3, schema: { type: "string" } },
+        importEnrich: { at: 1, orNull: true }, refresh: 1, catalogMcp: 2, seriesCopy: 3, shareCopy: 3 } },
+    // The length column (R3-03; config.effort reads it).
+    { key: "duration_minutes", type: "integer", label: "Duration",
+      in: { mappable: 11, export: 10, fill: 5, summary: 13, form: { at: 11, empty: null }, mcp: { at: 18, schema: { type: "integer", minimum: 1 } },
+        importEnrich: 2, refresh: 2, catalogMcp: 4, seriesCopy: 5, shareCopy: 7 } },
   ],
+
+  // How long a book is (plan R3-03): minutes, shown as hours. Everything that
+  // shows, sorts, buckets or totals length reads this, never the column.
+  effort: {
+    column: "duration_minutes",
+    of: (book) => book.duration_minutes,
+    // "10h 5m" on cards, list rows, the series panel and Up Next; null if unknown.
+    short: (book) => fmtDuration(book.duration_minutes),
+    // "10h" beside a catalogue volume in the add form.
+    rough: (book) => (book.duration_minutes ? `${Math.round(book.duration_minutes / 60)}h` : null),
+    // A sum of minutes as the number shown in goals and stat cards (hours).
+    total: (sum) => Math.round(sum / 60),
+    totalShort: (sum) => `${Math.round(sum / 60)}h`,
+    goalType: "hours",
+    unit: "hours",
+    // The "Length" sort's section heading.
+    bucket(book) {
+      if (book.is_series) return "Length: series";
+      const m = book.duration_minutes;
+      if (!m) return "Length: unknown";
+      const h = Math.floor(m / 60);
+      if (h < 5) return "Length: under 5h";
+      if (h < 10) return "Length: 5–10h";
+      if (h < 15) return "Length: 10–15h";
+      if (h < 20) return "Length: 15–20h";
+      return "Length: 20h+";
+    },
+  },
+
+  // Crowd-rating thresholds (plan R3-05). Absolute ones are compared with a
+  // crowd rating, so they depend on the catalogue's scale; relative ones are
+  // compared with a difference between your rating and the crowd's, so they
+  // don't.
+  crowd: {
+    absolute: {
+      lukewarm: 3.8,   // a wanted book below this gets the "lukewarm" note
+      pick: 4,         // the crowd-pick nudge's minimum
+      filter: 4.5,     // the Crowd filter ("Crowd 4.5+")
+    },
+    relative: {
+      agree: 0.5,      // within this of the crowd counts as agreeing
+      gem: 1,          // this far above the crowd is a hidden gem
+      contrarian: 0.5, // an author you rate this far off, on average
+      flat: 0.3,       // a series whose crowd ratings vary less than this holds steady
+    },
+  },
 
   links: {
     // The store link (Audible search, with the affiliate tag). R2-05.
@@ -83,11 +138,12 @@ Rules:
 - Skip lines that are clearly not books; if you skip things or are unsure about an entry, say so briefly in note.
 - Never invent books that are not in the text.`,
 
-    mappingSystem(validStatuses) {
+    // fieldText: the kind's mappable fields, from src/kinds/fields.js mappingFieldText.
+    mappingSystem(validStatuses, fieldText) {
       return `You map the columns of an unknown book-list CSV onto a fixed set of fields. You are given the header row and a few sample data rows (pipe-separated).
 
 Our fields (map each to the source COLUMN NAME exactly as it appears in the header, or omit if absent):
-- title (required), author, status, rating (0-5 personal rating), date_finished, date_started, year (publication year), isbn, asin, narrator, duration_minutes, series_title, series_position, notes, tags, read_count (total times read), goodreads_rating (community/average rating).
+- ${fieldText}.
 
 Also provide statusMap: translate each distinct raw value in the status column to one of: ${validStatuses.join(", ")}. ("read"=finished, "reading"=in progress, "wanttoread"=to-read/TBR, "dnf"=did not finish, "recommended"=recommended to them).
 

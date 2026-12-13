@@ -1,11 +1,12 @@
 // Stats & goals tab: listening hours, yearly goals with progress, top
 // authors/narrators/genres, rating distribution, superlatives, year selector.
 import { useMemo, useState } from "react";
-import { flattenBooks, fmtDuration } from "../lib/bookUtils.js";
+import { flattenBooks } from "../lib/bookUtils.js";
 import { computeStats, listeningYears } from "../lib/stats.js";
 import { inputCls, selectCls, selectArrowStyle, labelCls } from "./shared.jsx";
 import { Ruler, Repeat, Ban, Users, Flame, Gem, UserRound, RefreshCw } from "lucide-react";
 import { useKind } from "../kinds/KindContext.jsx";
+import { fieldWithRole } from "../kinds/fields.js";
 
 function StatCard({ value, label, sub }) {
   return (
@@ -59,7 +60,8 @@ function GoalRing({ label, current, target, unit }) {
 }
 
 export default function Stats({ books, goals, onSetGoal, readOnly = false, title: titleProp, possessive = "Your" }) {
-  const { t, tRich } = useKind();
+  const { t, tRich, config } = useKind();
+  const secondary = fieldWithRole(config, "secondaryCreator");
   const title = titleProp ?? t("stats.titleYour");
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
@@ -73,10 +75,11 @@ export default function Stats({ books, goals, onSetGoal, readOnly = false, title
 
   const years = useMemo(() => listeningYears(books, thisYear), [books, thisYear]);
 
-  const stats = useMemo(() => computeStats(flat, year), [flat, year]);
+  const stats = useMemo(() => computeStats(flat, year, config), [flat, year, config]);
 
   const bookGoal = goals.find((g) => g.year === year && g.goal_type === "books");
-  const hourGoal = goals.find((g) => g.year === year && g.goal_type === "hours");
+  const effort = config.effort;
+  const hourGoal = goals.find((g) => g.year === year && g.goal_type === effort.goalType);
   const maxDist = Math.max(1, ...stats.dist.values());
 
   return (
@@ -95,22 +98,22 @@ export default function Stats({ books, goals, onSetGoal, readOnly = false, title
             ? <GoalRing label={`${year} book goal`} current={stats.finishedThisYear} target={bookGoal.target} unit="books" />
             : (!readOnly && <GoalSetter label="books" year={year} onSet={(t) => onSetGoal(year, "books", t)} />)}
           {hourGoal
-            ? <GoalRing label={t("stats.effortGoal", { year })} current={Math.round(stats.minutesYear / 60)} target={hourGoal.target} unit="hours" />
-            : (!readOnly && <GoalSetter label="hours" year={year} onSet={(t) => onSetGoal(year, "hours", t)} />)}
+            ? <GoalRing label={t("stats.effortGoal", { year })} current={effort.total(stats.effortYear)} target={hourGoal.target} unit={effort.unit} />
+            : (!readOnly && <GoalSetter label={effort.unit} year={year} onSet={(t) => onSetGoal(year, effort.goalType, t)} />)}
         </div>
       )}
 
       {/* headline stats */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard value={stats.finishedThisYear} label={`Finished in ${year}`} />
-        <StatCard value={`${Math.round(stats.minutesYear / 60)}h`} label={t("stats.effortInYear", { year })} />
-        <StatCard value={stats.finishedEver} label="Finished all-time" sub={`${Math.round(stats.minutesEver / 60)}h total`} />
+        <StatCard value={effort.totalShort(stats.effortYear)} label={t("stats.effortInYear", { year })} />
+        <StatCard value={stats.finishedEver} label="Finished all-time" sub={`${effort.totalShort(stats.effortEver)} total`} />
         <StatCard value={`${stats.avg}★`} label="Average rating" />
       </div>
 
       <div className="grid gap-3 lg:grid-cols-3">
         <TopList title="Top authors" items={stats.topAuthors} />
-        <TopList title={t("stats.topSecondaryCreators")} items={stats.topNarrators} />
+        {secondary && <TopList title={t("stats.topSecondaryCreators")} items={stats.topNarrators} />}
         <TopList title="Top genres" items={stats.topGenres} />
       </div>
 
@@ -134,7 +137,7 @@ export default function Stats({ books, goals, onSetGoal, readOnly = false, title
         <div className="space-y-3 rounded-xl border border-zinc-300/90 bg-white p-4 text-sm dark:border-zinc-800 dark:bg-zinc-900">
           <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Superlatives</div>
           {stats.longest && (
-            <p className="flex items-center gap-2"><Ruler className="h-4 w-4 text-zinc-500 dark:text-zinc-400" /> <span>{tRich("stats.longest", { title: stats.longest.title, length: fmtDuration(stats.longest.duration_minutes) })}</span></p>
+            <p className="flex items-center gap-2"><Ruler className="h-4 w-4 text-zinc-500 dark:text-zinc-400" /> <span>{tRich("stats.longest", { title: stats.longest.title, length: effort.short(stats.longest) })}</span></p>
           )}
           <p className="flex items-center gap-2"><Repeat className="h-4 w-4 text-zinc-500 dark:text-zinc-400" /> <span>{tRich("stats.rereads", { n: stats.rereads })}</span></p>
           <p className="flex items-center gap-2"><Ban className="h-4 w-4 text-zinc-500 dark:text-zinc-400" /> <span>Did-not-finish: <strong>{stats.dnf}</strong></span></p>

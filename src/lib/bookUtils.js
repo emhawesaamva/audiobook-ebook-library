@@ -55,27 +55,30 @@ export const GENRE_GROUPS = genreGroups(kindT());
 
 export const GENRES = Object.values(GENRE_GROUPS).flat();
 
-export function fmtDuration(minutes) {
-  if (!minutes) return null;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
-}
+export { fmtDuration, fmtHours } from "../kinds/format.js";
 
-export function fmtHours(minutes) {
-  if (!minutes) return "0";
-  return (minutes / 60).toFixed(minutes >= 600 ? 0 : 1);
-}
-
-// Total listening minutes represented by a top-level entry (series sum their
-// finished children; standalone books count when read).
-export function listenedMinutes(book, year = null) {
-  const inYear = (b) =>
-    !year || (b.date_finished && new Date(b.date_finished + "T00:00:00").getFullYear() === year);
+// Length, in the kind's unit (plan R3-03). The two formulas differ on purpose
+// and must not be merged:
+//
+// effortWithRereads: what a top-level entry represents, re-listens included
+// (series sum their finished volumes; a standalone counts when read). This is
+// log_reread's listened_minutes.
+const inYearOf = (year) => (b) =>
+  !year || (b.date_finished && new Date(b.date_finished + "T00:00:00").getFullYear() === year);
+export function effortWithRereads(book, year = null, config = kindConfig("audiobook")) {
+  const of = config.effort.of;
   const rows = book.is_series ? (book.books ?? []) : [book];
   return rows
-    .filter((b) => b.status === "read" && b.duration_minutes && inYear(b))
-    .reduce((s, b) => s + b.duration_minutes * (1 + (b.reread_count || 0)), 0);
+    .filter((b) => b.status === "read" && of(b) && inYearOf(year)(b))
+    .reduce((s, b) => s + of(b) * (1 + (b.reread_count || 0)), 0);
+}
+
+// effortFinished: one finished book's length, no re-listen multiplier. What
+// computeStats totals ("Listened in Y", hours_ever). Undated finished books
+// count all-time only.
+export function effortFinished(book, year = null, config = kindConfig("audiobook")) {
+  if (book.status !== "read" || !inYearOf(year)(book)) return 0;
+  return config.effort.of(book) ?? 0;
 }
 
 // Flatten an entry list into individual listenable rows (series expanded).

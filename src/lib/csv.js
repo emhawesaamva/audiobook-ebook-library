@@ -1,7 +1,8 @@
 // CSV parsing/serialization: Goodreads library import and our own export.
 
 // Minimal RFC-4180 parser (handles quoted fields, escaped quotes, CRLF).
-import { kindT } from "../kinds/index.js";
+import { kindT, kindConfig, DEFAULT_KIND } from "../kinds/index.js";
+import { fieldList, fieldEntries } from "../kinds/fields.js";
 export function parseCSV(text) {
   const rows = [];
   let row = [], field = "", inQuotes = false;
@@ -379,11 +380,15 @@ export const VALID_STATUSES = ["read", "reading", "wanttoread", "recommended", "
 // Fields a generic (unknown-format) CSV can be mapped onto. `read_count` is a
 // synthetic source field (total times read) converted to reread_count.
 // Order is the canonical order shown in the import preview.
-export const MAPPABLE_FIELDS = [
-  "title", "author", "status", "rating", "date_finished", "date_started",
-  "year", "isbn", "asin", "narrator", "duration_minutes", "series_title",
-  "series_position", "notes", "tags", "read_count", "goodreads_rating",
-];
+// Derived from the field registry (src/kinds/); this is the audiobook list.
+export const MAPPABLE_FIELDS = fieldList(kindConfig(DEFAULT_KIND), "mappable");
+
+// Mapped fields with a rule of their own below. Every other mapped field is
+// read by its type, so a field added to a kind imports with no change here.
+const MAPPED_SPECIALLY = new Set([
+  "title", "status", "rating", "goodreads_rating", "series_position", "series_title",
+  "read_count", "date_finished", "date_started", "isbn", "asin", "tags",
+]);
 
 const isAsin = (v) => /^B[0-9A-Z]{9}$/.test(v);
 const cleanIsbnUid = (v) => (v ?? "").replace(/[="]/g, "").trim();
@@ -413,7 +418,8 @@ const toNum = (raw) => {
 // source column names (or null); `statusMap` maps raw status values to our
 // status enum. Unparseable-but-present values are stashed in `_unparsed` so the
 // tier-3 repair pass can find them. Mirrors the shape the dedicated parsers emit.
-export function parseWithMapping(text, { mapping = {}, statusMap = {} } = {}) {
+export function parseWithMapping(text, { mapping = {}, statusMap = {} } = {}, config = kindConfig(DEFAULT_KIND)) {
+  const byType = (type) => fieldEntries(config, "mappable").map((e) => e.field).filter((f) => f.type === type && !MAPPED_SPECIALLY.has(f.key));
   const rows = parseCSV(text);
   if (!rows.length) return { books: [], errors: ["Empty file"] };
   const header = rows[0].map((h) => h.trim().toLowerCase());
@@ -436,9 +442,7 @@ export function parseWithMapping(text, { mapping = {}, statusMap = {} } = {}) {
       const unparsed = {};
       const book = { title };
 
-      if ("author" in idx) book.author = cell(r, "author") || null;
-      if ("narrator" in idx) book.narrator = cell(r, "narrator") || null;
-      if ("notes" in idx) book.notes = cell(r, "notes") || null;
+      for (const { key } of byType("text")) if (key in idx) book[key] = cell(r, key) || null;
 
       if ("status" in idx) {
         const raw = cell(r, "status");
@@ -448,8 +452,8 @@ export function parseWithMapping(text, { mapping = {}, statusMap = {} } = {}) {
       for (const f of ["rating", "goodreads_rating"]) {
         if (f in idx) { const n = toNum(cell(r, f)); book[f] = n && n > 0 ? n : null; }
       }
-      if ("year" in idx) { const n = toNum(cell(r, "year")); book.year = n && n > 0 ? Math.trunc(n) : null; }
-      if ("duration_minutes" in idx) { const n = toNum(cell(r, "duration_minutes")); book.duration_minutes = n && n > 0 ? Math.trunc(n) : null; }
+      for (const { key } of byType("integer")) if (key in idx) { const n = toNum(cell(r, key)); book[key] = n && n > 0 ? Math.trunc(n) : null; }
+      for (const { key } of byType("number")) if (key in idx) { const n = toNum(cell(r, key)); book[key] = n != null ? n : null; }
       if ("series_position" in idx) { const n = toNum(cell(r, "series_position")); book.series_position = n != null ? n : null; }
       if ("series_title" in idx) book.series_title = cell(r, "series_title") || null;
 
@@ -515,12 +519,8 @@ export function detectMalformedRows(books) {
   return flagged;
 }
 
-const EXPORT_COLUMNS = [
-  "title", "author", "narrator", "genre", "subgenre", "status", "rating", "loved",
-  "year", "duration_minutes", "date_started", "date_finished", "series_title",
-  "series_position", "notes", "recommended_by", "tags", "isbn", "asin",
-  "goodreads_rating", "goodreads_url",
-];
+// Derived from the field registry; this is the audiobook list.
+export const EXPORT_COLUMNS = fieldList(kindConfig(DEFAULT_KIND), "export");
 
 const esc = (v) => {
   const s = v == null ? "" : Array.isArray(v) ? v.join("; ") : String(v);
@@ -528,7 +528,8 @@ const esc = (v) => {
 };
 
 // Export the in-memory book tree as flat CSV rows (series expanded).
-export function booksToCSV(books) {
+export function booksToCSV(books, config = kindConfig(DEFAULT_KIND)) {
+  const EXPORT_COLUMNS = fieldList(config, "export");
   const lines = [EXPORT_COLUMNS.join(",")];
   for (const b of books) {
     if (b.is_series) {

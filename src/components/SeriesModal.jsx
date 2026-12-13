@@ -4,13 +4,15 @@ import { useState } from "react";
 import { Dialog, Stars, StatusChip, Cover, Spinner, btnSecondary, ConfirmRow } from "./shared.jsx";
 import BookForm from "./BookForm.jsx";
 import { ActionMenu, LibbyChip } from "./BookCard.jsx";
-import { calcSeriesRating, fmtDuration } from "../lib/bookUtils.js";
+import { calcSeriesRating } from "../lib/bookUtils.js";
 import { Heart } from "lucide-react";
 import { searchBooks, seriesVolumes, resultToBook } from "../lib/metadata.js";
 import { useKind } from "../kinds/KindContext.jsx";
+import { fieldWithRole } from "../kinds/fields.js";
 
 // Crowd-rating sparkline across the volumes: does the series hold up?
 function SeriesQualityCurve({ books }) {
+  const { config } = useKind();
   const rated = books
     .filter((b) => Number(b.goodreads_rating) > 0)
     .sort((a, b) => (a.series_position ?? 0) - (b.series_position ?? 0));
@@ -25,7 +27,7 @@ function SeriesQualityCurve({ books }) {
   const points = vals.map((v, i) => `${x(i)},${y(v)}`).join(" ");
   const dipIdx = vals.indexOf(min);
   const dipBook = rated[dipIdx];
-  const flat = max - min < 0.3;
+  const flat = max - min < config.crowd.relative.flat;
 
   return (
     <div className="mb-3 rounded-lg border border-zinc-300/90 p-3 dark:border-zinc-800">
@@ -54,7 +56,8 @@ function SeriesQualityCurve({ books }) {
 }
 
 export default function SeriesModal({ series, recommenders = [], allTags = [], libbyKey, affiliateTag, onLibbyHold, onClose, onSaveSub, onDeleteSub, onEditHeader, onDeleteSeries, onAddVolumes, onToast }) {
-  const { t } = useKind();
+  const { t, config } = useKind();
+  const secondary = fieldWithRole(config, "secondaryCreator");
   const [subForm, setSubForm] = useState(null);
   const [fetching, setFetching] = useState(false);
   const [missing, setMissing] = useState(null); // volumes not yet in the series
@@ -165,7 +168,7 @@ export default function SeriesModal({ series, recommenders = [], allTags = [], l
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold">{b.title}{b.loved && <Heart className="ml-1 inline h-3.5 w-3.5 fill-accent-500 text-accent-500" />}</div>
                   <div className="truncate text-xs text-zinc-500 dark:text-zinc-400">
-                    {b.narrator ? b.narrator : b.author}{b.duration_minutes ? ` · ${fmtDuration(b.duration_minutes)}` : ""}{b.year ? ` · ${b.year}` : ""}
+                    {(secondary && b[secondary.key]) ? b[secondary.key] : b.author}{config.effort.short(b) ? ` · ${config.effort.short(b)}` : ""}{b.year ? ` · ${b.year}` : ""}
                   </div>
                 </div>
                 {Number(b.rating) > 0 && <Stars rating={b.rating} size="text-xs" />}
