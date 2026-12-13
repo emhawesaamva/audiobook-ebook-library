@@ -374,7 +374,8 @@ export default function Landing({ onSignIn }) {
             <Logo />
             <p className="mt-2">The smart audiobook library.</p>
           </div>
-          <p>© {year} {brand.titleSuffix}</p>
+          {/* Same three text nodes as before ("© ", the year, " AudioLib.io"). */}
+          <p>© {year}{` ${brand.titleSuffix}`}</p>
         </div>
       </footer>
     </div>

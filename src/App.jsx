@@ -1343,6 +1343,10 @@ export default function App({ session, onSignOut }) {
 
 // Shown only when a library holds nothing but its two auto-recommended starter
 // titles, explaining where those came from. Adapts to the active library view.
+// The brand goes into each sentence as one string, not as {brand.x} between
+// two pieces of text: React would render three text nodes where there was one,
+// and Chrome shapes text slightly differently across node boundaries, which the
+// invariance job sees as moved glyphs.
 function RecExplainerCard({ view }) {
   const brand = useBrand();
   const accent = "border-dashed border-accent-300 bg-accent-50/60 text-zinc-600 dark:border-accent-700/40 dark:bg-accent-700/5 dark:text-zinc-300";
@@ -1350,7 +1354,7 @@ function RecExplainerCard({ view }) {
     return (
       <div className={`flex items-center gap-2.5 border-t px-3 py-3 text-sm ${accent}`}>
         <Sparkles className="h-4 w-4 shrink-0 text-accent-600" />
-        <span>These two popular titles were recommended for you by {brand.recommenderName} to get you started — add a book of your own and your recommendations start matching your taste.</span>
+        <span>{`These two popular titles were recommended for you by ${brand.recommenderName} to get you started — add a book of your own and your recommendations start matching your taste.`}</span>
       </div>
     );
   }
@@ -1358,7 +1362,7 @@ function RecExplainerCard({ view }) {
     return (
       <div className={`flex aspect-[1/1.5] flex-col items-center justify-center rounded-lg border p-3 text-center ${accent}`}>
         <Sparkles className="mb-2 h-5 w-5 text-accent-600" />
-        <p className="text-[11px] font-medium leading-snug">Two popular titles recommended for you by {brand.recommenderName} to get you started</p>
+        <p className="text-[11px] font-medium leading-snug">{`Two popular titles recommended for you by ${brand.recommenderName} to get you started`}</p>
       </div>
     );
   }
@@ -1366,7 +1370,7 @@ function RecExplainerCard({ view }) {
   return (
     <div className={`flex items-center gap-3 rounded-xl border p-4 ${accent}`}>
       <Sparkles className="h-6 w-6 shrink-0 text-accent-600" />
-      <p className="text-sm leading-snug">These two popular titles were recommended for you by {brand.recommenderName} to get you started. Add a book of your own and your recommendations start matching your taste.</p>
+      <p className="text-sm leading-snug">{`These two popular titles were recommended for you by ${brand.recommenderName} to get you started. Add a book of your own and your recommendations start matching your taste.`}</p>
     </div>
   );
 }
