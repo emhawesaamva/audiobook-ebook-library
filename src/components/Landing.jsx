@@ -3,71 +3,57 @@
 // Clicking any CTA calls onSignIn, which flips AuthGate over to <Login>.
 import { useState } from "react";
 import {
-  Headphones, Sparkles, Library, BarChart3, Share2, Users,
+  Sparkles, Library, BarChart3, Share2, Users,
   BookOpen, ArrowRight, Moon, Sun, Plug, MessageSquare, Wand2,
 } from "lucide-react";
 import { btnPrimary, btnSecondary, Stars, StatusChip, Cover } from "./shared.jsx";
 import { useBrand } from "../kinds/BrandContext.jsx";
+import { useKind } from "../kinds/KindContext.jsx";
 
 const FEATURES = [
   {
     Icon: Plug,
-    title: "Connect your own AI",
-    body: "Point Claude — or any MCP client — at your library and just ask. It reads what you've loved, checks Audible and Libby before it suggests anything, and updates your shelf as you talk. Your assistant, your subscription, your data.",
+    key: "landing.feature.mcp",
   },
   {
     Icon: Sparkles,
-    title: "AI recommendations that get you",
-    body: "Tell our Claude-powered librarian what you're in the mood for, or let it surface picks based on the books and authors you've loved. Every suggestion comes with the cover, narrator, and why it fits.",
+    key: "landing.feature.recommend",
   },
   {
     Icon: Library,
-    title: "Track every listen",
-    body: "Statuses for Reading, Finished, Want to Listen, and DNF. Rate with half-stars, mark all-time favorites, and keep full series together automatically.",
+    key: "landing.feature.track",
   },
   {
     Icon: BookOpen,
-    title: "Covers & details, auto-filled",
-    body: "Add a title and we pull the cover art, narrator, runtime, series order, and crowd rating from Audible — no typing required.",
+    key: "landing.feature.autofill",
   },
   {
     Icon: BarChart3,
-    title: "Your year in audiobooks",
-    body: "Hours listened, top authors and narrators, rating breakdowns, hidden gems, and how your taste compares to the crowd. Set yearly goals and watch them fill.",
+    key: "landing.feature.stats",
   },
   {
     Icon: Share2,
-    title: "Share your shelf",
-    body: "Publish a beautiful read-only version of any library with one link. Friends can browse your ratings and add picks straight to their own shelf.",
+    key: "landing.feature.share",
   },
   {
     Icon: Users,
-    title: "A library for everyone",
-    body: "Separate profiles for each listener — kids, teens, adults — each with its own shelf, goals, and age-appropriate recommendations.",
+    key: "landing.feature.profiles",
   },
 ];
 
 const STEPS = [
-  {
-    title: "Import or add your books",
-    body: "Bring your history over from Audible, Goodreads, or Libby, paste in any list of titles and let AI sort it out, or just start typing.",
-  },
-  {
-    title: "Rate and organize",
-    body: "Mark what you've finished, star your favorites, and queue up what's next.",
-  },
-  {
-    title: "Discover your next listen",
-    body: "Get AI picks tuned to your taste, with live library availability through Libby.",
-  },
+  { key: "landing.step.import" },
+  { key: "landing.step.organize" },
+  { key: "landing.step.discover" },
 ];
 
 function Logo({ className = "" }) {
   const brand = useBrand();
+  const { icons: { brand: BrandIcon } } = useKind();
   return (
     <span className={`flex items-center gap-2 ${className}`}>
       <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-500 shadow-sm">
-        <Headphones className="h-5 w-5 text-zinc-900" />
+        <BrandIcon className="h-5 w-5 text-zinc-900" />
       </span>
       <span className="text-lg font-bold">
         {brand.name}<span className="text-accent-600">{brand.tld}</span>
@@ -148,6 +134,7 @@ function AppMockup() {
 
 export default function Landing({ onSignIn }) {
   const brand = useBrand();
+  const { t, tRich, icons: { storeLink: StoreIcon } } = useKind();
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
 
   const toggleDark = () => {
@@ -184,17 +171,13 @@ export default function Landing({ onSignIn }) {
           <div className="grid items-center gap-12 lg:grid-cols-2">
             <div>
               <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-                Your audiobook library, finally organized.
+                {t("landing.heroTitle")}
               </h1>
               <p className="mt-5 text-lg text-zinc-600 dark:text-zinc-300">
-                AudioLib is the smart way to track every audiobook you've listened to, rate your
-                favorites, and get personal recommendations from an AI librarian that knows your taste —
-                then listen your way: borrow it free from your library with Libby, or buy it on Audible.
+                {t("landing.heroBody", { brand: brand.name })}
               </p>
               <p className="mt-3 text-lg text-zinc-600 dark:text-zinc-300">
-                Or skip the app entirely and{" "}
-                <strong className="font-semibold text-zinc-800 dark:text-zinc-100">connect Claude straight to your shelf</strong>{" "}
-                — then just ask what to listen to next.
+                {tRich("landing.heroMcp", null, { strong: (x) => <strong className="font-semibold text-zinc-800 dark:text-zinc-100">{x}</strong> })}
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <button className={btnPrimary} onClick={onSignIn}>
@@ -215,7 +198,7 @@ export default function Landing({ onSignIn }) {
               Bring your books from anywhere
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-              {["Audible", "Goodreads", "Libby", "CSV", "Paste a list"].map((name) => (
+              {[t("landing.importSourceStore"), "Goodreads", "Libby", "CSV", "Paste a list"].map((name) => (
                 <span key={name} className="rounded-full border border-zinc-300/90 px-3 py-1 text-sm text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
                   {name}
                 </span>
@@ -226,10 +209,9 @@ export default function Landing({ onSignIn }) {
 
         {/* ---- listen your way: Audible + Libby, side by side ---- */}
         <section className="mx-auto max-w-6xl px-4 py-16 sm:py-24">
-          <h2 className="text-center text-3xl font-bold">Borrow it free, or buy it</h2>
+          <h2 className="text-center text-3xl font-bold">{t("landing.waysTitle")}</h2>
           <p className="mx-auto mt-3 max-w-2xl text-center text-zinc-600 dark:text-zinc-300">
-            Every book on your shelf links straight to <strong>both</strong> Libby and Audible — so you
-            choose how to listen: borrow it free from your local library, or own a copy.
+            {tRich("landing.waysBody")}
           </p>
           <div className="mt-10 grid gap-5 md:grid-cols-2">
             <div className="rounded-xl border border-zinc-300/90 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
@@ -240,22 +222,18 @@ export default function Landing({ onSignIn }) {
                 <h3 className="text-lg font-semibold">Borrow free with Libby</h3>
               </div>
               <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-300">
-                Connect your library card and AudioLib checks Libby for live availability and wait times
-                on your recommended books — so you can see what's free to borrow right now, and jump to
-                any title in one click. Libby is great for borrowing, but it doesn't suggest titles based
-                on your taste. AudioLib adds that, turning your picks into a ready-to-borrow list.
+                {t("landing.libbyBody", { brand: brand.name })}
               </p>
             </div>
             <div className="rounded-xl border border-zinc-300/90 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
               <div className="flex items-center gap-3">
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-500 shadow-sm">
-                  <Headphones className="h-5 w-5 text-zinc-900" />
+                  <StoreIcon className="h-5 w-5 text-zinc-900" />
                 </span>
-                <h3 className="text-lg font-semibold">Listen on Audible</h3>
+                <h3 className="text-lg font-semibold">{t("landing.storeTitle")}</h3>
               </div>
               <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-300">
-                Jump to any title on Audible in one click — new members can grab their first audiobook
-                free with a trial. Your whole shelf is there waiting, right alongside Audible's own picks.
+                {t("landing.storeBody")}
               </p>
             </div>
           </div>
@@ -271,11 +249,9 @@ export default function Landing({ onSignIn }) {
               Hand your whole library to Claude — and just ask.
             </h2>
             <p className="mt-4 max-w-3xl text-zinc-600 dark:text-zinc-300">
-              Most apps bolt a chatbot onto the side. AudioLib does the opposite: it opens your shelf
-              to the AI you already use. Connect it once and Claude — or any assistant that speaks{" "}
-              <a href="https://modelcontextprotocol.io" target="_blank" rel="noreferrer" className="font-medium text-accent-700 underline-offset-2 hover:underline dark:text-accent-400">MCP</a>{" "}
-              — can read your taste and act on it. No copying titles back and forth. No starting over
-              every conversation.
+              {tRich("landing.mcpIntro", { brand: brand.name }, {
+                mcp: (x) => <a href="https://modelcontextprotocol.io" target="_blank" rel="noreferrer" className="font-medium text-accent-700 underline-offset-2 hover:underline dark:text-accent-400">{x}</a>,
+              })}
             </p>
 
             <div className="mt-8 grid gap-5 md:grid-cols-3">
@@ -283,18 +259,14 @@ export default function Landing({ onSignIn }) {
                 <MessageSquare className="h-5 w-5 text-accent-600" />
                 <h3 className="mt-3 font-semibold">It knows what you loved</h3>
                 <p className="mt-1.5 text-sm text-zinc-600 dark:text-zinc-300">
-                  Ask “what should I listen to next?” and the answer comes from your actual shelf —
-                  the authors you rate five stars, the narrators you come back to, the one you gave up
-                  on at 30% and why. Not a generic bestseller list.
+                  {t("landing.mcpLovedBody")}
                 </p>
               </div>
               <div className="rounded-xl border border-zinc-300/90 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 <Library className="h-5 w-5 text-accent-600" />
                 <h3 className="mt-3 font-semibold">It checks before it recommends</h3>
                 <p className="mt-1.5 text-sm text-zinc-600 dark:text-zinc-300">
-                  Every pick gets verified against the real Audible catalogue, then checked against
-                  your library on Libby — so you get the narrator, the runtime, the wait time, and a
-                  link to borrow it. Say you placed a hold and it starts the countdown for you.
+                  {t("landing.mcpChecksBody")}
                 </p>
               </div>
               <div className="rounded-xl border border-zinc-300/90 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
@@ -308,23 +280,20 @@ export default function Landing({ onSignIn }) {
             </div>
 
             <div className="mt-8 rounded-xl border border-zinc-300/90 bg-white/70 p-5 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-300">
-              <strong className="font-semibold text-zinc-800 dark:text-zinc-100">Your AI, your subscription, your data.</strong>{" "}
-              AudioLib doesn't run the model or charge you for it — the assistant you already pay for
-              does the thinking, and we just hand it the shelf. Connecting takes one token from
-              Settings, it reaches one library and nothing else, and you can revoke it in a click.
+              {tRich("landing.mcpOwnership", { brand: brand.name }, { strong: (x) => <strong className="font-semibold text-zinc-800 dark:text-zinc-100">{x}</strong> })}
             </div>
           </div>
         </section>
 
         {/* ---- features ---- */}
         <section className="mx-auto max-w-6xl px-4 py-16 sm:py-24">
-          <h2 className="text-center text-3xl font-bold">Everything a listener needs on one shelf</h2>
+          <h2 className="text-center text-3xl font-bold">{t("landing.featuresTitle")}</h2>
           <p className="mx-auto mt-3 max-w-2xl text-center text-zinc-600 dark:text-zinc-300">
             Every feature is free — AI recommendations, stats, sharing, and imports all included.
             No premium tiers, no paywalls, nothing locked behind an upgrade. Ever.
           </p>
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(({ Icon, title, body }) => (
+            {FEATURES.map(({ Icon, key }) => ({ Icon, title: t(`${key}.title`), body: t(`${key}.body`) })).map(({ Icon, title, body }) => (
               <div key={title} className="rounded-xl border border-zinc-300/90 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent-100 text-accent-700 dark:bg-accent-700/20 dark:text-accent-400">
                   <Icon className="h-5 w-5" />
@@ -340,7 +309,7 @@ export default function Landing({ onSignIn }) {
         <section className="mx-auto max-w-6xl px-4 py-16 sm:py-24">
           <h2 className="text-center text-3xl font-bold">Up and running in two minutes</h2>
           <div className="mt-12 grid gap-6 sm:grid-cols-3">
-            {STEPS.map((step, i) => (
+            {STEPS.map(({ key }) => ({ title: t(`${key}.title`), body: t(`${key}.body`) })).map((step, i) => (
               <div key={step.title}>
                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-500 font-bold text-zinc-900">
                   {i + 1}
@@ -355,7 +324,7 @@ export default function Landing({ onSignIn }) {
         {/* ---- closing CTA ---- */}
         <section className="mx-auto max-w-6xl px-4 pb-16 sm:pb-24">
           <div className="rounded-2xl bg-accent-500 p-10 text-center text-zinc-900 sm:p-14">
-            <h2 className="text-3xl font-bold">Start building your audiobook library today.</h2>
+            <h2 className="text-3xl font-bold">{t("landing.ctaTitle")}</h2>
             <p className="mt-3 text-zinc-800">Free, private, and ready when you are.</p>
             <button
               onClick={onSignIn}
@@ -372,7 +341,7 @@ export default function Landing({ onSignIn }) {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-10 text-sm text-zinc-500 dark:text-zinc-400">
           <div>
             <Logo />
-            <p className="mt-2">The smart audiobook library.</p>
+            <p className="mt-2">{t("landing.footerTagline")}</p>
           </div>
           <p>© {year} {brand.titleSuffix}</p>
         </div>

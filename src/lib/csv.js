@@ -1,6 +1,7 @@
 // CSV parsing/serialization: Goodreads library import and our own export.
 
 // Minimal RFC-4180 parser (handles quoted fields, escaped quotes, CRLF).
+import { kindT } from "../kinds/index.js";
 export function parseCSV(text) {
   const rows = [];
   let row = [], field = "", inQuotes = false;
@@ -150,7 +151,7 @@ export function parseLibbyJSON(text) {
     });
   }
   const books = libbyEventsToBooks(events);
-  return { books, errors: [], note: skipped ? `${skipped} non-audiobook entries skipped` : null };
+  return { books, errors: [], note: skipped ? kindT()("import.otherFormatsSkipped", { n: skipped }) : null };
 }
 
 // ---- Audible Library Extractor JSON import ----
@@ -172,7 +173,7 @@ export function parseAudibleJSON(text) {
 
   const items = data.books ?? [];
   if (!Array.isArray(items) || !items.length)
-    return { books: [], errors: ["No books found in Audible export — make sure this is an Audible Library Extractor JSON file"] };
+    return { books: [], errors: [kindT()("import.audibleNoBooks")] };
 
   const books = [];
   const errors = [];
@@ -237,7 +238,7 @@ export function parseAudibleCSV(text) {
   const col = (name) => header.indexOf(name.toLowerCase());
   const iTitle = col("Title"), iTitleShort = col("Title Short");
   if (iTitle === -1 && iTitleShort === -1)
-    return { books: [], errors: ["Not an Audible Library Extractor CSV: missing Title column"] };
+    return { books: [], errors: [kindT()("import.audibleNotCsv")] };
 
   const iSeries = col("Series"), iBookNums = col("Book Numbers"),
     iAuthors = col("Authors"), iNarrators = col("Narrators"),

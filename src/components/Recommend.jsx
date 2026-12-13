@@ -6,11 +6,12 @@ import { useState, useEffect } from "react";
 import { Dialog, Spinner, Stars, btnPrimary, btnSecondary, inputCls, labelCls } from "./shared.jsx";
 import { fetchRecommendations, friendlyAiError } from "../lib/ai.js";
 import { searchBooks, resultToBook, libbyAvailability } from "../lib/metadata.js";
-import { flattenBooks, libbySearchUrl, sameTitle, audibleSearchUrl } from "../lib/bookUtils.js";
+import { flattenBooks, libbySearchUrl, sameTitle } from "../lib/bookUtils.js";
 import { suggestedHoldWeeks } from "../lib/libbyStatus.js";
 import { BookOpen, Plus } from "lucide-react";
 import { useBrand } from "../kinds/BrandContext.jsx";
 import { recommendationFields } from "../brand/index.js";
+import { useKind } from "../kinds/KindContext.jsx";
 
 // Shown when the user clicks a Libby badge without a library code configured.
 function LibbySetupDialog({ book, onSave, onClose }) {
@@ -54,9 +55,10 @@ function LibbySetupDialog({ book, onSave, onClose }) {
 // the library. These recommendations aren't saved books yet, so confirming a
 // hold is what adds them (see saveHold in App).
 function LibbyBadge({ status, book, libbyKey, onHold }) {
+  const { config } = useKind();
   if (!status) return null;
   const base = "shrink-0 rounded-md px-2.5 py-1.5 text-xs font-bold";
-  const href = libbySearchUrl(book, libbyKey);
+  const href = libbySearchUrl(book, libbyKey, config.libby.searchSegment);
   // Suggest the wait Libby already reported, rounded up to whole weeks — and
   // nothing at all when it is on the shelf, since there is no wait to record.
   const click = () => onHold?.(book, suggestedHoldWeeks(status));
@@ -73,6 +75,7 @@ function LibbyBadge({ status, book, libbyKey, onHold }) {
 
 export default function Recommend({ books, profileName, ageGroup, model, libbyKey, affiliateTag, onLibbyKeyChange, onAdd, onLibbyHold, onToast }) {
   const brand = useBrand();
+  const { t, config } = useKind();
   const [q, setQ] = useState("");
   const [res, setRes] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -232,7 +235,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
                   {publicRatings[r.title].polarizing && (
                     <span
                       className="rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-violet-700 dark:bg-violet-950 dark:text-violet-300"
-                      title="Listeners either love this or hate it — the rating spread is unusually wide"
+                      title={t("recommend.polarizingTitle")}
                     >
                       ⚡ polarizing
                     </span>
@@ -252,11 +255,11 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
                 </button>
               )}
               <a
-                href={audibleSearchUrl(r, affiliateTag)}
+                href={config.links.store(r, affiliateTag)}
                 target="_blank" rel="noopener noreferrer"
                 className="shrink-0 rounded-md bg-accent-100 px-2.5 py-1.5 text-xs font-bold text-accent-700 hover:bg-accent-200 dark:bg-accent-700/20 dark:text-accent-400 dark:hover:bg-accent-700/40"
               >
-                AUDIBLE ↗
+                {t("links.storeButton")}
               </a>
             </div>
           </div>
@@ -275,7 +278,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
               <Spinner className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
             ) : (
               <button onClick={() => handleAdd(r)} className={btnPrimary}>
-                <Plus className="h-4 w-4" /> Want to Listen
+                <Plus className="h-4 w-4" /> {t("recommend.addWant")}
               </button>
             )}
           </div>
