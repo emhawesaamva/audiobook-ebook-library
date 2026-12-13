@@ -454,6 +454,20 @@ test("mark_borrowed keeps an existing start date rather than resetting it", asyn
   assert.equal(own.date_started, "2026-07-01");
 });
 
+test("log_reread explains a zero listened_minutes on a book that isn't finished", async () => {
+  // Minutes only count finished books; a re-listen logged on a book still
+  // marked 'reading' returned 0 with no explanation (bug triage item 10).
+  stubFetch((url, init) => [book({ status: "reading", duration_minutes: 600, reread_count: init?.method === "PATCH" ? 1 : 0 })]);
+  const reading = await TOOLS_BY_NAME.get("log_reread").handler(scopeFor(), { book_id: BOOK });
+  assert.equal(reading.listened_minutes, 0);
+  assert.match(reading.note, /finished books only.*'reading'/);
+
+  stubFetch((url, init) => [book({ status: "read", duration_minutes: 600, reread_count: init?.method === "PATCH" ? 1 : 0 })]);
+  const done = await TOOLS_BY_NAME.get("log_reread").handler(scopeFor(), { book_id: BOOK });
+  assert.equal(done.listened_minutes, 1200);
+  assert.equal(done.note, undefined);
+});
+
 test("log_reread bumps the counter the app actually reads, and only files a dated entry when given dates", async () => {
   let patched = null;
   const calls = stubFetch((url, init) => {
@@ -468,20 +482,6 @@ test("log_reread bumps the counter the app actually reads, and only files a date
 
   await TOOLS_BY_NAME.get("log_reread").handler(scopeFor(), { book_id: BOOK, date_finished: "2026-08-01" });
   assert.ok(calls.some((c) => c.url.includes("book_reads") && c.method === "POST"));
-});
-
-test("log_reread explains a zero listened_minutes on a book that isn't finished", async () => {
-  // Minutes only count finished books; a re-listen logged on a book still
-  // marked 'reading' returned 0 with no explanation (bug triage item 10).
-  stubFetch((url, init) => [book({ status: "reading", duration_minutes: 600, reread_count: init?.method === "PATCH" ? 1 : 0 })]);
-  const reading = await TOOLS_BY_NAME.get("log_reread").handler(scopeFor(), { book_id: BOOK });
-  assert.equal(reading.listened_minutes, 0);
-  assert.match(reading.note, /finished books only.*'reading'/);
-
-  stubFetch((url, init) => [book({ status: "read", duration_minutes: 600, reread_count: init?.method === "PATCH" ? 1 : 0 })]);
-  const done = await TOOLS_BY_NAME.get("log_reread").handler(scopeFor(), { book_id: BOOK });
-  assert.equal(done.listened_minutes, 1200);
-  assert.equal(done.note, undefined);
 });
 
 test("writes are shaped before they reach Postgres, so the schema's checks cannot be violated from tool input", async () => {
