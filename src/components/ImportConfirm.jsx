@@ -4,17 +4,14 @@
 // before anything is committed. See docs/DESIGN-ai-assisted-imports.md.
 import { Dialog, btnPrimary, btnSecondary, StatusChip } from "./shared.jsx";
 import { Sparkles } from "lucide-react";
+import { useKind } from "../kinds/KindContext.jsx";
+import { fieldLabels } from "../kinds/fields.js";
 
-// Field name -> friendly label for the mapping table.
-const FIELD_LABELS = {
-  title: "Title", author: "Author", status: "Status", rating: "Your rating",
-  date_finished: "Date finished", date_started: "Date started", year: "Year",
-  isbn: "ISBN", asin: "ASIN", narrator: "Narrator", duration_minutes: "Duration",
-  series_title: "Series", series_position: "Series #", notes: "Notes/review",
-  tags: "Tags", read_count: "Times read", goodreads_rating: "Avg rating",
-};
 
 export default function ImportConfirm({ result, onConfirm, onCancel }) {
+  // Field name → friendly label for the mapping table, from the field registry.
+  const { config } = useKind();
+  const FIELD_LABELS = fieldLabels(config);
   const { books, sourceLabel, aiMapped, mapping, repairedCount } = result;
   const sample = books.slice(0, 12);
 

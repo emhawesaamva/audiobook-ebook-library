@@ -4,10 +4,11 @@ import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { Stars, StatusChip, Cover } from "./shared.jsx";
 import { Pencil, Trash2, BookOpen, ListPlus, ListX, Heart, Library, Plus, BookCheck, Clock } from "lucide-react";
 import {
-  getStatus, calcSeriesRating, fmtDuration, hasHold, goodreadsSearchUrl, libbySearchUrl,
+  getStatus, calcSeriesRating, hasHold, goodreadsSearchUrl, libbySearchUrl,
 } from "../lib/bookUtils.js";
 import { libbyBadge } from "../lib/libbyStatus.js";
 import { useKind } from "../kinds/KindContext.jsx";
+import { fieldWithRole } from "../kinds/fields.js";
 
 export function ActionMenu({ book, libbyKey, affiliateTag, onEdit, onDelete, onQueueToggle, onAdd, onLibbyHold, onBorrowed, readOnly, onClose }) {
   const { t, config, icons: { storeLink: StoreIcon } } = useKind();
@@ -182,8 +183,9 @@ function seriesMeta(book) {
 // well below the shelf average. Shared by the card and list views so the
 // threshold only lives in one place.
 function LukewarmNote({ book }) {
+  const { config } = useKind();
   const r = Number(book.goodreads_rating);
-  if (book.status !== "wanttoread" || !(r > 0) || r >= 3.8) return null;
+  if (book.status !== "wanttoread" || !(r > 0) || r >= config.crowd.absolute.lukewarm) return null;
   return (
     <div className="mt-1 text-xs text-amber-700/80 dark:text-amber-500/80">
       the crowd is lukewarm on this one · {r}★
@@ -193,7 +195,8 @@ function LukewarmNote({ book }) {
 
 // ---- view: card grid ----
 export function BookCardGrid({ book, libbyKey, affiliateTag, onEdit, onDelete, onOpen, onQueueToggle, onAdd, onLibbyHold, onBorrowed, readOnly }) {
-  const { icons: { secondaryCreator: SecondaryCreatorIcon } } = useKind();
+  const { config, icons: { secondaryCreator: SecondaryCreatorIcon } } = useKind();
+  const secondary = fieldWithRole(config, "secondaryCreator");
   const [menu, setMenu] = useState(false);
   const status = getStatus(book);
   const rating = calcSeriesRating(book);
@@ -218,15 +221,15 @@ export function BookCardGrid({ book, libbyKey, affiliateTag, onEdit, onDelete, o
               {book.is_series && <span className="ml-1.5 text-xs font-sans font-medium text-accent-600">series ›</span>}
             </div>
             <div className="truncate text-sm text-zinc-600 dark:text-zinc-400">{book.author}</div>
-            {book.narrator && (
-              <div className="flex items-center gap-1 truncate text-xs text-zinc-500 dark:text-zinc-400"><SecondaryCreatorIcon className="h-3 w-3 shrink-0" /><span className="truncate">{book.narrator}</span></div>
+            {secondary && book[secondary.key] && (
+              <div className="flex items-center gap-1 truncate text-xs text-zinc-500 dark:text-zinc-400"><SecondaryCreatorIcon className="h-3 w-3 shrink-0" /><span className="truncate">{book[secondary.key]}</span></div>
             )}
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <StatusChip status={status} />
               {rating > 0 && <Stars rating={rating} size="text-sm" />}
               {book.is_series
                 ? <span className="text-xs text-zinc-500 dark:text-zinc-400">{seriesMeta(book)}</span>
-                : book.duration_minutes && <span className="text-xs text-zinc-500 dark:text-zinc-400">{fmtDuration(book.duration_minutes)}</span>}
+                : config.effort.of(book) && <span className="text-xs text-zinc-500 dark:text-zinc-400">{config.effort.short(book)}</span>}
               <LibbyChip book={book} />
             </div>
             {book.subgenre && <div className="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400">{book.subgenre}</div>}
@@ -279,7 +282,8 @@ export function BookCoverTile({ book, libbyKey, affiliateTag, onEdit, onDelete, 
 
 // ---- view: list row ----
 export function BookListRow({ book, libbyKey, affiliateTag, onEdit, onDelete, onOpen, onQueueToggle, onAdd, onLibbyHold, onBorrowed, readOnly }) {
-  const { icons: { secondaryCreator: SecondaryCreatorIcon } } = useKind();
+  const { config, icons: { secondaryCreator: SecondaryCreatorIcon } } = useKind();
+  const secondary = fieldWithRole(config, "secondaryCreator");
   const [menu, setMenu] = useState(false);
   const status = getStatus(book);
   const rating = calcSeriesRating(book);
@@ -303,26 +307,26 @@ export function BookListRow({ book, libbyKey, affiliateTag, onEdit, onDelete, on
         {/* Narrower than the column that holds each field, these stack under the
             title instead of disappearing. Each one switches at the same
             breakpoint as its column, so nothing renders twice. */}
-        {book.narrator && (
+        {secondary && book[secondary.key] && (
           <div className="flex items-center gap-1 truncate text-xs text-zinc-500 dark:text-zinc-400 md:hidden">
-            <SecondaryCreatorIcon className="h-3 w-3 shrink-0" /><span className="truncate">{book.narrator}</span>
+            <SecondaryCreatorIcon className="h-3 w-3 shrink-0" /><span className="truncate">{book[secondary.key]}</span>
           </div>
         )}
         <div className="mt-1 flex flex-wrap items-center gap-1.5 sm:hidden">
           <StatusChip status={status} />
           {rating > 0 && <Stars rating={rating} size="text-xs" />}
           {/* no series count here — the title line already carries it */}
-          {!book.is_series && book.duration_minutes && (
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">{fmtDuration(book.duration_minutes)}</span>
+          {!book.is_series && config.effort.of(book) && (
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">{config.effort.short(book)}</span>
           )}
           <LibbyChip book={book} />
         </div>
         {book.subgenre && <div className="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400 sm:hidden">{book.subgenre}</div>}
         <LukewarmNote book={book} />
       </div>
-      <div className="hidden w-40 truncate text-xs text-zinc-500 dark:text-zinc-400 md:block">{book.narrator}</div>
+      {secondary && <div className="hidden w-40 truncate text-xs text-zinc-500 dark:text-zinc-400 md:block">{book[secondary.key]}</div>}
       <div className="hidden w-16 text-right text-xs text-zinc-500 dark:text-zinc-400 sm:block">
-        {book.is_series ? "" : fmtDuration(book.duration_minutes) ?? ""}
+        {book.is_series ? "" : config.effort.short(book) ?? ""}
       </div>
       <div className="hidden shrink-0 sm:block"><LibbyChip book={book} /></div>
       <div className="hidden shrink-0 text-right sm:block">{rating > 0 && <Stars rating={rating} size="text-xs" />}</div>

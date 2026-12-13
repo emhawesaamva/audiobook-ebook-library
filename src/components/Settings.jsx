@@ -15,6 +15,7 @@ import { searchBooks, resultToBook } from "../lib/metadata.js";
 import { updateBook } from "../lib/db.js";
 import { runImport, diffImport, formatToSource } from "../lib/importBooks.js";
 import { useKind } from "../kinds/KindContext.jsx";
+import { fieldList } from "../kinds/fields.js";
 
 const AGE_GROUPS = [
   { value: "adult", label: "Adult" },
@@ -28,7 +29,7 @@ export default function Settings({
   onSelectProfile, onRenameProfile, onAgeGroupChange, onDeleteProfile, onImportBooks, onUpdateBooks,
   onLibbyKeyChange, onRefreshDone, onClose, onSignOut, onToast,
 }) {
-  const { t, tRich } = useKind();
+  const { t, tRich, config } = useKind();
   const [name, setName] = useState(profile.name);
   const [confirming, setConfirming] = useState(false);
   const [libby, setLibby] = useState(libbyKey ?? "");
@@ -80,13 +81,9 @@ export default function Settings({
           });
           if (match) {
             const meta = resultToBook(match);
+            // Fill what's missing, never overwrite: the registry's "refresh" fields.
             const patch = {};
-            if (!book.narrator && meta.narrator) patch.narrator = meta.narrator;
-            if (!book.duration_minutes && meta.duration_minutes) patch.duration_minutes = meta.duration_minutes;
-            if (!book.year && meta.year) patch.year = meta.year;
-            if (!book.cover_url && meta.cover_url) patch.cover_url = meta.cover_url;
-            if (!book.asin && meta.asin) patch.asin = meta.asin;
-            if (!book.goodreads_rating && meta.goodreads_rating) patch.goodreads_rating = meta.goodreads_rating;
+            for (const k of fieldList(config, "refresh")) if (!book[k] && meta[k]) patch[k] = meta[k];
             if (Object.keys(patch).length) {
               await updateBook(book.id, patch);
               filled++;

@@ -13,11 +13,10 @@
 import { useState, useEffect, useRef } from "react";
 import { Cover } from "./shared.jsx";
 import { ChevronUp, ChevronDown, Play, X } from "lucide-react";
-import { fmtDuration } from "../lib/bookUtils.js";
 import { useKind } from "../kinds/KindContext.jsx";
 
 export default function UpNext({ queue, reading = [], onReorder, onRemove, onStart }) {
-  const { t, icons: { drawer: DrawerIcon, queue: QueueIcon } } = useKind();
+  const { t, config, icons: { drawer: DrawerIcon, queue: QueueIcon } } = useKind();
   const [hovered, setHovered] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -64,7 +63,7 @@ export default function UpNext({ queue, reading = [], onReorder, onRemove, onSta
       <div className="min-w-0 flex-1">
         <div className="truncate text-xs font-medium">{b.title}</div>
         <div className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-          {b.duration_minutes ? fmtDuration(b.duration_minutes) : b.author}
+          {config.effort.short(b) ?? b.author}
         </div>
       </div>
       {controls}
