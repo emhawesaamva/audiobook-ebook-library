@@ -23,7 +23,7 @@ Kindle test and the Libby check.
       the URL, steps and how many of 20 titles came through.
 - [x] **Libby export check** (F-13). Done 2026-12-13: JSON `cover.format` is
       `"ebook"`/`"audiobook"`; the CSV has no format signal. Recorded in
-      `docs/ebook-sources-spike.md`, item 5. (Delete the downloaded CSV.)
+      `docs/ebook-sources-spike.md`, item 5.
 - [x] **Export today's auth emails** into `supabase/templates/audiolib/`
       (F-06 step 0). Done in R0 (#51).
 - [ ] **Confirm or reverse two calls** made for you:
