@@ -39,6 +39,12 @@ export async function handleAdminUsers(req, res, { supabaseUrl, secretKey }) {
     const { error, caller, svc } = await verifyAdmin(supabaseUrl, secretKey, jwt);
     if (error) return json(error === "Admin only" ? 403 : 401, { error });
 
+    // Library and book counts are for the asking app's kind only (A.3-5);
+    // no kind means AudioLib's, as every client before R5 sends none.
+    const params = new URLSearchParams((req.url ?? "").split("?")[1] ?? "");
+    const kind = req.query?.kind ?? params.get("kind") ?? "audiobook";
+    if (!["audiobook", "ebook"].includes(kind)) return json(400, { error: "Unknown kind" });
+
     // List all auth users (paged) + account rows + per-account counts.
     const users = [];
     for (let page = 1; page <= 20; page++) {
@@ -52,7 +58,7 @@ export async function handleAdminUsers(req, res, { supabaseUrl, secretKey }) {
 
     const [accounts, profiles, books] = await Promise.all([
       fetch(`${supabaseUrl}/rest/v1/accounts?select=id,email,display_name,is_admin,created_at`, { headers: svc }).then((r) => r.json()),
-      fetch(`${supabaseUrl}/rest/v1/profiles?select=id,account_id`, { headers: svc }).then((r) => r.json()),
+      fetch(`${supabaseUrl}/rest/v1/profiles?select=id,account_id&kind=eq.${encodeURIComponent(kind)}`, { headers: svc }).then((r) => r.json()),
       fetch(`${supabaseUrl}/rest/v1/books?select=id,profile_id`, { headers: svc }).then((r) => r.json()),
     ]);
 

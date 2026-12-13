@@ -6,8 +6,10 @@ import { Spinner, labelCls, inputCls, btnSecondary } from "./shared.jsx";
 import { claudeFetch } from "../lib/ai.js";
 import { Trash2 } from "lucide-react";
 import { useKind } from "../kinds/KindContext.jsx";
+import { useBrand } from "../kinds/BrandContext.jsx";
 
 export default function Admin({ appSettings, onSettingsChange, onToast }) {
+  const brand = useBrand();
   const { t } = useKind();
   const [users, setUsers] = useState(null);
   const [error, setError] = useState(null);
@@ -49,7 +51,7 @@ export default function Admin({ appSettings, onSettingsChange, onToast }) {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         setCurrentUserId(session?.user?.id ?? null);
-        const r = await fetch("/api/admin/users", {
+        const r = await fetch(`/api/admin/users?kind=${encodeURIComponent(brand.defaultKind)}`, {
           headers: { Authorization: `Bearer ${session.access_token}` },
         });
         const data = await r.json();
@@ -61,7 +63,7 @@ export default function Admin({ appSettings, onSettingsChange, onToast }) {
     })();
     (async () => {
       try {
-        setFeedback(await listFeedback());
+        setFeedback(await listFeedback(brand.id));
       } catch (e) {
         setFeedbackError(e.message);
       }

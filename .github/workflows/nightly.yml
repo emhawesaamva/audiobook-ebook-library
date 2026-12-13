@@ -16,10 +16,14 @@ on:
   workflow_dispatch:
   # A scheduled workflow is only reachable from the default branch, so an edit
   # to this file would otherwise go unverified until it broke at 07:00. Run it
-  # on PRs that touch it, and nothing else.
+  # on PRs that touch it, and on PRs that change what it tests: the schema,
+  # the app's data layer and the MCP server's data path (plan R5-04).
   pull_request:
     paths:
       - ".github/workflows/nightly.yml"
+      - "supabase/**"
+      - "src/lib/db.js"
+      - "api/_lib/mcp-*"
 
 jobs:
   extended:

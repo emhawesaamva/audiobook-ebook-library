@@ -23,10 +23,12 @@ export async function listProfiles(accountId) {
   return data;
 }
 
-export async function createProfile(name, ageGroup = "adult") {
+// kind is the brand's (brand.defaultKind). An audiobook library leaves it to
+// the column default, so AudioLib's insert is the same one it always sent.
+export async function createProfile(name, ageGroup = "adult", kind = "audiobook") {
   const { data, error } = await supabase
     .from("profiles")
-    .insert({ name, age_group: ageGroup })
+    .insert({ name, age_group: ageGroup, ...(kind !== "audiobook" ? { kind } : {}) })
     .select()
     .single();
   throwOn(error);
@@ -237,15 +239,20 @@ export async function getAccount(accountId) {
 
 // ---- feedback (contact us) ----
 
-export async function createFeedback(email, message) {
-  const { error } = await supabase.from("feedback").insert({ email, message });
+// brand is written only when it isn't AudioLib (D-17): a NULL brand reads as
+// AudioLib, so AudioLib's insert is unchanged.
+export async function createFeedback(email, message, brand = "audiolib") {
+  const { error } = await supabase.from("feedback").insert({ email, message, ...(brand !== "audiolib" ? { brand } : {}) });
   throwOn(error);
 }
 
 // Admin only — RLS restricts select to public.is_admin().
-export async function listFeedback() {
-  const { data, error } = await supabase
-    .from("feedback").select("*").order("created_at", { ascending: false });
+// Each app's Admin lists only its own feedback (D-17): AudioLib's is NULL or
+// 'audiolib'.
+export async function listFeedback(brand = "audiolib") {
+  let q = supabase.from("feedback").select("*").order("created_at", { ascending: false });
+  q = brand === "audiolib" ? q.or("brand.is.null,brand.eq.audiolib") : q.eq("brand", brand);
+  const { data, error } = await q;
   throwOn(error);
   return data;
 }

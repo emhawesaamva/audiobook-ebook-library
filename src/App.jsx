@@ -211,10 +211,18 @@ export default function App({ session, onSignOut }) {
           localStorage.setItem("lib_size", settings.settings.size);
         }
         setPrefs(settings.settings ?? {});
-        setProfiles(profs);
-        const first =
-          profs.find((p) => p.id === settings.default_profile_id) ?? profs[0] ?? null;
-        if (first) selectProfile(first.id, profs);
+        // Only this brand's libraries (D-02): AudioLib lists audiobook
+        // libraries, StoryLib ebook ones. Everything downstream (the switcher,
+        // Settings' select, the delete guard, the default) uses this list.
+        const mine = profs.filter((p) => (p.kind ?? "audiobook") === brand.defaultKind);
+        setProfiles(mine);
+        // default_profile_id is AudioLib's; StoryLib ignores it (D-15), and it
+        // only counts when it's one of this brand's libraries.
+        const preferred = brand.defaultKind === "audiobook"
+          ? mine.find((p) => p.id === settings.default_profile_id)
+          : null;
+        const first = preferred ?? mine[0] ?? null;
+        if (first) selectProfile(first.id, mine);
       } catch (e) {
         // Leave `profiles` null and show the failure. Setting it to [] here
         // used to drop the user on "Create your first library", which reads as
@@ -593,7 +601,7 @@ export default function App({ session, onSignOut }) {
     const name = newProfileName.trim();
     if (!name) return;
     try {
-      const p = await db.createProfile(name);
+      const p = await db.createProfile(name, "adult", brand.defaultKind);
       const next = [...(profiles ?? []), p];
       setProfiles(next);
       setAddingProfile(false);
@@ -791,7 +799,7 @@ export default function App({ session, onSignOut }) {
         onCreate={async (name, setBusy) => {
           setBusy(true);
           try {
-            const p = await db.createProfile(name);
+            const p = await db.createProfile(name, "adult", brand.defaultKind);
             setProfiles([p]);
             selectProfile(p.id);
             setOnboarding(true);
