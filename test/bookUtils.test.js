@@ -286,6 +286,7 @@ test("the header counts books, not entries, so it agrees with Stats", () => {
     { id: "empty", is_series: true, loved: true, books: [] },
   ];
   assert.deepEqual(libraryCounts(entries), { read: 3, reading: 1, want: 1, loved: 4 });
+});
 
 // ---- cleanFields and the field registry (plan R3-02) ----
 
