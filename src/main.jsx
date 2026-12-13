@@ -7,6 +7,7 @@ import App from "./App.jsx";
 import PublicProfile from "./components/PublicProfile.jsx";
 import { btnPrimary, inputCls, labelCls, Dialog } from "./components/shared.jsx";
 import { BrandProvider } from "./kinds/BrandContext.jsx";
+import { KindProvider } from "./kinds/KindContext.jsx";
 import { resolveBrandId, brandConfig } from "./brand/index.js";
 import "./index.css";
 
@@ -88,7 +89,10 @@ function AuthGate({ startOnLogin = false }) {
   }
   return (
     <>
-      <App session={session} onSignOut={() => supabase.auth.signOut()} />
+      {/* Every library is an audiobook library until R5 gives profiles a kind. */}
+      <KindProvider kind="audiobook">
+        <App session={session} onSignOut={() => supabase.auth.signOut()} />
+      </KindProvider>
       {recovery && <NewPasswordForm onDone={() => setRecovery(false)} />}
     </>
   );
@@ -99,7 +103,7 @@ function AuthGate({ startOnLogin = false }) {
 const path = window.location.pathname;
 const shareMatch = path.match(/^\/share\/([^/]+)/);
 if (shareMatch) {
-  createRoot(document.getElementById("root")).render(<BrandProvider brand={brand}><PublicProfile profileId={shareMatch[1]} /></BrandProvider>);
+  createRoot(document.getElementById("root")).render(<BrandProvider brand={brand}><KindProvider kind="audiobook"><PublicProfile profileId={shareMatch[1]} /></KindProvider></BrandProvider>);
 } else {
   const startOnLogin = path === "/signin" || path === "/login";
   createRoot(document.getElementById("root")).render(<BrandProvider brand={brand}><AuthGate startOnLogin={startOnLogin} /></BrandProvider>);

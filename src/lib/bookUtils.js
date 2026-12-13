@@ -1,6 +1,8 @@
 // Pure helpers over the in-memory book shape produced by db.loadBooks():
 // top-level rows, with series headers carrying a `books` array of child rows.
 
+import { kindConfig, kindT } from "../kinds/index.js";
+
 export function getStatus(book) {
   if (!book.is_series || !book.books?.length) return book.status;
   const subs = book.books;
@@ -20,26 +22,19 @@ export function calcSeriesRating(book) {
   return Math.round((rated.reduce((s, b) => s + Number(b.rating), 0) / rated.length) * 10) / 10;
 }
 
-export const STATUS_LABEL = {
-  read: "Read",
-  reading: "Reading",
-  wanttoread: "Want to Listen",
-  recommended: "Recommended",
-  dnf: "DNF",
-};
-
-export const STATUS_SHORT = {
-  read: "READ",
-  reading: "NOW",
-  wanttoread: "WANT",
-  recommended: "REC",
-  dnf: "DNF",
-};
+// Status names, in the order the form lists them. The words are the kind's
+// ("Want to Listen" for audiobooks); STATUS_LABEL / STATUS_SHORT are the
+// audiobook ones, for code that has no kind to hand.
+const STATUS_ORDER = ["read", "reading", "wanttoread", "recommended", "dnf"];
+export const statusLabels = (t) => Object.fromEntries(STATUS_ORDER.map((s) => [s, t(`status.${s}`)]));
+export const statusShort = (t) => Object.fromEntries(STATUS_ORDER.map((s) => [s, t(`statusShort.${s}`)]));
+export const STATUS_LABEL = statusLabels(kindT());
+export const STATUS_SHORT = statusShort(kindT());
 
 // Genre taxonomy modeled on Audible's top-level categories (the source of our
 // metadata) merged with Goodreads/StoryGraph conventions. Grouped for the
 // form's select; GENRES stays a flat list for any code that needs one.
-export const GENRE_GROUPS = {
+export const genreGroups = (t) => ({
   Fiction: [
     "Science Fiction", "Fantasy", "Horror", "Thriller", "Mystery", "Crime",
     "Romance", "Historical Fiction", "Literary Fiction", "Contemporary Fiction",
@@ -52,9 +47,10 @@ export const GENRE_GROUPS = {
     "Religion & Spirituality", "Politics & Society", "Sports & Outdoors",
     "Travel", "Arts & Entertainment",
   ],
-  "Young Listeners": ["Young Adult", "Middle Grade", "Children"],
+  [t("genreGroup.young")]: ["Young Adult", "Middle Grade", "Children"],
   "": ["Other"],
-};
+});
+export const GENRE_GROUPS = genreGroups(kindT());
 
 export const GENRES = Object.values(GENRE_GROUPS).flat();
 
@@ -106,19 +102,19 @@ export function sameTitle(a, b) {
     (kb.length >= 8 && ka.startsWith(kb));
 }
 
+// The audiobook store link. Kind-aware code uses config.links.store; this name
+// stays for the MCP server and anything else that only knows audiobooks.
 export function audibleSearchUrl(book, affiliateTag = null) {
-  const q = encodeURIComponent(`${book.title} ${book.author ?? ""}`.trim()).replace(/%20/g, "+");
-  const url = `https://www.audible.com/search?keywords=${q}`;
-  return affiliateTag ? `${url}&tag=${affiliateTag}` : url;
+  return kindConfig("audiobook").links.store(book, affiliateTag);
 }
 
 // Libby search deep link. With a library code (the slug from the user's
 // libbyapp.com URL, e.g. "lapl") it searches their library directly;
 // otherwise it falls back to OverDrive's universal catalog search.
-export function libbySearchUrl(book, libraryKey) {
+export function libbySearchUrl(book, libraryKey, segment = kindConfig("audiobook").libby.searchSegment) {
   const q = encodeURIComponent(`${book.title} ${book.author ?? ""}`.trim());
   return libraryKey
-    ? `https://libbyapp.com/search/${encodeURIComponent(libraryKey)}/search/scope-auto/audiobooks/query-${q}/language-en/page-1`
+    ? `https://libbyapp.com/search/${encodeURIComponent(libraryKey)}/search/scope-auto/${segment}/query-${q}/language-en/page-1`
     : `https://www.overdrive.com/search?q=${q}`;
 }
 
@@ -235,13 +231,12 @@ export function withStatusEffects(fields, prev, now = today()) {
 // server-controlled system prompt) and the MCP server (api/_lib/mcp-tools.js,
 // where it is handed to the connecting model as an instruction it is asked to
 // honour). One definition, because the two must not drift.
-export const ADULT_AUDIENCE_GUIDANCE =
-  "IMPORTANT: Recommend adult fiction audiobooks only. Interpret all queries in the context of adult literature — never recommend children's books, picture books, or middle-grade fiction unless explicitly requested.";
+// The sentences are the kind's (config.prompts.audience); these stay the one
+// definition both callers use.
+export const ADULT_AUDIENCE_GUIDANCE = kindConfig("audiobook").prompts.audience.adult;
 
-export function audienceInstruction(ageGroup) {
-  if (ageGroup === "children")
-    return "AUDIENCE: This library belongs to a child. Only recommend age-appropriate audiobooks for children. Exclude all teen, adult, or mature content — no violence, horror, romance, or adult themes of any kind.";
-  if (ageGroup === "teens")
-    return "AUDIENCE: This library belongs to a teenager. Only recommend Young Adult (YA) audiobooks. Age-appropriate fantasy, sci-fi, adventure, and coming-of-age are welcome. Exclude explicit sexual content, extreme gore, and adult-only themes.";
+export function audienceInstruction(ageGroup, config = kindConfig("audiobook")) {
+  if (ageGroup === "children") return config.prompts.audience.children;
+  if (ageGroup === "teens") return config.prompts.audience.teens;
   return null;
 }

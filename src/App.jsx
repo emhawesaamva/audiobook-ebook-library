@@ -22,7 +22,8 @@ import ContactModal from "./components/ContactModal.jsx";
 import { useBrand } from "./kinds/BrandContext.jsx";
 import { recommendationFields } from "./brand/index.js";
 import { Toast, Spinner, btnPrimary, btnSecondary, inputCls, selectCls, selectArrowStyle, labelCls } from "./components/shared.jsx";
-import { Headphones, Sun, Moon, Settings as SettingsIcon, HelpCircle, Plus, Grid3x3, LayoutGrid, List, LibraryBig, ALargeSmall, TrendingUp, Share2, Copy, Check, X, Sparkles } from "lucide-react";
+import { Sun, Moon, Settings as SettingsIcon, HelpCircle, Plus, Grid3x3, LayoutGrid, List, LibraryBig, ALargeSmall, TrendingUp, Share2, Copy, Check, X, Sparkles } from "lucide-react";
+import { useKind } from "./kinds/KindContext.jsx";
 
 // Toolbar icon button whose label slides out on hover, widening the button
 // (neighbors shift naturally in the flex row) — replaces title tooltips.
@@ -156,6 +157,7 @@ function GroupHeading({ label, grid = false }) {
 
 export default function App({ session, onSignOut }) {
   const brand = useBrand();
+  const { t, tRich, icons: { brand: BrandIcon } } = useKind();
   const uid = session.user.id;
 
   const [account, setAccount] = useState(null);
@@ -874,7 +876,7 @@ export default function App({ session, onSignOut }) {
       {/* ---- top bar ---- */}
       <header className="sticky top-0 z-40 border-b border-zinc-300/90 bg-white/85 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/85">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-2.5">
-          <Headphones className="h-5 w-5 text-accent-500" />
+          <BrandIcon className="h-5 w-5 text-accent-500" />
           {/* library switcher — tabs extend down to the header's bottom border:
               extra bottom padding plus a negative margin canceling the header's py-2.5 */}
           <div className="flex flex-wrap items-center gap-1">
@@ -960,7 +962,7 @@ export default function App({ session, onSignOut }) {
             <h1 className="text-2xl font-bold">{activeProfile?.name}</h1>
             <div className="mt-1 flex gap-4 text-xs text-zinc-500 dark:text-zinc-400">
               <span><strong className="text-zinc-600 dark:text-zinc-300">{stats.read}</strong> finished</span>
-              <span><strong className="text-zinc-600 dark:text-zinc-300">{stats.reading}</strong> listening</span>
+              <span>{tRich("library.countReading", { n: stats.reading }, { n: (x) => <strong className="text-zinc-600 dark:text-zinc-300">{x}</strong> })}</span>
               <span><strong className="text-zinc-600 dark:text-zinc-300">{stats.want}</strong> wanted</span>
               <span><strong className="text-zinc-600 dark:text-zinc-300">{stats.loved}</strong> loved</span>
             </div>
@@ -1044,7 +1046,7 @@ export default function App({ session, onSignOut }) {
                 <div className="relative">
                   <input
                     value={search} onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search title, author, narrator…"
+                    placeholder={t("library.searchPlaceholder")}
                     className={`${inputCls} !w-56 !py-1.5 ${search ? "!pr-7" : ""}`}
                   />
                   {search && (
@@ -1096,19 +1098,13 @@ export default function App({ session, onSignOut }) {
             ) : shown.length === 0 ? (
               <div className="py-16 text-center text-sm text-zinc-500 dark:text-zinc-400">
                 {books.length === 0 ? (
-                  <>Your library is empty — hit <strong>+ Add</strong> to get started.</>
+                  <>{tRich("empty.library")}</>
                 ) : search ? (
-                  <>No results for “{search}” — try a different search.</>
+                  <>{t("empty.search", { search })}</>
                 ) : (
-                  {
-                    recommended: "Recommended books appear here — the librarian adds fresh picks automatically, and the Recommend tab finds more on demand.",
-                    loved: "Books you mark with a ❤ after finishing them appear here — your all-time favorites shelf.",
-                    read: "Books you've finished appear here. Set a book's status to Read (and give it a rating) to build your history.",
-                    reading: "Whatever you're listening to right now appears here — set a book to Reading, or press play on your Up Next queue.",
-                    want: "Your listening wishlist appears here — mark books as Want to Listen, or add picks from the Recommend tab.",
-                    dnf: "Books you set aside without finishing appear here, along with how far you got and why.",
-                    crowd: "No books in your library have crowd ratings of 4.5★ or higher yet. Books added via the search autofill include public ratings automatically — or run the metadata refresh script to backfill your existing library.",
-                  }[filter] ?? "No books match the genre or rating filters — try widening them."
+                  ["recommended", "loved", "read", "reading", "want", "dnf", "crowd"].includes(filter)
+                    ? t(`empty.${filter}`)
+                    : t("empty.filtered")
                 )}
               </div>
             ) : view === "covers" ? (
@@ -1383,6 +1379,7 @@ function RecExplainerCard({ view }) {
 // Placed FIRST rather than last (unlike RecExplainerCard) because it is an
 // announcement, not a footnote on the books above it.
 function McpPromoCard({ view, onOpen, onDismiss }) {
+  const { t } = useKind();
   const accent = "border-dashed border-accent-300 bg-accent-50/60 text-zinc-600 dark:border-accent-700/40 dark:bg-accent-700/5 dark:text-zinc-300";
   const dismiss = (
     <button
@@ -1405,8 +1402,7 @@ function McpPromoCard({ view, onOpen, onDismiss }) {
         <Sparkles className="h-4 w-4 shrink-0 text-accent-600" />
         <span className="flex-1">
           <strong className="font-semibold">Use your library with Claude.</strong>{" "}
-          Connect your own AI assistant and ask it what to listen to next — it answers from
-          the books you've actually loved. {link}
+          {t("mcpPromo.bodyShort")} {link}
         </span>
         {dismiss}
       </div>
@@ -1421,8 +1417,7 @@ function McpPromoCard({ view, onOpen, onDismiss }) {
             reads as three different features rather than one. */}
         <p className="text-[11px] leading-snug">
           <strong className="font-semibold">Use your library with Claude.</strong>{" "}
-          Connect your own AI assistant and ask it what to listen to next — it answers from the
-          books you've actually loved, and can add them for you.
+          {t("mcpPromo.body")}
         </p>
         <span className="mt-1.5 text-[11px]">{link}</span>
       </div>
@@ -1434,8 +1429,7 @@ function McpPromoCard({ view, onOpen, onDismiss }) {
       <Sparkles className="mt-0.5 h-6 w-6 shrink-0 text-accent-600" />
       <p className="flex-1 text-sm leading-snug">
         <strong className="font-semibold">Use your library with Claude.</strong>{" "}
-        Connect your own AI assistant and ask it what to listen to next — it answers from the
-        books you've actually loved, and can add them for you. {link}
+        {t("mcpPromo.body")} {link}
       </p>
       {dismiss}
     </div>

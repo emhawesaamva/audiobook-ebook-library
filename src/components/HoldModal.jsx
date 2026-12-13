@@ -8,11 +8,13 @@ import { hasHold, holdWeeksLeft, libbySearchUrl } from "../lib/bookUtils.js";
 import { libbyAvailability } from "../lib/metadata.js";
 import { suggestedHoldWeeks } from "../lib/libbyStatus.js";
 import { Clock, ExternalLink } from "lucide-react";
+import { useKind } from "../kinds/KindContext.jsx";
 
 // Common Libby quotes, so the usual answer is one click rather than typing.
 const PRESETS = [1, 2, 4, 8, 12, 20];
 
 export default function HoldModal({ book, editing = false, chosen = false, suggestWeeks = null, willAdd = false, libbyKey = null, onSave, onClear, onClose }) {
+  const { tRich } = useKind();
   const existing = hasHold(book);
   const [weeks, setWeeks] = useState(
     existing ? String(book.hold_weeks) : suggestWeeks ? String(suggestWeeks) : ""
@@ -89,7 +91,7 @@ export default function HoldModal({ book, editing = false, chosen = false, sugge
           ? "Place the hold in Libby, then record the wait it quoted — this book moves to your Libby Holds tab and counts down from today."
           : "If you placed a hold, record the wait Libby quoted and this book moves to your Libby Holds tab, counting down from today."}
         {willAdd && !editing && (
-          <> It&rsquo;ll be added to your library as <strong>Want to Listen</strong>.</>
+          <>{tRich("holdModal.addedAs")}</>
         )}
       </p>
       {chosen && !editing && (

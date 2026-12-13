@@ -2,13 +2,15 @@
 // All three share the same action menu (edit / delete / queue / links).
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { Stars, StatusChip, Cover } from "./shared.jsx";
-import { Pencil, Trash2, Headphones, BookOpen, ListPlus, ListX, Mic, Heart, Library, Plus, BookCheck, Clock } from "lucide-react";
+import { Pencil, Trash2, BookOpen, ListPlus, ListX, Heart, Library, Plus, BookCheck, Clock } from "lucide-react";
 import {
-  getStatus, calcSeriesRating, fmtDuration, hasHold, audibleSearchUrl, goodreadsSearchUrl, libbySearchUrl,
+  getStatus, calcSeriesRating, fmtDuration, hasHold, goodreadsSearchUrl, libbySearchUrl,
 } from "../lib/bookUtils.js";
 import { libbyBadge } from "../lib/libbyStatus.js";
+import { useKind } from "../kinds/KindContext.jsx";
 
 export function ActionMenu({ book, libbyKey, affiliateTag, onEdit, onDelete, onQueueToggle, onAdd, onLibbyHold, onBorrowed, readOnly, onClose }) {
+  const { t, config, icons: { storeLink: StoreIcon } } = useKind();
   const [confirming, setConfirming] = useState(false);
   const ref = useRef(null);
   const backdropRef = useRef(null);
@@ -58,7 +60,7 @@ export function ActionMenu({ book, libbyKey, affiliateTag, onEdit, onDelete, onQ
   const libbyLink = (
     <a
       className={item}
-      href={libbySearchUrl(book, libbyKey)}
+      href={libbySearchUrl(book, libbyKey, config.libby.searchSegment)}
       target="_blank"
       rel="noopener noreferrer"
       onClick={() => { onClose(); if (holdable) onLibbyHold(book); }}
@@ -98,7 +100,7 @@ export function ActionMenu({ book, libbyKey, affiliateTag, onEdit, onDelete, onQ
                 <Plus className="h-3.5 w-3.5" /> Add to my library
               </button>
             )}
-            <a className={item} href={audibleSearchUrl(book, affiliateTag)} target="_blank" rel="noopener noreferrer" onClick={onClose}><Headphones className="h-3.5 w-3.5" /> Audible</a>
+            <a className={item} href={config.links.store(book, affiliateTag)} target="_blank" rel="noopener noreferrer" onClick={onClose}><StoreIcon className="h-3.5 w-3.5" /> {t("links.storeMenu")}</a>
             {libbyLink}
             <a className={item} href={goodreadsSearchUrl(book)} target="_blank" rel="noopener noreferrer" onClick={onClose}><BookOpen className="h-3.5 w-3.5" /> Goodreads</a>
           </>
@@ -138,7 +140,7 @@ export function ActionMenu({ book, libbyKey, affiliateTag, onEdit, onDelete, onQ
                 {queued ? <><ListX className="h-3.5 w-3.5" /> Remove from Up Next</> : <><ListPlus className="h-3.5 w-3.5" /> Add to Up Next</>}
               </button>
             )}
-            <a className={item} href={audibleSearchUrl(book, affiliateTag)} target="_blank" rel="noopener noreferrer" onClick={onClose}><Headphones className="h-3.5 w-3.5" /> Audible</a>
+            <a className={item} href={config.links.store(book, affiliateTag)} target="_blank" rel="noopener noreferrer" onClick={onClose}><StoreIcon className="h-3.5 w-3.5" /> {t("links.storeMenu")}</a>
             {libbyLink}
             {holdAction}
             <a className={item} href={goodreadsSearchUrl(book)} target="_blank" rel="noopener noreferrer" onClick={onClose}><BookOpen className="h-3.5 w-3.5" /> Goodreads</a>
@@ -191,6 +193,7 @@ function LukewarmNote({ book }) {
 
 // ---- view: card grid ----
 export function BookCardGrid({ book, libbyKey, affiliateTag, onEdit, onDelete, onOpen, onQueueToggle, onAdd, onLibbyHold, onBorrowed, readOnly }) {
+  const { icons: { secondaryCreator: SecondaryCreatorIcon } } = useKind();
   const [menu, setMenu] = useState(false);
   const status = getStatus(book);
   const rating = calcSeriesRating(book);
@@ -216,7 +219,7 @@ export function BookCardGrid({ book, libbyKey, affiliateTag, onEdit, onDelete, o
             </div>
             <div className="truncate text-sm text-zinc-600 dark:text-zinc-400">{book.author}</div>
             {book.narrator && (
-              <div className="flex items-center gap-1 truncate text-xs text-zinc-500 dark:text-zinc-400"><Mic className="h-3 w-3 shrink-0" /><span className="truncate">{book.narrator}</span></div>
+              <div className="flex items-center gap-1 truncate text-xs text-zinc-500 dark:text-zinc-400"><SecondaryCreatorIcon className="h-3 w-3 shrink-0" /><span className="truncate">{book.narrator}</span></div>
             )}
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <StatusChip status={status} />
@@ -276,6 +279,7 @@ export function BookCoverTile({ book, libbyKey, affiliateTag, onEdit, onDelete, 
 
 // ---- view: list row ----
 export function BookListRow({ book, libbyKey, affiliateTag, onEdit, onDelete, onOpen, onQueueToggle, onAdd, onLibbyHold, onBorrowed, readOnly }) {
+  const { icons: { secondaryCreator: SecondaryCreatorIcon } } = useKind();
   const [menu, setMenu] = useState(false);
   const status = getStatus(book);
   const rating = calcSeriesRating(book);
@@ -301,7 +305,7 @@ export function BookListRow({ book, libbyKey, affiliateTag, onEdit, onDelete, on
             breakpoint as its column, so nothing renders twice. */}
         {book.narrator && (
           <div className="flex items-center gap-1 truncate text-xs text-zinc-500 dark:text-zinc-400 md:hidden">
-            <Mic className="h-3 w-3 shrink-0" /><span className="truncate">{book.narrator}</span>
+            <SecondaryCreatorIcon className="h-3 w-3 shrink-0" /><span className="truncate">{book.narrator}</span>
           </div>
         )}
         <div className="mt-1 flex flex-wrap items-center gap-1.5 sm:hidden">

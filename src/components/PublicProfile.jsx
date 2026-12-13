@@ -9,14 +9,15 @@ import Stats from "./Stats.jsx";
 import { Stars, StatusChip, Cover, selectArrowStyle } from "./shared.jsx";
 import {
   getStatus, calcSeriesRating, fmtDuration,
-  audibleSearchUrl, goodreadsSearchUrl, flattenBooks,
+  goodreadsSearchUrl, flattenBooks,
 } from "../lib/bookUtils.js";
 import { createBook, listProfiles, getAppSettings } from "../lib/db.js";
 import {
   Library, X, Check, Grid3x3, LayoutGrid, List,
-  Headphones, BookOpen, Plus, BarChart3,
+  BookOpen, Plus, BarChart3,
 } from "lucide-react";
 import { useBrand } from "../kinds/BrandContext.jsx";
+import { useKind } from "../kinds/KindContext.jsx";
 
 const anonClient = createClient(
   import.meta.env.VITE_SUPABASE_URL,
@@ -60,7 +61,7 @@ const FILTERS = [
   ["all", "All"],
   ["read", "Read"],
   ["reading", "Reading"],
-  ["wanttoread", "Want to Listen"],
+  ["wanttoread"], // no label here: the kind's status name is filled in at render
   ["crowd", "Crowd 4.5+"],
   ["loved", "Loved"],
 ];
@@ -84,6 +85,7 @@ function applyFilter(books, filter, sort) {
 }
 
 function BookViewModal({ book, affiliateTag, onClose, onAdd }) {
+  const { t, config, icons: { storeLink: StoreIcon } } = useKind();
   const status = getStatus(book);
   const rating = calcSeriesRating(book);
   return (
@@ -97,7 +99,7 @@ function BookViewModal({ book, affiliateTag, onClose, onAdd }) {
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-semibold leading-snug">{book.title}</h2>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">{book.author}</p>
-            {book.narrator && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Narrated by {book.narrator}</p>}
+            {book.narrator && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t("book.narratedBy", { name: book.narrator })}</p>}
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <StatusChip status={status} />
               {rating > 0 && <Stars rating={rating} size="text-sm" />}
@@ -115,9 +117,9 @@ function BookViewModal({ book, affiliateTag, onClose, onAdd }) {
               <Plus className="h-3.5 w-3.5" /> Add to my library
             </button>
           )}
-          <a href={audibleSearchUrl(book, affiliateTag)} target="_blank" rel="noopener noreferrer"
+          <a href={config.links.store(book, affiliateTag)} target="_blank" rel="noopener noreferrer"
             className="flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-2 text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800">
-            <Headphones className="h-3.5 w-3.5" /> Audible
+            <StoreIcon className="h-3.5 w-3.5" /> {t("links.storeMenu")}
           </a>
           <a href={goodreadsSearchUrl(book)} target="_blank" rel="noopener noreferrer"
             className="flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-2 text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800">
@@ -196,6 +198,7 @@ function AddToLibraryDialog({ book, profiles, onConfirm, onClose }) {
 
 export default function PublicProfile({ profileId }) {
   const brand = useBrand();
+  const { t, icons: { brand: BrandIcon } } = useKind();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -349,7 +352,7 @@ export default function PublicProfile({ profileId }) {
         <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3 sm:gap-3">
           <a href="/" className="flex shrink-0 items-center gap-1.5 font-bold text-zinc-900 hover:opacity-80 dark:text-zinc-100">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-500 shadow-sm">
-              <Headphones className="h-4 w-4 text-zinc-900" />
+              <BrandIcon className="h-4 w-4 text-zinc-900" />
             </span>
             <span className="hidden sm:inline">{brand.name}<span className="text-accent-600">{brand.tld}</span></span>
           </a>
@@ -398,7 +401,7 @@ export default function PublicProfile({ profileId }) {
             {/* Toolbar */}
             <div className="mb-4 flex flex-wrap items-center gap-2">
               <div className="flex flex-wrap gap-1.5">
-                {FILTERS.map(([id, label]) => (
+                {FILTERS.map(([id, label = t(`status.${id}`)]) => (
                   <button key={id} onClick={() => setFilter(id)}
                     className={`rounded-full px-3 py-1 text-xs font-medium transition cursor-pointer ${
                       filter === id
@@ -462,7 +465,7 @@ export default function PublicProfile({ profileId }) {
         )}
 
         {tab === "stats" && (
-          <Stats books={books} goals={[]} onSetGoal={() => {}} readOnly title="My year in audiobooks" possessive="My" />
+          <Stats books={books} goals={[]} onSetGoal={() => {}} readOnly title={t("stats.titleMy")} possessive="My" />
         )}
       </main>
 

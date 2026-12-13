@@ -5,8 +5,10 @@ import { setAppSetting, listFeedback } from "../lib/db.js";
 import { Spinner, labelCls, inputCls, btnSecondary } from "./shared.jsx";
 import { claudeFetch } from "../lib/ai.js";
 import { Trash2 } from "lucide-react";
+import { useKind } from "../kinds/KindContext.jsx";
 
 export default function Admin({ appSettings, onSettingsChange, onToast }) {
+  const { t } = useKind();
   const [users, setUsers] = useState(null);
   const [error, setError] = useState(null);
   const [currentUserId, setCurrentUserId] = useState(null);
@@ -148,7 +150,7 @@ export default function Admin({ appSettings, onSettingsChange, onToast }) {
             </button>
           </div>
           <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-            When set, all Audible links on the site will include your tag for commission tracking. Amazon's required disclosure will be shown to users automatically.
+            {t("admin.affiliateHelp")}
           </p>
         </div>
       </div>
