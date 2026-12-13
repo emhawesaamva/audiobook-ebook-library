@@ -367,6 +367,7 @@ export const TOOLS = [
       ]);
       const nested = nest(rows);
       const leaves = rows.filter((b) => !b.is_series);
+      const lovedSeries = new Set(rows.filter((b) => b.is_series && b.loved).map((b) => b.id));
       const byStatus = {};
       for (const s of STATUSES) byStatus[s] = leaves.filter((b) => b.status === s).length;
       return {
@@ -376,7 +377,8 @@ export const TOOLS = [
           total: rows.length, entries: nested.length,
           series: rows.filter((b) => b.is_series).length,
           by_status: byStatus,
-          loved: leaves.filter((b) => b.loved).length,
+          // Same rule as the app header (libraryCounts): a volume of a loved series counts.
+          loved: leaves.filter((b) => b.loved || lovedSeries.has(b.parent_id)).length,
           queued: rows.filter((b) => b.queue_position != null).length,
           unrated: leaves.filter((b) => !(Number(b.rating) > 0)).length,
         },
