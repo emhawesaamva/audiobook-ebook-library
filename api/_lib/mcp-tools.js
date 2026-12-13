@@ -144,12 +144,15 @@ export function buildTasteProfile(profile, rows, { maxTitles = 400 } = {}) {
     profile_name: profile.name,
     age_group: profile.age_group,
     guidance: audienceInstruction(profile.age_group) ?? ADULT_AUDIENCE_GUIDANCE,
-    loved_books: lovedBooks.map((b) => ({
+    // "Favourites" = marked loved OR rated 5★ — the in-app recommender's
+    // definition. Named apart from the app's Loved count (the flag alone), which
+    // is a different, smaller number.
+    favourites: lovedBooks.map((b) => ({
       title: b.title, author: b.author, rating: b.rating == null ? null : Number(b.rating),
       genre: b.genre, subgenre: b.subgenre,
     })),
-    loved_authors: lovedAuthors,
-    loved_genres: lovedGenres,
+    favourite_authors: lovedAuthors,
+    favourite_genres: lovedGenres,
     reading_now: readingNow.map((b) => ({
       title: b.title, author: b.author, progress_percent: b.progress_percent,
     })),
@@ -171,7 +174,7 @@ export function buildTasteProfile(profile, rows, { maxTitles = 400 } = {}) {
     counts: {
       total: rows.length,
       entries: nested.length,
-      loved: lovedBooks.length,
+      favourites: lovedBooks.length,
       finished: stats.finishedEver,
       hours_listened: Math.round(stats.minutesEver / 60),
     },
@@ -195,14 +198,14 @@ export function renderTasteBlock(p) {
   const join = (xs) => xs.join(" · ");
   const star = (r) => (r ? ` (${r}★)` : "");
 
-  if (p.loved_books.length) {
-    L.push(`LOVED (${p.loved_books.length}): ` +
-      join(p.loved_books.slice(0, 40).map((b) => `${b.title}${b.author ? ` — ${b.author}` : ""}${star(b.rating)}`)));
+  if (p.favourites.length) {
+    L.push(`FAVOURITES — loved or rated 5★ (${p.favourites.length}): ` +
+      join(p.favourites.slice(0, 40).map((b) => `${b.title}${b.author ? ` — ${b.author}` : ""}${star(b.rating)}`)));
   } else {
-    L.push("LOVED: not yet established");
+    L.push("FAVOURITES: not yet established");
   }
-  L.push(`LOVED AUTHORS: ${p.loved_authors.join(", ") || "not yet established"}`);
-  L.push(`ENJOYED GENRES: ${p.loved_genres.join(", ") || "not yet established — default to adult fiction"}`);
+  L.push(`FAVOURITE AUTHORS: ${p.favourite_authors.join(", ") || "not yet established"}`);
+  L.push(`ENJOYED GENRES: ${p.favourite_genres.join(", ") || "not yet established — default to adult fiction"}`);
   L.push(`LISTENING NOW: ${
     p.reading_now.map((b) => `${b.title}${b.author ? ` — ${b.author}` : ""}${b.progress_percent ? ` (${b.progress_percent}%)` : ""}`).join(" · ") || "nothing"
   }`);
@@ -314,13 +317,13 @@ export const TOOLS = [
     description:
       "Call this FIRST, before answering, whenever the listener asks what to read or listen to next, " +
       "asks for a recommendation, asks for something 'like X', or describes a mood they want matched. " +
-      "Returns their listening profile as a ready-to-use prompt block: loved books and authors, genres, " +
+      "Returns their listening profile as a ready-to-use prompt block: favourite books (loved or rated 5★) and authors, genres, " +
       "what they are listening to now, what they abandoned, and every title they already own (never " +
       "recommend those). This server does no inference — reason from this block yourself.",
     inputSchema: {
       type: "object",
       properties: {
-        max_titles: { type: "integer", minimum: 50, maximum: 2000, description: "Cap on the owned-titles exclusion list. Default 400." },
+        max_titles: { type: "integer", minimum: 50, maximum: 2000, description: "Caps only the already-owned exclusion list (exclude_titles), and even that keeps every favourite, so it can run over. The favourites list itself is never capped. Default 400." },
         format: { type: "string", enum: ["prompt", "data", "both"], description: "Default 'both'." },
       },
     },
@@ -673,7 +676,9 @@ export const TOOLS = [
           if (state.libby_state === "wait") anyWait = true;
           results[i] = {
             title: b.title, author: b.author ?? null,
-            owned: !!avail?.owned, available: !!avail?.available,
+            // Whether the public library has a copy to lend — NOT whether it is
+            // on the listener's shelf (that is search_catalog's in_library).
+            library_owns: !!avail?.owned, available: !!avail?.available,
             wait_days: avail?.waitDays ?? null, holds: avail?.holds ?? 0, copies: avail?.copies ?? 0,
             libby_state: state.libby_state,
             audible_url: audibleSearchUrl(b, tag),
@@ -995,6 +1000,9 @@ export const TOOLS = [
       return {
         book: summarise(updated), reread_count: updated.reread_count, dated_entry_logged: logged,
         listened_minutes: listenedMinutes(updated),
+        ...(updated.status !== "read" && {
+          note: `listened_minutes counts finished books only. This one is '${updated.status}', so it shows 0 until it is marked finished.`,
+        }),
       };
     },
   },

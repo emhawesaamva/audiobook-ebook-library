@@ -359,6 +359,10 @@ test("a one-off library key checks without saving anything", async () => {
   });
   assert.equal(out.needs, undefined);
   assert.equal(out.library_key, "lapl");
+  // "owned" read as "on my shelf" and contradicted search_catalog's in_library
+  // (bug triage item 6). It means the public library has a copy to lend.
+  assert.equal(out.results[0].library_owns, false);
+  assert.ok(!("owned" in out.results[0]));
   assert.ok(!calls.some((c) => c.method === "POST" && c.url.includes("user_settings")), "must not persist a one-off key");
 });
 
@@ -466,6 +470,20 @@ test("log_reread bumps the counter the app actually reads, and only files a date
   assert.ok(calls.some((c) => c.url.includes("book_reads") && c.method === "POST"));
 });
 
+test("log_reread explains a zero listened_minutes on a book that isn't finished", async () => {
+  // Minutes only count finished books; a re-listen logged on a book still
+  // marked 'reading' returned 0 with no explanation (bug triage item 10).
+  stubFetch((url, init) => [book({ status: "reading", duration_minutes: 600, reread_count: init?.method === "PATCH" ? 1 : 0 })]);
+  const reading = await TOOLS_BY_NAME.get("log_reread").handler(scopeFor(), { book_id: BOOK });
+  assert.equal(reading.listened_minutes, 0);
+  assert.match(reading.note, /finished books only.*'reading'/);
+
+  stubFetch((url, init) => [book({ status: "read", duration_minutes: 600, reread_count: init?.method === "PATCH" ? 1 : 0 })]);
+  const done = await TOOLS_BY_NAME.get("log_reread").handler(scopeFor(), { book_id: BOOK });
+  assert.equal(done.listened_minutes, 1200);
+  assert.equal(done.note, undefined);
+});
+
 test("writes are shaped before they reach Postgres, so the schema's checks cannot be violated from tool input", async () => {
   let inserted = null;
   stubFetch((url, init) => {
@@ -515,8 +533,12 @@ const LIBRARY = [
 test("the taste profile uses the app's own definition of loved", () => {
   // loved || rating >= 5 — same rule as fetchRecommendations in src/lib/ai.js.
   const p = buildTasteProfile(PROFILE, LIBRARY);
-  assert.deepEqual(p.loved_books.map((b) => b.title), ["Project Hail Mary"]);
-  assert.deepEqual(p.loved_authors, ["Andy Weir"]);
+  // Called "favourites", not "loved", because the app's Loved count is the flag
+  // alone and the two numbers differ (bug triage item 9).
+  assert.deepEqual(p.favourites.map((b) => b.title), ["Project Hail Mary"]);
+  assert.deepEqual(p.favourite_authors, ["Andy Weir"]);
+  assert.equal(p.counts.favourites, 1);
+  assert.ok(!("loved_books" in p) && !("loved" in p.counts));
   assert.deepEqual(p.reading_now.map((b) => b.title), ["The Blade Itself"]);
   assert.deepEqual(p.disliked.map((b) => b.title), ["A Slog"]);
   assert.deepEqual(p.abandoned.map((b) => b.title), ["Abandoned Thing"]);
@@ -542,7 +564,7 @@ test("the rendered block is a usable prompt, not a data dump", () => {
   const block = renderTasteBlock(buildTasteProfile(PROFILE, LIBRARY));
   assert.match(block, /AUDIENCE RULE — must be honoured:/);
   assert.match(block, /adult fiction audiobooks only/);
-  assert.match(block, /LOVED \(1\): Project Hail Mary — Andy Weir \(5★\)/);
+  assert.match(block, /FAVOURITES — loved or rated 5★ \(1\): Project Hail Mary — Andy Weir \(5★\)/);
   assert.match(block, /ALREADY OWNED — do not recommend any of these/);
   assert.match(block, /HOW TO USE THIS/);
   assert.match(block, /verify every pick with search_catalog/);
