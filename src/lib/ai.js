@@ -1,7 +1,7 @@
 // Claude integration: book recommendations and quick book identification.
 // Requests go to /v1/messages, proxied server-side so the API key never
 // reaches the browser (Vite dev proxy locally, Vercel function in prod).
-import { getStatus, audienceInstruction, ADULT_AUDIENCE_GUIDANCE } from "./bookUtils.js";
+import { getStatus, audienceInstruction, ADULT_AUDIENCE_GUIDANCE, flattenBooks, titleKey } from "./bookUtils.js";
 import { MAPPABLE_FIELDS, VALID_STATUSES } from "./csv.js";
 
 export async function claudeFetch(body, extraHeaders = {}) {
@@ -71,6 +71,33 @@ export function friendlyAiError(message) {
 
 // Shared recommendation engine used by the manual search UI and the
 // auto-recommend background job. Returns { recommendations: [...], note }.
+// How many owned titles go into the prompt. Same default as the MCP's
+// get_taste_profile, and for the same reason: past a few hundred titles the
+// prompt grows without the picks getting better.
+export const OWNED_TITLES_CAP = 400;
+
+// Every title already on the shelf, series and their volumes included, once
+// each. Over the cap, favourites are always kept and the rest are the most
+// recently added. Without this the model happily suggested books the listener
+// already owned, the app dropped them after the fact, and a big library could
+// end up with one pick on screen (bug triage item 12).
+export function ownedTitlesForPrompt(books, cap = OWNED_TITLES_CAP) {
+  const all = [...books, ...flattenBooks(books)];
+  const seen = new Set();
+  const uniq = (list) => list.filter((b) => {
+    const k = titleKey(b.title);
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  const favourites = uniq(all.filter((b) => b.loved || Number(b.rating) >= 5));
+  const rest = uniq([...all].sort((a, b) => ((a.created_at ?? "") < (b.created_at ?? "") ? 1 : -1)));
+  return [...favourites, ...rest].slice(0, Math.max(cap, favourites.length)).map((b) => b.title);
+}
+
+// Picks asked for when the request doesn't name a number.
+export const DEFAULT_PICKS = 6;
+
 export async function fetchRecommendations({ books, profileName, ageGroup, query, model, maxTokens = 4000 }) {
   const lovedBooks = books.filter((b) => b.loved || Number(b.rating) >= 5);
   const loved = lovedBooks.map((b) => b.title).join(", ");
@@ -78,6 +105,7 @@ export async function fetchRecommendations({ books, profileName, ageGroup, query
   const lovedGenres = [...new Set(lovedBooks.map((b) => b.subgenre || b.genre).filter(Boolean))];
   const reading = books.filter((b) => getStatus(b) === "reading").map((b) => b.title).join(", ");
   const audience = audienceInstruction(ageGroup);
+  const owned = ownedTitlesForPrompt(books);
 
   const sys = `You are an audiobook recommendation engine for ${profileName}. They listen exclusively on Audible.
 
@@ -87,8 +115,8 @@ LOVED BOOKS: ${loved || "not yet established"}
 LOVED AUTHORS: ${lovedAuthors.join(", ") || "not yet established"}
 ENJOYED GENRES: ${lovedGenres.join(", ") || "not yet established — default to adult fiction"}
 READING NOW: ${reading || "nothing"}
-
-Only recommend real, well-known audiobooks you are confident exist.
+${owned.length ? `\nALREADY OWNED — never recommend any of these: ${owned.join(" · ")}\n` : ""}
+Only recommend real, well-known audiobooks you are confident exist. Give ${DEFAULT_PICKS} recommendations unless the request asks for a different number.
 
 Return JSON only, no markdown:
 {"headline":"one short, punchy, enthusiastic sentence reacting to what they asked for — make them excited to scroll; no emoji","recommendations":[{"title":"","author":"","year":"","why":"one direct line","similarity":"most like: [title]","genre":"Science Fiction","subgenre":""}],"note":""}`;

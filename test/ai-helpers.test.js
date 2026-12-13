@@ -3,7 +3,7 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseMappingResponse, mergeRepairedRows, friendlyAiError } from "../src/lib/ai.js";
+import { parseMappingResponse, mergeRepairedRows, friendlyAiError, ownedTitlesForPrompt } from "../src/lib/ai.js";
 
 test("parseMappingResponse keeps valid fields and drops unknown ones", () => {
   const text = `Here is the mapping:
@@ -123,4 +123,27 @@ test("friendlyAiError degrades gracefully on unknown, empty, and missing message
     assert.ok(!text.includes("DOCTYPE"), "echoed the unknown string verbatim");
     assert.equal(retryable, true);
   }
+});
+
+// ---- ownedTitlesForPrompt (bug triage item 12) ----
+
+test("the recommender is told every owned title, series volumes included, once each", () => {
+  const books = [
+    { title: "The Expanse", is_series: true, books: [{ title: "Leviathan Wakes" }, { title: "Caliban's War" }] },
+    { title: "Dune" }, { title: "The Dune" }, // same titleKey: listed once
+  ];
+  const out = ownedTitlesForPrompt(books);
+  assert.equal(out.length, 4);
+  for (const t of ["Caliban's War", "Leviathan Wakes", "The Expanse"]) assert.ok(out.includes(t), t);
+  assert.equal(out.filter((t) => /Dune/.test(t)).length, 1);
+});
+
+test("over the cap, favourites are kept and the rest are the most recently added", () => {
+  const filler = [...Array(10)].map((_, i) => ({ title: `Filler ${i}`, created_at: `2026-01-${String(i + 10)}` }));
+  const books = [{ title: "Old Favourite", loved: true, created_at: "2020-01-01" }, ...filler];
+  const out = ownedTitlesForPrompt(books, 3);
+  assert.deepEqual(out, ["Old Favourite", "Filler 9", "Filler 8"]);
+  // Favourites alone can exceed the cap; none is ever dropped.
+  const loved = [...Array(5)].map((_, i) => ({ title: `Loved ${i}`, rating: 5 }));
+  assert.equal(ownedTitlesForPrompt(loved, 3).length, 5);
 });
