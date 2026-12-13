@@ -4,7 +4,7 @@
 import { createContext, useContext, useMemo, Fragment, createElement } from "react";
 import { kindConfig, kindT, DEFAULT_KIND } from "./index.js";
 import { kindIcons } from "./icons.jsx";
-import { interpolate } from "./translate.js";
+import { interpolate, makeT } from "./translate.js";
 
 // tRich: a sentence with inline markup, e.g. "Use <strong>Paste a list</strong>".
 // Each <tag>…</tag> is rendered by renderers[tag](text, i); <strong> defaults to
@@ -32,9 +32,9 @@ export function richText(str, renderers = {}, vars) {
   return parts.length === 1 && typeof parts[0] === "string" ? parts[0] : parts;
 }
 
-function build(kind) {
-  const config = kindConfig(kind);
-  const t = kindT(kind);
+function build(kind, override) {
+  const config = override ?? kindConfig(kind);
+  const t = override ? makeT(config.strings) : kindT(kind);
   const tRich = (key, vars, renderers) => {
     const raw = config.strings[key];
     if (raw === undefined) return t(key); // logs and returns the key
@@ -45,8 +45,10 @@ function build(kind) {
 
 const KindContext = createContext(build(DEFAULT_KIND));
 
-export function KindProvider({ kind = DEFAULT_KIND, children }) {
-  const value = useMemo(() => build(kind), [kind]);
+// `config` replaces the registered kind's config: for tests, and for checking a
+// kind before it is registered.
+export function KindProvider({ kind = DEFAULT_KIND, config, children }) {
+  const value = useMemo(() => build(kind, config), [kind, config]);
   return <KindContext.Provider value={value}>{children}</KindContext.Provider>;
 }
 

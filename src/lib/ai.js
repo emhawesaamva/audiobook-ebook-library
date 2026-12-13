@@ -3,7 +3,8 @@
 // reaches the browser (Vite dev proxy locally, Vercel function in prod).
 import { getStatus, audienceInstruction, flattenBooks, titleKey } from "./bookUtils.js";
 import { kindConfig, DEFAULT_KIND } from "../kinds/index.js";
-import { MAPPABLE_FIELDS, VALID_STATUSES } from "./csv.js";
+import { fieldList, mappingFieldText } from "../kinds/fields.js";
+import { VALID_STATUSES } from "./csv.js";
 
 export async function claudeFetch(body, extraHeaders = {}) {
   const r = await fetch("/v1/messages", {
@@ -159,14 +160,15 @@ export async function identifyBookList(text, config = kindConfig(DEFAULT_KIND)) 
 // Pure validation of Claude's mapping response. Exported for testing. Keeps only
 // recognized fields mapped to non-empty column names, and only status
 // translations whose target is a valid status. Throws if no usable mapping.
-export function parseMappingResponse(text) {
+export function parseMappingResponse(text, config = kindConfig(DEFAULT_KIND)) {
+  const mappable = fieldList(config, "mappable");
   const json = extractJSON(text);
   if (!json) throw new Error("Couldn't read the file's structure");
   const parsed = JSON.parse(json);
 
   const mapping = {};
   for (const [field, col] of Object.entries(parsed.mapping ?? {})) {
-    if (MAPPABLE_FIELDS.includes(field) && typeof col === "string" && col.trim())
+    if (mappable.includes(field) && typeof col === "string" && col.trim())
       mapping[field] = col.trim();
   }
   if (!mapping.title) throw new Error("Couldn't find a title column in this file");
@@ -189,12 +191,12 @@ export async function inferImportMapping({ header, sampleRows }, config = kindCo
   const d = await claudeFetch({
     model: "claude-haiku-4-5-20251001",
     max_tokens: 1500,
-    system: config.prompts.mappingSystem(VALID_STATUSES),
+    system: config.prompts.mappingSystem(VALID_STATUSES, mappingFieldText(config)),
     messages: [{ role: "user", content: sample }],
   });
   if (d.error) throw new Error(d.error.message);
   const allText = (d.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("\n");
-  return parseMappingResponse(allText);
+  return parseMappingResponse(allText, config);
 }
 
 // Pure merge of repaired rows back into the full book list. Exported for testing.

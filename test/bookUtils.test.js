@@ -6,7 +6,8 @@ import {
   calcSeriesRating,
   fmtDuration,
   fmtHours,
-  listenedMinutes,
+  effortWithRereads,
+  effortFinished,
   flattenBooks,
   titleKey,
   sameTitle,
@@ -78,15 +79,15 @@ test("fmtHours rounds to whole numbers past 600 minutes, one decimal below", () 
   assert.equal(fmtHours(700), "12");
 });
 
-// ---- listenedMinutes ----
+// ---- effortWithRereads ----
 
-test("listenedMinutes only counts finished, timed books", () => {
-  assert.equal(listenedMinutes({ status: "read", duration_minutes: 600 }), 600);
-  assert.equal(listenedMinutes({ status: "wanttoread", duration_minutes: 600 }), 0);
-  assert.equal(listenedMinutes({ status: "read", duration_minutes: null }), 0);
+test("effortWithRereads only counts finished, timed books", () => {
+  assert.equal(effortWithRereads({ status: "read", duration_minutes: 600 }), 600);
+  assert.equal(effortWithRereads({ status: "wanttoread", duration_minutes: 600 }), 0);
+  assert.equal(effortWithRereads({ status: "read", duration_minutes: null }), 0);
 });
 
-test("listenedMinutes sums read children of a series", () => {
+test("effortWithRereads sums read children of a series", () => {
   const series = {
     is_series: true,
     books: [
@@ -95,17 +96,17 @@ test("listenedMinutes sums read children of a series", () => {
       { status: "read", duration_minutes: 300 },
     ],
   };
-  assert.equal(listenedMinutes(series), 900);
+  assert.equal(effortWithRereads(series), 900);
 });
 
-test("listenedMinutes filters by the finish year when given one", () => {
+test("effortWithRereads filters by the finish year when given one", () => {
   const book = { status: "read", duration_minutes: 600, date_finished: "2025-03-01" };
-  assert.equal(listenedMinutes(book, 2025), 600);
-  assert.equal(listenedMinutes(book, 2024), 0);
+  assert.equal(effortWithRereads(book, 2025), 600);
+  assert.equal(effortWithRereads(book, 2024), 0);
 });
 
-test("listenedMinutes multiplies by re-listens", () => {
-  assert.equal(listenedMinutes({ status: "read", duration_minutes: 100, reread_count: 2 }), 300);
+test("effortWithRereads multiplies by re-listens", () => {
+  assert.equal(effortWithRereads({ status: "read", duration_minutes: 100, reread_count: 2 }), 300);
 });
 
 // ---- flattenBooks ----
@@ -312,4 +313,22 @@ test("cleanFields keeps only the given kind's columns", () => {
   const noNarrator = { ...AUDIO, fields: AUDIO.fields.filter((f) => f.key !== "narrator") };
   assert.deepEqual(cleanFields({ title: "x", narrator: "N" }, noNarrator), { title: "x" });
   assert.deepEqual(cleanFields({ title: "x", narrator: "N" }, AUDIO), { title: "x", narrator: "N" });
+});
+
+// ---- effort (plan R3-03): two formulas, kept apart on purpose ----
+
+test("effortWithRereads counts re-listens; effortFinished doesn't", () => {
+  const book = { status: "read", duration_minutes: 100, reread_count: 2, date_finished: "2025-05-01" };
+  assert.equal(effortWithRereads(book), 300);
+  assert.equal(effortFinished(book), 100);
+  assert.equal(effortFinished(book, 2025), 100);
+  assert.equal(effortFinished(book, 2024), 0);
+  assert.equal(effortFinished({ status: "reading", duration_minutes: 100 }), 0);
+  assert.notEqual(effortWithRereads, effortFinished);
+});
+
+test("both read the kind's effort, not the column", () => {
+  const pages = { ...AUDIO, effort: { ...AUDIO.effort, of: (b) => b.page_count } };
+  assert.equal(effortWithRereads({ status: "read", page_count: 320, duration_minutes: 9 }, null, pages), 320);
+  assert.equal(effortFinished({ status: "read", page_count: 320, duration_minutes: 9 }, null, pages), 320);
 });
