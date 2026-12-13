@@ -93,6 +93,11 @@ export async function setupCapture(page) {
   page.on("requestfinished", done);
   page.on("requestfailed", done);
   await page.clock.install({ time: new Date(FIXED_TIME) });
+  // Where the pointer last was, so captureStep can move it out of the way for
+  // the screenshot and put it back afterwards (see parkPointer).
+  await page.addInitScript(() => {
+    document.addEventListener("pointermove", (e) => { window.__capturePointer = [e.clientX, e.clientY]; }, true);
+  });
 
   const fontCss = readFileSync(path.join(ASSETS, "fonts", "inter.css"), "utf8");
   await page.route("https://fonts.googleapis.com/**", (route) =>
@@ -163,6 +168,24 @@ export function normaliseText(text) {
 
 const safeName = (name) => name.replace(/[^a-z0-9._-]/gi, "_");
 
+// A step that ends with a click leaves the pointer resting on that button,
+// and whether Chrome has applied its :hover style by the time the screenshot
+// is taken varies from run to run (seen 2026-12-13: a whole "Export JSON"
+// button, and the "Teens" button's border, hovered in one run and not the
+// other). So for the screenshot only, the pointer is parked in the top-right
+// corner, over the header's empty edge, and then put back where it was, so the
+// suite carries on exactly as before. Returns the function that puts it back.
+async function parkPointer(page) {
+  const was = await page.evaluate(() => window.__capturePointer ?? null);
+  const vp = page.viewportSize();
+  if (!was || !vp) return async () => {};
+  await page.mouse.move(vp.width - 2, 2);
+  // Let Chrome render the un-hovered state. A real wait, in Node: the page's
+  // own timers and animation frames run on the fake clock.
+  await new Promise((r) => setTimeout(r, 150));
+  return async () => { await page.mouse.move(was[0], was[1]); };
+}
+
 // Call after a step passes.
 export async function captureStep(page, name) {
   if (!CAPTURE_DIR) return;
@@ -180,7 +203,12 @@ export async function captureStep(page, name) {
       window.__captureScroll = scrolled;
       for (const [el] of scrolled) { el.scrollTop = 0; el.scrollLeft = 0; }
     });
-    await page.screenshot({ path: `${base}.png`, animations: "disabled", caret: "hide", mask });
+    const unpark = await parkPointer(page);
+    try {
+      await page.screenshot({ path: `${base}.png`, animations: "disabled", caret: "hide", mask });
+    } finally {
+      await unpark();
+    }
     await page.evaluate(() => {
       for (const [el, top, left] of window.__captureScroll ?? []) { el.scrollTop = top; el.scrollLeft = left; }
       delete window.__captureScroll;
