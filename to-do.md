@@ -30,6 +30,11 @@ Kindle test and the Libby check.
         model) with copy saying they apply to both apps. The alternative is to
         hide them on StoryLib.
 - [ ] **Optional:** an independent review of the plan as revised in PR #44.
+- [ ] **R5 migration to production** (PR #63, draft until this is done):
+      confirm the `profiles` constraint name on production, run
+      `npm run db:clone-prod` then `node scripts/verify-ebooks-migration.mjs`
+      locally, then apply `supabase/migrations/20261213000000_ebooks.sql` to
+      "Library". Only then merge #63.
 
 Later owner tasks (domain, Supabase and Google sign-in settings, Amazon
 Associates, branch protection) are in the plan's Part F, tied to R0, R6 and R8.
