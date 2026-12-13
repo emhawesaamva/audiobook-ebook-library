@@ -31,7 +31,7 @@ const BOOK = "44444444-4444-4444-8444-444444444444";
 function stubFetch(route) {
   const calls = [];
   globalThis.fetch = async (url, init = {}) => {
-    calls.push({ url: String(url), method: init.method ?? "GET", body: init.body ? JSON.parse(init.body) : null });
+    calls.push({ url: String(url), method: init.method ?? "GET", headers: init.headers ?? {}, body: init.body ? JSON.parse(init.body) : null });
     const reply = route(String(url), init) ?? [];
     const body = typeof reply === "string" ? reply : JSON.stringify(reply);
     return {
@@ -464,6 +464,101 @@ test("log_reread bumps the counter the app actually reads, and only files a date
 
   await TOOLS_BY_NAME.get("log_reread").handler(scopeFor(), { book_id: BOOK, date_finished: "2026-08-01" });
   assert.ok(calls.some((c) => c.url.includes("book_reads") && c.method === "POST"));
+});
+
+// ---- series writes (bug triage 2026-12-13, items 1-3) ----------------------
+
+test("a bulk insert names its columns, so rows with different fields can go in together", async () => {
+  // PostgREST rejects a bulk insert whose rows have different keys ("All object
+  // keys must match"). A 'read' volume gains date_finished and a 'wanttoread'
+  // one doesn't, so create_series and add_books failed on any mixed list.
+  const calls = stubFetch((url, init) => (init.method === "POST" ? JSON.parse(init.body) : []));
+  await scopeFor().insertBooks([{ title: "A", status: "read", date_finished: "2026-01-01" }, { title: "B", status: "wanttoread" }]);
+  const post = calls.find((c) => c.method === "POST");
+  const cols = new URL(post.url).searchParams.get("columns").split(",");
+  for (const c of ["title", "status", "date_finished", "profile_id"]) assert.ok(cols.includes(c), c);
+  // missing=default: B's absent date_finished takes the column default, not an explicit NULL.
+  assert.match(post.headers.Prefer, /missing=default/);
+  assert.match(post.headers.Prefer, /return=representation/);
+});
+
+test("create_series takes its header back out when the volumes fail to save", async () => {
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method ?? "GET" });
+    const body = init.body ? JSON.parse(init.body) : null;
+    const fail = init.method === "POST" && body.some((r) => !r.is_series);
+    const reply = fail ? { message: "boom" } : init.method === "POST" ? body.map((r) => ({ ...r, id: BOOK })) : [{ id: BOOK }];
+    return { ok: !fail, status: fail ? 400 : 200, headers: new Map(), text: async () => JSON.stringify(reply) };
+  };
+  await assert.rejects(() => TOOLS_BY_NAME.get("create_series").handler(scopeFor(), {
+    title: "Mixed", volumes: [{ title: "A", status: "read" }],
+  }));
+  assert.ok(calls.some((c) => c.method === "DELETE" && c.url.includes(`id=eq.${BOOK}`)), "header deleted");
+});
+
+test("create_series saves nothing when a volume is invalid", async () => {
+  const calls = stubFetch(() => []);
+  await assert.rejects(() => TOOLS_BY_NAME.get("create_series").handler(scopeFor(), {
+    title: "Bad", volumes: [{ title: "" }],
+  }), /title/);
+  assert.ok(!calls.some((c) => c.method === "POST"), "no header written");
+});
+
+test("fetch_missing looks across the whole library: moves standalones in, leaves other series' volumes alone", async () => {
+  const HEADER = "55555555-5555-4555-8555-555555555555";
+  const OTHER = "66666666-6666-4666-8666-666666666666";
+  const STANDALONE = "99999999-9999-4999-8999-999999999999";
+  const library = [
+    book({ id: HEADER, title: "Murderbot Diaries", is_series: true, status: null }),
+    book({ id: OTHER, title: "Box set", is_series: true, status: null }),
+    book({ id: STANDALONE, title: "All Systems Red", author: "Martha Wells", rating: 5 }),
+    book({ id: "77777777-7777-4777-8777-777777777777", title: "Exit Strategy", author: "Martha Wells", parent_id: OTHER }),
+    book({ id: "88888888-8888-4888-8888-888888888888", title: "Rogue Protocol", author: "Someone Else" }),
+  ];
+  const patches = [];
+  let inserted = null;
+  globalThis.fetch = async (url, init = {}) => {
+    url = String(url);
+    let reply;
+    if (url.includes("api.audible.com") && url.includes("/MBD?")) {
+      reply = { product: { title: "Murderbot Diaries", relationships: [
+        { relationship_type: "series", relationship_to_product: "child", asin: "V1", sort: "1", sequence: "1" },
+        { relationship_type: "series", relationship_to_product: "child", asin: "V3", sort: "4", sequence: "3" },
+        { relationship_type: "series", relationship_to_product: "child", asin: "V4", sort: "5", sequence: "4" },
+      ] } };
+    } else if (url.includes("api.audible.com")) {
+      reply = { products: [
+        { asin: "V1", title: "All Systems Red", authors: [{ name: "Martha Wells" }], language: "english" },
+        { asin: "V3", title: "Rogue Protocol", authors: [{ name: "Martha Wells" }], language: "english" },
+        { asin: "V4", title: "Exit Strategy", authors: [{ name: "Martha Wells" }], language: "english" },
+      ] };
+    } else if (init.method === "PATCH") {
+      const patch = JSON.parse(init.body);
+      patches.push({ url, patch });
+      reply = [{ ...library.find((b) => url.includes(`id=eq.${b.id}`)), ...patch }];
+    } else if (init.method === "POST") {
+      inserted = JSON.parse(init.body);
+      reply = inserted.map((r, i) => ({ ...r, id: `new-${i}` }));
+    } else if (url.includes(`id=eq.${HEADER}`)) {
+      reply = [library[0]];
+    } else {
+      reply = new URL(url).searchParams.get("offset") ? [] : library;
+    }
+    return { ok: true, status: 200, headers: new Map(), text: async () => JSON.stringify(reply), json: async () => reply };
+  };
+  const out = await TOOLS_BY_NAME.get("add_series_volumes").handler(scopeFor(), {
+    series_id: HEADER, series_asin: "MBD", fetch_missing: true, today: "2026-12-13",
+  });
+  // The standalone copy moved in, at its printed number, with nothing else touched.
+  assert.equal(patches.length, 1);
+  assert.ok(patches[0].url.includes(`id=eq.${STANDALONE}`));
+  assert.deepEqual(patches[0].patch, { parent_id: HEADER, series_position: 1 });
+  // The box set's volume stays put and is reported.
+  assert.deepEqual(out.in_other_series.map((b) => [b.title, b.series]), [["Exit Strategy", "Box set"]]);
+  // A same-titled book by another author is not the volume, so Rogue Protocol is added.
+  assert.deepEqual(inserted.map((r) => [r.title, r.series_position]), [["Rogue Protocol", 3]]);
+  assert.equal(out.added, 1);
 });
 
 test("writes are shaped before they reach Postgres, so the schema's checks cannot be violated from tool input", async () => {
