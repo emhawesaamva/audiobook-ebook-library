@@ -107,6 +107,24 @@ async function loadAllBooks(scope, { order = "created_at" } = {}) {
   }
 }
 
+// Is this library book the same as a catalogue volume? An ASIN match settles
+// it. Different ASINs don't rule it out — Audible lists several editions of one
+// book (Murderbot's Artificial Condition is both B07BFDDWXN and B0CK9HTFG5) and
+// keeps only one per position. Otherwise the titles must match AND the authors must not disagree,
+// because a match can move a book into a series and a short title ("Rapport",
+// "Run") is not enough on its own to do that. A missing author on either side
+// doesn't count as disagreement.
+function sameVolume(book, vol) {
+  if (book.asin && book.asin === vol.asin) return true;
+  const key = titleKey(book.title);
+  if (!key || key !== titleKey(vol.title)) return false;
+  const norm = (s) => (s ?? "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+  const a = norm(book.author), b = norm(vol.author);
+  if (!a || !b) return true;
+  const surname = (s) => s.split(" ").pop();
+  return a.includes(surname(b)) || b.includes(surname(a));
+}
+
 // ------------------------------------------------------- the taste profile
 
 // Everything the in-app recommender puts into its system prompt
@@ -787,6 +805,13 @@ export const TOOLS = [
     async handler(scope, args) {
       scope.assertWritable();
       const todayStr = resolveToday(args);
+      // Shape every volume before writing anything, so a bad volume fails the
+      // call with nothing saved.
+      const shapedVolumes = [];
+      for (const [i, v] of (args.volumes ?? []).slice(0, MAX_BULK).entries()) {
+        const shaped = await shapeBook(scope, v, { todayStr });
+        shapedVolumes.push({ ...shaped, is_series: false, series_position: shaped.series_position ?? i + 1 });
+      }
       const [header] = await scope.insertBooks([
         cleanBookFields({
           title: args.title, author: args.author, genre: args.genre, subgenre: args.subgenre,
@@ -794,13 +819,15 @@ export const TOOLS = [
         }),
       ]);
       let volumes = [];
-      if (args.volumes?.length) {
-        const rows = [];
-        for (const [i, v] of args.volumes.slice(0, MAX_BULK).entries()) {
-          const shaped = await shapeBook(scope, v, { todayStr });
-          rows.push({ ...shaped, parent_id: header.id, is_series: false, series_position: shaped.series_position ?? i + 1 });
+      if (shapedVolumes.length) {
+        try {
+          volumes = await scope.insertBooks(shapedVolumes.map((r) => ({ ...r, parent_id: header.id })));
+        } catch (e) {
+          // The volumes went in as one insert, so none were saved: take the
+          // header back out rather than leave an empty series behind.
+          await scope.deleteBook(header.id).catch(() => {});
+          throw e;
         }
-        volumes = await scope.insertBooks(rows);
       }
       return { series: summarise(header), volumes: volumes.map(summarise) };
     },
@@ -809,7 +836,10 @@ export const TOOLS = [
   {
     name: "add_series_volumes",
     write: true,
-    description: "Add volumes to an existing series. With fetch_missing, looks the series up in Audible and adds whatever volumes the library doesn't have yet, as 'want to listen'.",
+    description:
+      "Add volumes to an existing series. With fetch_missing, looks the series up in Audible and adds whatever volumes the library " +
+      "doesn't have yet, as 'want to listen'. A volume already in the library as a standalone book is moved into the series instead " +
+      "(its status and rating kept); one that belongs to another series is left there and listed in in_other_series.",
     inputSchema: {
       type: "object", required: ["series_id"],
       properties: {
@@ -825,10 +855,13 @@ export const TOOLS = [
       const todayStr = resolveToday(args);
       const header = await scope.getBook(args.series_id);
       if (!header.is_series) throw new McpScopeError("That book is not a series header");
-      const existing = (await loadAllBooks(scope, { order: "series_position" })).filter((b) => b.parent_id === header.id);
+      const library = await loadAllBooks(scope, { order: "series_position" });
+      const existing = library.filter((b) => b.parent_id === header.id);
 
       let incoming = args.volumes ?? [];
       let skipped = 0;
+      const moved = [];
+      const inOtherSeries = [];
       if (args.fetch_missing) {
         let asin = args.series_asin;
         if (!asin) {
@@ -837,10 +870,26 @@ export const TOOLS = [
         }
         if (!asin) throw new McpScopeError("Couldn't find that series in the catalogue — pass series_asin from a search_catalog result");
         const { volumes } = await seriesVolumes(asin);
-        const haveTitles = new Set(existing.map((b) => titleKey(b.title)));
-        const haveAsins = new Set(existing.map((b) => b.asin).filter(Boolean));
-        const fresh = (volumes ?? []).filter((v) => !haveTitles.has(titleKey(v.title)) && !haveAsins.has(v.asin));
-        skipped = (volumes ?? []).length - fresh.length;
+
+        // "Doesn't have yet" means anywhere in the library, not just in this
+        // series. A copy already here is skipped; a standalone copy is moved
+        // into the series (status, rating and dates untouched); a copy that is
+        // a volume of some other series stays put and is reported, since moving
+        // it would take it out of that series.
+        const headersById = new Map(library.filter((b) => b.is_series).map((b) => [b.id, b]));
+        const taken = new Set();
+        const fresh = [];
+        for (const v of volumes ?? []) {
+          const copy = library.find((b) => !b.is_series && !taken.has(b.id) && sameVolume(b, v));
+          if (!copy) { fresh.push(v); continue; }
+          taken.add(copy.id);
+          if (copy.parent_id === header.id) skipped++;
+          else if (copy.parent_id) inOtherSeries.push({ title: copy.title, book_id: copy.id, series: headersById.get(copy.parent_id)?.title ?? null });
+          else {
+            const patched = await scope.patchBook(copy.id, { parent_id: header.id, series_position: v.position ?? copy.series_position ?? null });
+            moved.push(summarise(patched));
+          }
+        }
         incoming = fresh.map((v) => ({
           title: v.title, author: v.author, narrator: v.narrator, year: v.year,
           duration_minutes: v.duration_minutes, cover_url: v.cover_url, asin: v.asin,
@@ -851,14 +900,17 @@ export const TOOLS = [
         }));
       }
 
-      if (!incoming.length) return { added: 0, skipped, volumes: [], note: "Nothing new to add — the library already has every volume." };
+      const report = { skipped, moved, in_other_series: inOtherSeries };
+      if (!incoming.length) {
+        return { added: 0, ...report, volumes: [], note: "Nothing new to add — the library already has every volume." };
+      }
       const rows = [];
       for (const [i, v] of incoming.slice(0, MAX_BULK).entries()) {
         const shaped = await shapeBook(scope, v, { todayStr });
         rows.push({ ...shaped, parent_id: header.id, is_series: false, series_position: shaped.series_position ?? existing.length + i + 1 });
       }
       const added = await scope.insertBooks(rows);
-      return { added: added.length, skipped, volumes: added.map(summarise) };
+      return { added: added.length, ...report, volumes: added.map(summarise) };
     },
   },
 
