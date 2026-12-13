@@ -168,6 +168,44 @@ test("searchBooks returns source none when every catalog fails", async () => {
 
 // ---- seriesVolumes: position dedup ----
 
+test("seriesVolumes numbers volumes by Audible's sequence, not their place in the list", async () => {
+  // Shape taken from the real Murderbot Diaries response (B07CJMTVQC): the
+  // novella Rapport is sort 3 but sequence "2.5", which pushes every later
+  // volume's sort one past its printed number.
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url) => {
+      if (url.includes("/catalog/products/MURDERBOT?")) {
+        return { ok: true, json: async () => ({ product: { title: "Murderbot Diaries", relationships: [
+          { relationship_type: "series", relationship_to_product: "child", asin: "R3", sort: "4", sequence: "3" },
+          { relationship_type: "series", relationship_to_product: "child", asin: "R1", sort: "1", sequence: "1" },
+          { relationship_type: "series", relationship_to_product: "child", asin: "R25", sort: "3", sequence: "2.5" },
+          { relationship_type: "series", relationship_to_product: "child", asin: "R2", sort: "2", sequence: "2" },
+          { relationship_type: "series", relationship_to_product: "child", asin: "OMNI", sort: "5", sequence: "1-3" },
+        ] } }) };
+      }
+      if (url.includes("?asins=")) {
+        return { ok: true, json: async () => ({ products: [
+          { asin: "R1", title: "All Systems Red", language: "english" },
+          { asin: "R2", title: "Artificial Condition", language: "english" },
+          { asin: "R25", title: "Rapport", language: "english" },
+          { asin: "R3", title: "Rogue Protocol", language: "english" },
+          { asin: "OMNI", title: "Omnibus", language: "english" },
+        ] }) };
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    };
+    const { volumes } = await seriesVolumes("MURDERBOT");
+    assert.deepEqual(
+      volumes.map((v) => [v.title, v.position]),
+      [["All Systems Red", 1], ["Artificial Condition", 2], ["Rapport", 2.5], ["Rogue Protocol", 3], ["Omnibus", 5]],
+    );
+    assert.ok(volumes.every((v) => !("_sort" in v)));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 test("seriesVolumes dedups per position, preferring English over a longer non-English runtime", async () => {
   const realFetch = globalThis.fetch;
   try {

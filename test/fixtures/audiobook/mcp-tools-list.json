@@ -740,7 +740,7 @@
     },
     {
       "name": "add_series_volumes",
-      "description": "Add volumes to an existing series. With fetch_missing, looks the series up in Audible and adds whatever volumes the library doesn't have yet, as 'want to listen'.",
+      "description": "Add volumes to an existing series. With fetch_missing, looks the series up in Audible and adds whatever volumes the library doesn't have yet, as 'want to listen'. A volume already in the library as a standalone book is moved into the series instead (its status and rating kept); one that belongs to another series is left there and listed in in_other_series.",
       "inputSchema": {
         "type": "object",
         "properties": {

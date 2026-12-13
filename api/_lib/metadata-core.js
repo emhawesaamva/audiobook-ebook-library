@@ -173,13 +173,21 @@ export async function seriesVolumes(seriesAsin) {
   }
   const byAsin = new Map(details.map((p) => [p.asin, p]));
 
+  // Audible gives each volume two numbers. `sort` is just its place in the list
+  // (1, 2, 3, …); `sequence` is the number printed on the book ("2.5" for a
+  // novella between 2 and 3). Murderbot's Rapport is sort 3, sequence "2.5",
+  // and Rogue Protocol is sort 4, sequence "3". The position we hand out is the
+  // sequence; sort only orders the list, and stands in when a sequence is
+  // missing or isn't a plain number (an omnibus's "1-3").
   const byPosition = new Map();
   for (const rel of rels) {
     const p = byAsin.get(rel.asin);
     if (!p || !p.title) continue;
-    const pos = Number(rel.sort);
-    if (!Number.isFinite(pos)) continue;
-    const norm = { ...normalizeProduct(p), position: pos };
+    const sort = Number(rel.sort);
+    if (!Number.isFinite(sort)) continue;
+    const seq = /^\d+(\.\d+)?$/.test(String(rel.sequence ?? "").trim()) ? Number(rel.sequence) : null;
+    const pos = seq ?? sort;
+    const norm = { ...normalizeProduct(p), position: pos, _sort: sort };
     const cur = byPosition.get(pos);
     const better =
       !cur ||
@@ -189,7 +197,8 @@ export async function seriesVolumes(seriesAsin) {
   }
   const volumes = [...byPosition.values()]
     .filter((v) => !v.language || v.language === "english")
-    .sort((a, b) => a.position - b.position);
+    .sort((a, b) => a._sort - b._sort || a.position - b.position)
+    .map(({ _sort, ...v }) => v);
   // The series product often lacks a title; fall back to what the volumes say.
   const fallbackTitle = volumes
     .map((v) => v.series)

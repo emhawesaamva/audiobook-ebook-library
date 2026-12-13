@@ -150,7 +150,15 @@ export function makeScope(env, { accountId, profileId, tokenId, canWrite }) {
     // caller-supplied profile_id survives cleaning and would otherwise land in
     // another library.
     const stamped = rows.map((r) => ({ ...cleanBookFields(r), profile_id: pid }));
-    return rest("books", "select=*", { method: "POST", body: stamped, prefer: "return=representation" });
+    // A bulk insert must name its columns: PostgREST refuses rows whose keys
+    // differ ("All object keys must match"), and rows do differ — a 'read' book
+    // gains date_finished, a 'wanttoread' one doesn't. `columns` takes the union,
+    // and missing=default gives a row's absent keys the column default rather
+    // than writing NULL over it. Every name here passed BOOK_COLUMNS.
+    const columns = [...new Set(stamped.flatMap((r) => Object.keys(r)))];
+    return rest("books", `columns=${columns.map(encodeURIComponent).join(",")}&select=*`, {
+      method: "POST", body: stamped, prefer: "missing=default,return=representation",
+    });
   }
 
   // profile_id is in BOOK_COLUMNS (the app's own insert path needs it), so

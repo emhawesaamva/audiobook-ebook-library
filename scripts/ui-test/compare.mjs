@@ -123,6 +123,11 @@ const servers = [];
 let exitCode = 1;
 try {
   cpSync(path.join(ROOT, ".env"), path.join(baselineTree, ".env"));
+  // Both trees capture with HEAD's capture helper. It decides how a screenshot
+  // is taken, not what the suite does, and a determinism fix made on HEAD (say,
+  // parking the pointer) only helps if the baseline's shots are taken the same
+  // way. Each tree still runs its own suites.
+  cpSync(path.join(ROOT, "scripts", "ui-test", "capture.mjs"), path.join(baselineTree, "scripts", "ui-test", "capture.mjs"));
   if (process.env.INVARIANCE_REUSE_NODE_MODULES === "1") {
     // A hard-linked copy, not a symlink: the two dev servers must not share
     // node_modules/.vite, or each rewrites the other's pre-bundled React and
