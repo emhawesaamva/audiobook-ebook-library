@@ -253,3 +253,15 @@ test("withStatusEffects leaves the queue alone when the patch carries no status"
   const out = withStatusEffects({ rating: 5, queue_position: 2 }, { status: "read" }, NOW);
   assert.equal(out.queue_position, 2);
 });
+
+// ---- short title keys (bug triage item 11) ----
+
+test("a short title key only matches the identical title, never a longer one", () => {
+  // Keys like "lion", "run" and "empire" are fine because in_library and the
+  // exclusion lists compare keys for equality. Pin that, so nobody swaps in a
+  // prefix or substring match.
+  assert.equal(titleKey("The Lion: A Novel"), "lion");
+  assert.notEqual(titleKey("Lionheart"), titleKey("The Lion"));
+  assert.equal(sameTitle("Run", "Running Man"), false);
+  assert.equal(sameTitle("Empire", "Empire of Silence"), false);
+});
