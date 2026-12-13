@@ -37,10 +37,10 @@ function SeriesQualityCurve({ books }) {
         </span>
       </div>
       <svg viewBox={`0 0 ${W} ${H + 14}`} className="w-full">
-        <polyline points={points} fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        <polyline points={points} fill="none" stroke="var(--color-accent-500)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         {vals.map((v, i) => (
           <g key={i}>
-            <circle cx={x(i)} cy={y(v)} r="3" fill="#f59e0b" />
+            <circle cx={x(i)} cy={y(v)} r="3" fill="var(--color-accent-500)" />
             <text x={x(i)} y={y(v) - 6} textAnchor="middle" className="fill-zinc-500 dark:fill-zinc-400" fontSize="9">{v}</text>
             <text x={x(i)} y={H + 10} textAnchor="middle" className="fill-zinc-400 dark:fill-zinc-500" fontSize="9">
               #{rated[i].series_position ?? i + 1}
