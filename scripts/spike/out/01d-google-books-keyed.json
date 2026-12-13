@@ -1,0 +1,2142 @@
+{
+  "ranAt": "2026-12-13T22:06:53.601Z",
+  "via": "app metadata API (R4-02 search)",
+  "summary": {
+    "item1": {
+      "errors": 0,
+      "top3": "100% (50/50)",
+      "pages": "92% (46/50)",
+      "cover": "100% (50/50)",
+      "ratings_atLeast10": "16% (8/50)",
+      "genreExact": "6% (3/50)",
+      "p90_ms_uncached": 736
+    },
+    "item2": {
+      "volumes": 253,
+      "errors": 0,
+      "volumesWithPages": "83% (211/253)"
+    }
+  },
+  "part1": [
+    {
+      "id": "S01",
+      "title": "Pride and Prejudice",
+      "ms": 736,
+      "cached": false,
+      "rank": 1,
+      "pages": 448,
+      "cover": true,
+      "rating": "4 (347)",
+      "genre": null,
+      "expected_genre": "Classics"
+    },
+    {
+      "id": "S02",
+      "title": "Frankenstein",
+      "ms": 271,
+      "cached": false,
+      "rank": 1,
+      "pages": 212,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Classics"
+    },
+    {
+      "id": "S03",
+      "title": "The Great Gatsby",
+      "ms": 1060,
+      "cached": false,
+      "rank": 1,
+      "pages": 196,
+      "cover": true,
+      "rating": "3.5 (85)",
+      "genre": null,
+      "expected_genre": "Classics"
+    },
+    {
+      "id": "S04",
+      "title": "Nineteen Eighty-Four",
+      "ms": 416,
+      "cached": false,
+      "rank": 1,
+      "pages": null,
+      "cover": true,
+      "rating": null,
+      "genre": "Poetry & Drama",
+      "expected_genre": "Classics"
+    },
+    {
+      "id": "S05",
+      "title": "To Kill a Mockingbird",
+      "ms": 593,
+      "cached": false,
+      "rank": 1,
+      "pages": 100,
+      "cover": true,
+      "rating": "4 (131)",
+      "genre": null,
+      "expected_genre": "Classics"
+    },
+    {
+      "id": "S06",
+      "title": "One Hundred Years of Solitude",
+      "ms": 433,
+      "cached": false,
+      "rank": 1,
+      "pages": 396,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Literary Fiction"
+    },
+    {
+      "id": "S07",
+      "title": "The Name of the Rose",
+      "ms": 534,
+      "cached": false,
+      "rank": 1,
+      "pages": 516,
+      "cover": true,
+      "rating": null,
+      "genre": "Mystery",
+      "expected_genre": "Historical Fiction"
+    },
+    {
+      "id": "S08",
+      "title": "Beloved",
+      "ms": 379,
+      "cached": false,
+      "rank": 1,
+      "pages": 290,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Literary Fiction"
+    },
+    {
+      "id": "S09",
+      "title": "Kitchen",
+      "ms": 685,
+      "cached": false,
+      "rank": 1,
+      "pages": 103,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Literary Fiction"
+    },
+    {
+      "id": "S10",
+      "title": "Never Let Me Go",
+      "ms": 502,
+      "cached": false,
+      "rank": 1,
+      "pages": 304,
+      "cover": true,
+      "rating": "3.5 (14)",
+      "genre": null,
+      "expected_genre": "Literary Fiction"
+    },
+    {
+      "id": "S11",
+      "title": "The Road",
+      "ms": 730,
+      "cached": false,
+      "rank": 1,
+      "pages": 297,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Literary Fiction"
+    },
+    {
+      "id": "S12",
+      "title": "Gone Girl",
+      "ms": 347,
+      "cached": false,
+      "rank": 1,
+      "pages": 465,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Thriller"
+    },
+    {
+      "id": "S13",
+      "title": "Sapiens",
+      "ms": 475,
+      "cached": false,
+      "rank": 2,
+      "pages": null,
+      "cover": true,
+      "rating": null,
+      "genre": "History",
+      "expected_genre": "History"
+    },
+    {
+      "id": "S14",
+      "title": "Convenience Store Woman",
+      "ms": 369,
+      "cached": false,
+      "rank": 1,
+      "pages": 114,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Literary Fiction"
+    },
+    {
+      "id": "S15",
+      "title": "Educated",
+      "ms": 369,
+      "cached": false,
+      "rank": 1,
+      "pages": 405,
+      "cover": true,
+      "rating": null,
+      "genre": "Biography",
+      "expected_genre": "Memoir"
+    },
+    {
+      "id": "S16",
+      "title": "Atomic Habits",
+      "ms": 364,
+      "cached": false,
+      "rank": 1,
+      "pages": 306,
+      "cover": true,
+      "rating": null,
+      "genre": "Self-Help",
+      "expected_genre": "Self-Help"
+    },
+    {
+      "id": "S17",
+      "title": "The Midnight Library",
+      "ms": 444,
+      "cached": false,
+      "rank": 1,
+      "pages": 305,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Contemporary Fiction"
+    },
+    {
+      "id": "S18",
+      "title": "Project Hail Mary",
+      "ms": 434,
+      "cached": false,
+      "rank": 1,
+      "pages": 497,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Science Fiction"
+    },
+    {
+      "id": "S19",
+      "title": "Tomorrow, and Tomorrow, and Tomorrow",
+      "ms": 433,
+      "cached": false,
+      "rank": 1,
+      "pages": 417,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Literary Fiction"
+    },
+    {
+      "id": "S20",
+      "title": "Demon Copperhead",
+      "ms": 411,
+      "cached": false,
+      "rank": 1,
+      "pages": 499,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Literary Fiction"
+    },
+    {
+      "id": "S21",
+      "title": "Orbital",
+      "ms": 336,
+      "cached": false,
+      "rank": 1,
+      "pages": 126,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Literary Fiction"
+    },
+    {
+      "id": "S22",
+      "title": "James",
+      "ms": 375,
+      "cached": false,
+      "rank": 2,
+      "pages": 369,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Historical Fiction"
+    },
+    {
+      "id": "S23",
+      "title": "The Women",
+      "ms": 1974,
+      "cached": false,
+      "rank": 1,
+      "pages": 422,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Historical Fiction"
+    },
+    {
+      "id": "S24",
+      "title": "Intermezzo",
+      "ms": 438,
+      "cached": false,
+      "rank": 1,
+      "pages": 449,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Literary Fiction"
+    },
+    {
+      "id": "S25",
+      "title": "The God of the Woods",
+      "ms": 986,
+      "cached": false,
+      "rank": 1,
+      "pages": 705,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Mystery"
+    },
+    {
+      "id": "R01",
+      "title": "Anne of Green Gables",
+      "ms": 916,
+      "cached": false,
+      "rank": 1,
+      "pages": 259,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Classics"
+    },
+    {
+      "id": "R02",
+      "title": "The Fellowship of the Ring",
+      "ms": 559,
+      "cached": false,
+      "rank": 1,
+      "pages": 442,
+      "cover": true,
+      "rating": "4.5 (13)",
+      "genre": null,
+      "expected_genre": "Fantasy"
+    },
+    {
+      "id": "R03",
+      "title": "The Lion, the Witch and the Wardrobe",
+      "ms": 655,
+      "cached": false,
+      "rank": 1,
+      "pages": 216,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Children"
+    },
+    {
+      "id": "R04",
+      "title": "Murder on the Orient Express",
+      "ms": 687,
+      "cached": false,
+      "rank": 1,
+      "pages": 227,
+      "cover": true,
+      "rating": null,
+      "genre": "Literary Fiction",
+      "expected_genre": "Mystery"
+    },
+    {
+      "id": "R05",
+      "title": "Dune",
+      "ms": 318,
+      "cached": false,
+      "rank": 1,
+      "pages": 897,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Science Fiction"
+    },
+    {
+      "id": "R06",
+      "title": "Foundation",
+      "ms": 421,
+      "cached": false,
+      "rank": 1,
+      "pages": 280,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Science Fiction"
+    },
+    {
+      "id": "R07",
+      "title": "Killing Floor",
+      "ms": 353,
+      "cached": false,
+      "rank": 1,
+      "pages": 436,
+      "cover": true,
+      "rating": "4 (12)",
+      "genre": null,
+      "expected_genre": "Thriller"
+    },
+    {
+      "id": "R08",
+      "title": "A Game of Thrones",
+      "ms": 513,
+      "cached": false,
+      "rank": 1,
+      "pages": 722,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Fantasy"
+    },
+    {
+      "id": "R09",
+      "title": "Harry Potter and the Prisoner of Azkaban",
+      "ms": 665,
+      "cached": false,
+      "rank": 1,
+      "pages": 468,
+      "cover": true,
+      "rating": null,
+      "genre": "Children",
+      "expected_genre": "Fantasy"
+    },
+    {
+      "id": "R10",
+      "title": "The Shadow of the Wind",
+      "ms": 378,
+      "cached": false,
+      "rank": 1,
+      "pages": 486,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Literary Fiction"
+    },
+    {
+      "id": "R11",
+      "title": "The Lightning Thief",
+      "ms": 510,
+      "cached": false,
+      "rank": 2,
+      "pages": null,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Middle Grade"
+    },
+    {
+      "id": "R12",
+      "title": "The Girl with the Dragon Tattoo",
+      "ms": 408,
+      "cached": false,
+      "rank": 1,
+      "pages": 642,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Thriller"
+    },
+    {
+      "id": "R13",
+      "title": "The Name of the Wind",
+      "ms": 464,
+      "cached": false,
+      "rank": 1,
+      "pages": 674,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Fantasy"
+    },
+    {
+      "id": "R14",
+      "title": "The Three-Body Problem",
+      "ms": 472,
+      "cached": false,
+      "rank": 1,
+      "pages": 486,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Science Fiction"
+    },
+    {
+      "id": "R15",
+      "title": "The Hunger Games",
+      "ms": 1179,
+      "cached": false,
+      "rank": 1,
+      "pages": 387,
+      "cover": true,
+      "rating": "4.5 (5452)",
+      "genre": "Young Adult",
+      "expected_genre": "Young Adult"
+    },
+    {
+      "id": "R16",
+      "title": "The Way of Kings",
+      "ms": 571,
+      "cached": false,
+      "rank": 1,
+      "pages": 973,
+      "cover": true,
+      "rating": "4.5 (23)",
+      "genre": null,
+      "expected_genre": "Fantasy"
+    },
+    {
+      "id": "R17",
+      "title": "My Brilliant Friend",
+      "ms": 358,
+      "cached": false,
+      "rank": 1,
+      "pages": 320,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Literary Fiction"
+    },
+    {
+      "id": "R18",
+      "title": "The Cuckoo's Calling",
+      "ms": 461,
+      "cached": false,
+      "rank": 1,
+      "pages": 475,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Mystery"
+    },
+    {
+      "id": "R19",
+      "title": "A Court of Thorns and Roses",
+      "ms": 512,
+      "cached": false,
+      "rank": 1,
+      "pages": 486,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Fantasy"
+    },
+    {
+      "id": "R20",
+      "title": "Before the Coffee Gets Cold",
+      "ms": 376,
+      "cached": false,
+      "rank": 1,
+      "pages": 278,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Literary Fiction"
+    },
+    {
+      "id": "R21",
+      "title": "All Systems Red",
+      "ms": 505,
+      "cached": false,
+      "rank": 1,
+      "pages": 96,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Science Fiction"
+    },
+    {
+      "id": "R22",
+      "title": "The Thursday Murder Club",
+      "ms": 400,
+      "cached": false,
+      "rank": 1,
+      "pages": 385,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Mystery"
+    },
+    {
+      "id": "R23",
+      "title": "Fourth Wing",
+      "ms": 419,
+      "cached": false,
+      "rank": 1,
+      "pages": 614,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Fantasy"
+    },
+    {
+      "id": "R24",
+      "title": "Onyx Storm",
+      "ms": 341,
+      "cached": false,
+      "rank": 1,
+      "pages": 732,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Fantasy"
+    },
+    {
+      "id": "R25",
+      "title": "Sunrise on the Reaping",
+      "ms": 395,
+      "cached": false,
+      "rank": 1,
+      "pages": null,
+      "cover": true,
+      "rating": null,
+      "genre": null,
+      "expected_genre": "Young Adult"
+    }
+  ],
+  "part2": [
+    {
+      "series": "R01",
+      "position": 1,
+      "title": "Anne Of Green Gables -Complete 8-Book Box Set",
+      "pages": null
+    },
+    {
+      "series": "R01",
+      "position": 2,
+      "title": "The Anne of Green Gables Collection",
+      "pages": 794
+    },
+    {
+      "series": "R01",
+      "position": 3,
+      "title": "Anne of Green Gables",
+      "pages": 259
+    },
+    {
+      "series": "R01",
+      "position": 4,
+      "title": "The Anne of Green Gables Devotional Journey",
+      "pages": 253
+    },
+    {
+      "series": "R01",
+      "position": 5,
+      "title": "Anne of Green Gables",
+      "pages": 259
+    },
+    {
+      "series": "R01",
+      "position": 6,
+      "title": "Anne of Avonlea",
+      "pages": 420
+    },
+    {
+      "series": "R01",
+      "position": 7,
+      "title": "Anne of the Island",
+      "pages": 287
+    },
+    {
+      "series": "R01",
+      "position": 8,
+      "title": "Anne of Windy Poplars",
+      "pages": 323
+    },
+    {
+      "series": "R01",
+      "position": 9,
+      "title": "Anne's House of Dreams",
+      "pages": 220
+    },
+    {
+      "series": "R01",
+      "position": 10,
+      "title": "Anne of Ingleside",
+      "pages": 280
+    },
+    {
+      "series": "R01",
+      "position": 11,
+      "title": "Rainbow Valley",
+      "pages": 152
+    },
+    {
+      "series": "R01",
+      "position": 12,
+      "title": "Rilla of Ingleside",
+      "pages": 236
+    },
+    {
+      "series": "R01",
+      "position": 13,
+      "title": "The Blythes Are Quoted",
+      "pages": 552
+    },
+    {
+      "series": "R01",
+      "position": 14,
+      "title": "Further Chronicles of Avonlea",
+      "pages": 171
+    },
+    {
+      "series": "R01",
+      "position": 15,
+      "title": "Christmas with Anne",
+      "pages": 232
+    },
+    {
+      "series": "R01",
+      "position": 16,
+      "title": "Anne: The Green Gables",
+      "pages": null
+    },
+    {
+      "series": "R01",
+      "position": 17,
+      "title": "The Classic Anne of Green Gables Collection: 6 of the 8 Books in the Beloved \"Anne Shirley\" Series + 2 Avonlea Short Story Collections",
+      "pages": null
+    },
+    {
+      "series": "R02",
+      "position": 1,
+      "title": "The Silmarillion",
+      "pages": 377
+    },
+    {
+      "series": "R02",
+      "position": 2,
+      "title": "The Hobbit",
+      "pages": 292
+    },
+    {
+      "series": "R02",
+      "position": 3,
+      "title": "The Fellowship of the Ring",
+      "pages": 442
+    },
+    {
+      "series": "R02",
+      "position": 4,
+      "title": "The Two Towers",
+      "pages": 348
+    },
+    {
+      "series": "R02",
+      "position": 5,
+      "title": "The Return of the King",
+      "pages": 864
+    },
+    {
+      "series": "R03",
+      "position": 1,
+      "title": "The Collected Works of C.S. Lewis Fantasy Classics, Science Fiction Novels, Religious Studies",
+      "pages": 1565
+    },
+    {
+      "series": "R03",
+      "position": 2,
+      "title": "The Lion, the Witch and the Wardrobe",
+      "pages": 216
+    },
+    {
+      "series": "R03",
+      "position": 3,
+      "title": "Prince Caspian - CFX",
+      "pages": 176
+    },
+    {
+      "series": "R03",
+      "position": 4,
+      "title": "The Voyage of the Dawn Treader: Unabridged",
+      "pages": 323
+    },
+    {
+      "series": "R03",
+      "position": 5,
+      "title": "The Silver Chair",
+      "pages": 324
+    },
+    {
+      "series": "R03",
+      "position": 6,
+      "title": "The Horse and His Boy",
+      "pages": 244
+    },
+    {
+      "series": "R03",
+      "position": 7,
+      "title": "The Magician's Nephew",
+      "pages": 218
+    },
+    {
+      "series": "R03",
+      "position": 8,
+      "title": "The Last Battle: Unabridged",
+      "pages": 228
+    },
+    {
+      "series": "R04",
+      "position": 1,
+      "title": "The Disappearance of Mr. Davenheim",
+      "pages": 22
+    },
+    {
+      "series": "R04",
+      "position": 2,
+      "title": "The Mysterious Affair at Styles",
+      "pages": 220
+    },
+    {
+      "series": "R04",
+      "position": 3,
+      "title": "The Murder On The Links",
+      "pages": 211
+    },
+    {
+      "series": "R04",
+      "position": 4,
+      "title": "Poirot Investigates",
+      "pages": 251
+    },
+    {
+      "series": "R04",
+      "position": 5,
+      "title": "The Murder of Roger Ackroyd",
+      "pages": 260
+    },
+    {
+      "series": "R04",
+      "position": 6,
+      "title": "The Big Four",
+      "pages": 286
+    },
+    {
+      "series": "R04",
+      "position": 7,
+      "title": "The Mystery of the Blue Train",
+      "pages": 271
+    },
+    {
+      "series": "R04",
+      "position": 8,
+      "title": "Black Coffee",
+      "pages": 306
+    },
+    {
+      "series": "R04",
+      "position": 9,
+      "title": "Peril at End House",
+      "pages": 221
+    },
+    {
+      "series": "R04",
+      "position": 10,
+      "title": "Lord Edgware Dies",
+      "pages": 290
+    },
+    {
+      "series": "R04",
+      "position": 11,
+      "title": "Murder on the Orient Express",
+      "pages": 227
+    },
+    {
+      "series": "R04",
+      "position": 12,
+      "title": "Three Act Tragedy",
+      "pages": 274
+    },
+    {
+      "series": "R04",
+      "position": 13,
+      "title": "Death in the Clouds",
+      "pages": 244
+    },
+    {
+      "series": "R04",
+      "position": 14,
+      "title": "The ABC Murders",
+      "pages": 224
+    },
+    {
+      "series": "R04",
+      "position": 15,
+      "title": "Murder in Mesopotamia",
+      "pages": 190
+    },
+    {
+      "series": "R04",
+      "position": 16,
+      "title": "Cards on the Table",
+      "pages": 274
+    },
+    {
+      "series": "R04",
+      "position": 17,
+      "title": "Dumb Witness",
+      "pages": 338
+    },
+    {
+      "series": "R04",
+      "position": 18,
+      "title": "Death on the Nile",
+      "pages": 327
+    },
+    {
+      "series": "R04",
+      "position": 19,
+      "title": "Murder in the Mews",
+      "pages": 54
+    },
+    {
+      "series": "R04",
+      "position": 20,
+      "title": "Appointment with Death",
+      "pages": 258
+    },
+    {
+      "series": "R04",
+      "position": 21,
+      "title": "Hercule Poirot's Christmas",
+      "pages": 384
+    },
+    {
+      "series": "R04",
+      "position": 22,
+      "title": "Sad Cypress",
+      "pages": 192
+    },
+    {
+      "series": "R04",
+      "position": 23,
+      "title": "One, Two, Buckle My Shoe",
+      "pages": 256
+    },
+    {
+      "series": "R04",
+      "position": 24,
+      "title": "Evil Under the Sun",
+      "pages": null
+    },
+    {
+      "series": "R04",
+      "position": 25,
+      "title": "Five Little Pigs",
+      "pages": 290
+    },
+    {
+      "series": "R04",
+      "position": 26,
+      "title": "The Hollow",
+      "pages": 300
+    },
+    {
+      "series": "R04",
+      "position": 27,
+      "title": "The Labours of Hercules",
+      "pages": null
+    },
+    {
+      "series": "R04",
+      "position": 28,
+      "title": "Taken at the Flood",
+      "pages": 290
+    },
+    {
+      "series": "R04",
+      "position": 29,
+      "title": "Mrs. McGinty's Dead",
+      "pages": 260
+    },
+    {
+      "series": "R04",
+      "position": 30,
+      "title": "After the Funeral",
+      "pages": 191
+    },
+    {
+      "series": "R04",
+      "position": 31,
+      "title": "Hickory Dickory Dock",
+      "pages": 196
+    },
+    {
+      "series": "R04",
+      "position": 32,
+      "title": "Dead Man's Folly",
+      "pages": 228
+    },
+    {
+      "series": "R04",
+      "position": 33,
+      "title": "Cat Among the Pigeons",
+      "pages": 28
+    },
+    {
+      "series": "R04",
+      "position": 34,
+      "title": "The Adventure of the Christmas Pudding",
+      "pages": 111
+    },
+    {
+      "series": "R04",
+      "position": 35,
+      "title": "The Clocks",
+      "pages": 322
+    },
+    {
+      "series": "R04",
+      "position": 36,
+      "title": "Third Girl",
+      "pages": 290
+    },
+    {
+      "series": "R04",
+      "position": 37,
+      "title": "Hallowe'en Party",
+      "pages": null
+    },
+    {
+      "series": "R04",
+      "position": 38,
+      "title": "Elephants Can Remember",
+      "pages": 266
+    },
+    {
+      "series": "R04",
+      "position": 39,
+      "title": "Poirot's Early Cases",
+      "pages": 361
+    },
+    {
+      "series": "R04",
+      "position": 40,
+      "title": "Curtain",
+      "pages": 216
+    },
+    {
+      "series": "R04",
+      "position": 41,
+      "title": "The Underdog",
+      "pages": null
+    },
+    {
+      "series": "R04",
+      "position": 42,
+      "title": "The Market Basing Mystery",
+      "pages": 15
+    },
+    {
+      "series": "R04",
+      "position": 43,
+      "title": "The Mystery of Hunter's Lodge",
+      "pages": 35
+    },
+    {
+      "series": "R04",
+      "position": 44,
+      "title": "The Jewel Robbery at the Grand Metropolitan",
+      "pages": 28
+    },
+    {
+      "series": "R04",
+      "position": 45,
+      "title": "The Plymouth Express Affair",
+      "pages": 32
+    },
+    {
+      "series": "R04",
+      "position": 46,
+      "title": "The Adventure of the Italian Nobleman",
+      "pages": 11
+    },
+    {
+      "series": "R05",
+      "position": 1,
+      "title": "Dune",
+      "pages": 897
+    },
+    {
+      "series": "R05",
+      "position": 2,
+      "title": "Dune Messiah",
+      "pages": 300
+    },
+    {
+      "series": "R05",
+      "position": 3,
+      "title": "Children of Dune",
+      "pages": 497
+    },
+    {
+      "series": "R05",
+      "position": 4,
+      "title": "God Emperor of Dune",
+      "pages": 420
+    },
+    {
+      "series": "R05",
+      "position": 5,
+      "title": "Heretics of Dune",
+      "pages": 484
+    },
+    {
+      "series": "R05",
+      "position": 6,
+      "title": "Chapterhouse Dune",
+      "pages": 625
+    },
+    {
+      "series": "R05",
+      "position": 7,
+      "title": "The Road to Dune",
+      "pages": 461
+    },
+    {
+      "series": "R05",
+      "position": 8,
+      "title": "The Dune Audio Collection",
+      "pages": null
+    },
+    {
+      "series": "R06",
+      "position": 1,
+      "title": "Prelude to Foundation",
+      "pages": null
+    },
+    {
+      "series": "R06",
+      "position": 2,
+      "title": "Prelude to Foundation",
+      "pages": null
+    },
+    {
+      "series": "R06",
+      "position": 3,
+      "title": "Forward the Foundation",
+      "pages": 466
+    },
+    {
+      "series": "R06",
+      "position": 4,
+      "title": "Foundation",
+      "pages": 280
+    },
+    {
+      "series": "R06",
+      "position": 5,
+      "title": "Foundation and Empire",
+      "pages": 244
+    },
+    {
+      "series": "R06",
+      "position": 6,
+      "title": "Second Foundation",
+      "pages": 255
+    },
+    {
+      "series": "R06",
+      "position": 7,
+      "title": "Foundation’s Edge",
+      "pages": 468
+    },
+    {
+      "series": "R06",
+      "position": 8,
+      "title": "Foundation and Earth",
+      "pages": 502
+    },
+    {
+      "series": "R07",
+      "position": 1,
+      "title": "Killing Floor",
+      "pages": 436
+    },
+    {
+      "series": "R07",
+      "position": 2,
+      "title": "Die Trying",
+      "pages": 580
+    },
+    {
+      "series": "R07",
+      "position": 3,
+      "title": "Tripwire",
+      "pages": 609
+    },
+    {
+      "series": "R07",
+      "position": 4,
+      "title": "The Visitor",
+      "pages": null
+    },
+    {
+      "series": "R07",
+      "position": 5,
+      "title": "Echo Burning",
+      "pages": null
+    },
+    {
+      "series": "R07",
+      "position": 6,
+      "title": "Without Fail",
+      "pages": 417
+    },
+    {
+      "series": "R07",
+      "position": 7,
+      "title": "Persuader",
+      "pages": 369
+    },
+    {
+      "series": "R07",
+      "position": 8,
+      "title": "The Enemy",
+      "pages": 497
+    },
+    {
+      "series": "R07",
+      "position": 9,
+      "title": "One Shot",
+      "pages": 359
+    },
+    {
+      "series": "R07",
+      "position": 10,
+      "title": "The Hard Way",
+      "pages": 513
+    },
+    {
+      "series": "R07",
+      "position": 11,
+      "title": "Bad Luck and Trouble",
+      "pages": 514
+    },
+    {
+      "series": "R07",
+      "position": 12,
+      "title": "Nothing to Lose",
+      "pages": 418
+    },
+    {
+      "series": "R07",
+      "position": 13,
+      "title": "Gone Tomorrow",
+      "pages": null
+    },
+    {
+      "series": "R07",
+      "position": 14,
+      "title": "61 Hours",
+      "pages": 530
+    },
+    {
+      "series": "R07",
+      "position": 15,
+      "title": "Worth Dying For",
+      "pages": 417
+    },
+    {
+      "series": "R07",
+      "position": 16,
+      "title": "Second Son",
+      "pages": 66
+    },
+    {
+      "series": "R07",
+      "position": 17,
+      "title": "The Affair",
+      "pages": null
+    },
+    {
+      "series": "R07",
+      "position": 18,
+      "title": "Deep Down",
+      "pages": 71
+    },
+    {
+      "series": "R07",
+      "position": 19,
+      "title": "A Wanted Man",
+      "pages": 625
+    },
+    {
+      "series": "R07",
+      "position": 20,
+      "title": "High Heat",
+      "pages": 88
+    },
+    {
+      "series": "R07",
+      "position": 21,
+      "title": "Never Go Back",
+      "pages": 625
+    },
+    {
+      "series": "R07",
+      "position": 22,
+      "title": "Not a Drill",
+      "pages": 55
+    },
+    {
+      "series": "R07",
+      "position": 23,
+      "title": "Personal",
+      "pages": 456
+    },
+    {
+      "series": "R07",
+      "position": 24,
+      "title": "Small Wars",
+      "pages": 59
+    },
+    {
+      "series": "R07",
+      "position": 25,
+      "title": "Make Me",
+      "pages": 498
+    },
+    {
+      "series": "R07",
+      "position": 26,
+      "title": "Night School",
+      "pages": 650
+    },
+    {
+      "series": "R07",
+      "position": 27,
+      "title": "The Midnight Line",
+      "pages": 385
+    },
+    {
+      "series": "R07",
+      "position": 28,
+      "title": "The Christmas Scorpion",
+      "pages": 36
+    },
+    {
+      "series": "R07",
+      "position": 29,
+      "title": "Past Tense",
+      "pages": 532
+    },
+    {
+      "series": "R07",
+      "position": 30,
+      "title": "The Fourth Man",
+      "pages": 24
+    },
+    {
+      "series": "R07",
+      "position": 31,
+      "title": "Cleaning the Gold",
+      "pages": 126
+    },
+    {
+      "series": "R07",
+      "position": 32,
+      "title": "Blue Moon",
+      "pages": null
+    },
+    {
+      "series": "R07",
+      "position": 33,
+      "title": "The Sentinel",
+      "pages": 466
+    },
+    {
+      "series": "R07",
+      "position": 34,
+      "title": "Better Off Dead",
+      "pages": 353
+    },
+    {
+      "series": "R07",
+      "position": 35,
+      "title": "No Plan B",
+      "pages": 465
+    },
+    {
+      "series": "R07",
+      "position": 36,
+      "title": "The Secret",
+      "pages": null
+    },
+    {
+      "series": "R07",
+      "position": 37,
+      "title": "In Too Deep",
+      "pages": 401
+    },
+    {
+      "series": "R07",
+      "position": 38,
+      "title": "Exit Strategy",
+      "pages": 337
+    },
+    {
+      "series": "R07",
+      "position": 39,
+      "title": "Chain Reaction",
+      "pages": null
+    },
+    {
+      "series": "R07",
+      "position": 40,
+      "title": "Three More Jack Reacher Novellas",
+      "pages": null
+    },
+    {
+      "series": "R07",
+      "position": 41,
+      "title": "Three Jack Reacher Novellas",
+      "pages": null
+    },
+    {
+      "series": "R07",
+      "position": 42,
+      "title": "Reacher: The Stories Behind The Stories",
+      "pages": 153
+    },
+    {
+      "series": "R08",
+      "position": 1,
+      "title": "A Knight of the Seven Kingdoms",
+      "pages": 369
+    },
+    {
+      "series": "R08",
+      "position": 2,
+      "title": "A Game of Thrones",
+      "pages": 722
+    },
+    {
+      "series": "R08",
+      "position": 3,
+      "title": "A Clash of Kings",
+      "pages": 786
+    },
+    {
+      "series": "R08",
+      "position": 4,
+      "title": "A Storm of Swords",
+      "pages": 1009
+    },
+    {
+      "series": "R08",
+      "position": 5,
+      "title": "A Feast for Crows",
+      "pages": 785
+    },
+    {
+      "series": "R08",
+      "position": 6,
+      "title": "A Dance with Dragons",
+      "pages": 1041
+    },
+    {
+      "series": "R08",
+      "position": 7,
+      "title": "The World of Ice & Fire",
+      "pages": 338
+    },
+    {
+      "series": "R08",
+      "position": 8,
+      "title": "The World of Ice and Fire",
+      "pages": null
+    },
+    {
+      "series": "R08",
+      "position": 9,
+      "title": "The Book of Swords",
+      "pages": 512
+    },
+    {
+      "series": "R08",
+      "position": 10,
+      "title": "Dangerous Women",
+      "pages": 417
+    },
+    {
+      "series": "R09",
+      "position": 1,
+      "title": "Harry Potter and the Philosopher's Stone",
+      "pages": 332
+    },
+    {
+      "series": "R09",
+      "position": 2,
+      "title": "Harry Potter and the Chamber of Secrets",
+      "pages": null
+    },
+    {
+      "series": "R09",
+      "position": 3,
+      "title": "Harry Potter and the Prisoner of Azkaban",
+      "pages": 468
+    },
+    {
+      "series": "R09",
+      "position": 4,
+      "title": "Harry Potter and the Goblet of Fire",
+      "pages": null
+    },
+    {
+      "series": "R09",
+      "position": 5,
+      "title": "Harry Potter and the Order of the Phoenix",
+      "pages": 1232
+    },
+    {
+      "series": "R09",
+      "position": 6,
+      "title": "Harry Potter and the Half-Blood Prince",
+      "pages": 607
+    },
+    {
+      "series": "R09",
+      "position": 7,
+      "title": "Harry Potter and the Deathly Hallows",
+      "pages": 771
+    },
+    {
+      "series": "R10",
+      "position": 1,
+      "title": "The Shadow of the Wind",
+      "pages": 530
+    },
+    {
+      "series": "R10",
+      "position": 2,
+      "title": "The Angel's Game",
+      "pages": 546
+    },
+    {
+      "series": "R10",
+      "position": 3,
+      "title": "The Prisoner of Heaven",
+      "pages": 278
+    },
+    {
+      "series": "R10",
+      "position": 4,
+      "title": "The Labyrinth of the Spirits",
+      "pages": 829
+    },
+    {
+      "series": "R10",
+      "position": 5,
+      "title": "The City of Mist",
+      "pages": 164
+    },
+    {
+      "series": "R11",
+      "position": 1,
+      "title": "Percy Jackson and the Lightning Thief",
+      "pages": null
+    },
+    {
+      "series": "R11",
+      "position": 2,
+      "title": "The Sea of Monsters",
+      "pages": 361
+    },
+    {
+      "series": "R11",
+      "position": 3,
+      "title": "The Titan's Curse",
+      "pages": 312
+    },
+    {
+      "series": "R11",
+      "position": 4,
+      "title": "Percy Jackson and the Battle of the Labyrinth",
+      "pages": 295
+    },
+    {
+      "series": "R11",
+      "position": 5,
+      "title": "Percy Jackson and the Last Olympian",
+      "pages": 307
+    },
+    {
+      "series": "R11",
+      "position": 6,
+      "title": "Percy Jackson: The Demigod Files",
+      "pages": 152
+    },
+    {
+      "series": "R11",
+      "position": 7,
+      "title": "Percy Jackson and the Olympians: The Chalice of the Gods",
+      "pages": null
+    },
+    {
+      "series": "R11",
+      "position": 8,
+      "title": "Wrath of the Triple Goddess",
+      "pages": null
+    },
+    {
+      "series": "R11",
+      "position": 9,
+      "title": "The Heroes of Olympus: The Demigod Diaries",
+      "pages": null
+    },
+    {
+      "series": "R11",
+      "position": 10,
+      "title": "Percy Jackson & The Olympians: The Demigod Files",
+      "pages": 152
+    },
+    {
+      "series": "R11",
+      "position": 11,
+      "title": "Percy Jackson and the Greek Heroes",
+      "pages": null
+    },
+    {
+      "series": "R11",
+      "position": 12,
+      "title": "Percy Jackson's Greek Gods",
+      "pages": 336
+    },
+    {
+      "series": "R11",
+      "position": 13,
+      "title": "Camp Half-Blood Confidential",
+      "pages": null
+    },
+    {
+      "series": "R11",
+      "position": 14,
+      "title": "Demigods and Magicians",
+      "pages": null
+    },
+    {
+      "series": "R12",
+      "position": 1,
+      "title": "The Girl with the Dragon Tattoo",
+      "pages": 642
+    },
+    {
+      "series": "R12",
+      "position": 2,
+      "title": "The Girl Who Played With Fire",
+      "pages": 738
+    },
+    {
+      "series": "R12",
+      "position": 3,
+      "title": "The Girl Who Kicked the Hornets' Nest",
+      "pages": null
+    },
+    {
+      "series": "R12",
+      "position": 4,
+      "title": "The Girl in the Spider's Web",
+      "pages": null
+    },
+    {
+      "series": "R12",
+      "position": 5,
+      "title": "The Girl Who Takes an Eye for an Eye",
+      "pages": null
+    },
+    {
+      "series": "R12",
+      "position": 6,
+      "title": "The Girl Who Lived Twice",
+      "pages": 337
+    },
+    {
+      "series": "R12",
+      "position": 7,
+      "title": "The Girl in the Eagle's Talons",
+      "pages": 402
+    },
+    {
+      "series": "R12",
+      "position": 8,
+      "title": "The Girl with Ice in Her Veins",
+      "pages": 385
+    },
+    {
+      "series": "R12",
+      "position": 9,
+      "title": "The Girl Who Hates Men",
+      "pages": null
+    },
+    {
+      "series": "R13",
+      "position": 1,
+      "title": "The Name of the Wind",
+      "pages": 674
+    },
+    {
+      "series": "R13",
+      "position": 2,
+      "title": "The Wise Man's Fear",
+      "pages": 1010
+    },
+    {
+      "series": "R13",
+      "position": 3,
+      "title": "The Slow Regard of Silent Things",
+      "pages": 178
+    },
+    {
+      "series": "R13",
+      "position": 4,
+      "title": "The Narrow Road Between Desires",
+      "pages": 242
+    },
+    {
+      "series": "R14",
+      "position": 1,
+      "title": "The Three-Body Problem",
+      "pages": 486
+    },
+    {
+      "series": "R14",
+      "position": 2,
+      "title": "The Dark Forest",
+      "pages": 513
+    },
+    {
+      "series": "R14",
+      "position": 3,
+      "title": "Death's End",
+      "pages": 605
+    },
+    {
+      "series": "R14",
+      "position": 4,
+      "title": "The Redemption of Time",
+      "pages": 253
+    },
+    {
+      "series": "R15",
+      "position": 1,
+      "title": "The Ballad of Songbirds and Snakes",
+      "pages": 463
+    },
+    {
+      "series": "R15",
+      "position": 2,
+      "title": "The Hunger Games",
+      "pages": 387
+    },
+    {
+      "series": "R15",
+      "position": 3,
+      "title": "Catching Fire",
+      "pages": 485
+    },
+    {
+      "series": "R15",
+      "position": 4,
+      "title": "Mockingjay",
+      "pages": 402
+    },
+    {
+      "series": "R15",
+      "position": 5,
+      "title": "Sunrise on the Reaping",
+      "pages": null
+    },
+    {
+      "series": "R16",
+      "position": 1,
+      "title": "The Way of Kings",
+      "pages": 973
+    },
+    {
+      "series": "R16",
+      "position": 2,
+      "title": "Words of Radiance",
+      "pages": 1088
+    },
+    {
+      "series": "R16",
+      "position": 3,
+      "title": "Edgedancer",
+      "pages": 197
+    },
+    {
+      "series": "R16",
+      "position": 4,
+      "title": "Oathbringer",
+      "pages": 1531
+    },
+    {
+      "series": "R16",
+      "position": 5,
+      "title": "Dawnshard",
+      "pages": null
+    },
+    {
+      "series": "R16",
+      "position": 6,
+      "title": "Rhythm of War",
+      "pages": 1344
+    },
+    {
+      "series": "R16",
+      "position": 7,
+      "title": "Wind and Truth",
+      "pages": 1593
+    },
+    {
+      "series": "R17",
+      "position": 1,
+      "title": "My Brilliant Friend",
+      "pages": 320
+    },
+    {
+      "series": "R17",
+      "position": 2,
+      "title": "The Story of a New Name",
+      "pages": 480
+    },
+    {
+      "series": "R17",
+      "position": 3,
+      "title": "Those Who Leave and Those Who Stay",
+      "pages": 418
+    },
+    {
+      "series": "R17",
+      "position": 4,
+      "title": "The Story of the Lost Child",
+      "pages": 480
+    },
+    {
+      "series": "R18",
+      "position": 1,
+      "title": "The Cuckoo's Calling",
+      "pages": 475
+    },
+    {
+      "series": "R18",
+      "position": 2,
+      "title": "The Silkworm",
+      "pages": 498
+    },
+    {
+      "series": "R18",
+      "position": 3,
+      "title": "Career of Evil",
+      "pages": 351
+    },
+    {
+      "series": "R18",
+      "position": 4,
+      "title": "Lethal White",
+      "pages": 686
+    },
+    {
+      "series": "R18",
+      "position": 5,
+      "title": "Troubled Blood",
+      "pages": 944
+    },
+    {
+      "series": "R18",
+      "position": 6,
+      "title": "The Ink Black Heart",
+      "pages": 913
+    },
+    {
+      "series": "R18",
+      "position": 7,
+      "title": "The Running Grave",
+      "pages": 1049
+    },
+    {
+      "series": "R18",
+      "position": 8,
+      "title": "The Hallmarked Man",
+      "pages": null
+    },
+    {
+      "series": "R19",
+      "position": 1,
+      "title": "A Court of Thorns and Roses",
+      "pages": 486
+    },
+    {
+      "series": "R19",
+      "position": 2,
+      "title": "A Court of Mist and Fury",
+      "pages": 661
+    },
+    {
+      "series": "R19",
+      "position": 3,
+      "title": "A Court of Wings and Ruin",
+      "pages": 724
+    },
+    {
+      "series": "R19",
+      "position": 4,
+      "title": "A Court of Frost and Starlight",
+      "pages": 250
+    },
+    {
+      "series": "R19",
+      "position": 5,
+      "title": "A Court of Silver Flames",
+      "pages": 771
+    },
+    {
+      "series": "R19",
+      "position": 6,
+      "title": "A Court of Splintered Harmony",
+      "pages": 394
+    },
+    {
+      "series": "R19",
+      "position": 7,
+      "title": "A Court of Forgotten Melody",
+      "pages": null
+    },
+    {
+      "series": "R20",
+      "position": 1,
+      "title": "Before the Coffee Gets Cold: A Toshikazu Kawaguchi Book Set",
+      "pages": 278
+    },
+    {
+      "series": "R20",
+      "position": 2,
+      "title": "Before the Coffee Gets Cold Deluxe Edition",
+      "pages": null
+    },
+    {
+      "series": "R20",
+      "position": 3,
+      "title": "Tales from the Cafe",
+      "pages": null
+    },
+    {
+      "series": "R20",
+      "position": 4,
+      "title": "Before Your Memory Fades",
+      "pages": 305
+    },
+    {
+      "series": "R20",
+      "position": 5,
+      "title": "Before We Say Goodbye",
+      "pages": 226
+    },
+    {
+      "series": "R20",
+      "position": 6,
+      "title": "Before We Forget Kindness",
+      "pages": 187
+    },
+    {
+      "series": "R20",
+      "position": 7,
+      "title": "Before I Knew I Loved You",
+      "pages": 220
+    },
+    {
+      "series": "R21",
+      "position": 1,
+      "title": "All Systems Red",
+      "pages": 96
+    },
+    {
+      "series": "R21",
+      "position": 2,
+      "title": "Artificial Condition",
+      "pages": 160
+    },
+    {
+      "series": "R21",
+      "position": 3,
+      "title": "Rapport: Friendship, Solidarity, Communion, Empathy",
+      "pages": 27
+    },
+    {
+      "series": "R21",
+      "position": 4,
+      "title": "Rogue Protocol",
+      "pages": 160
+    },
+    {
+      "series": "R21",
+      "position": 5,
+      "title": "Exit Strategy",
+      "pages": 128
+    },
+    {
+      "series": "R21",
+      "position": 6,
+      "title": "Network Effect",
+      "pages": 314
+    },
+    {
+      "series": "R21",
+      "position": 7,
+      "title": "Fugitive Telemetry",
+      "pages": null
+    },
+    {
+      "series": "R21",
+      "position": 8,
+      "title": "System Collapse",
+      "pages": 189
+    },
+    {
+      "series": "R21",
+      "position": 9,
+      "title": "Platform Decay",
+      "pages": 140
+    },
+    {
+      "series": "R22",
+      "position": 1,
+      "title": "The Thursday Murder Club",
+      "pages": 385
+    },
+    {
+      "series": "R22",
+      "position": 2,
+      "title": "The Man Who Died Twice",
+      "pages": 401
+    },
+    {
+      "series": "R22",
+      "position": 3,
+      "title": "The Bullet That Missed",
+      "pages": 385
+    },
+    {
+      "series": "R22",
+      "position": 4,
+      "title": "The Last Devil to Die",
+      "pages": 385
+    },
+    {
+      "series": "R22",
+      "position": 5,
+      "title": "The Impossible Fortune",
+      "pages": 340
+    },
+    {
+      "series": "R22",
+      "position": 6,
+      "title": "Untitled Thursday Murder Club 6",
+      "pages": null
+    },
+    {
+      "series": "R23",
+      "position": 1,
+      "title": "Fourth Wing",
+      "pages": 614
+    },
+    {
+      "series": "R23",
+      "position": 2,
+      "title": "Iron Flame",
+      "pages": 860
+    },
+    {
+      "series": "R23",
+      "position": 3,
+      "title": "Onyx Storm",
+      "pages": 732
+    },
+    {
+      "series": "R23",
+      "position": 4,
+      "title": "Threshing Day",
+      "pages": 204
+    },
+    {
+      "series": "R24",
+      "position": 1,
+      "title": "Fourth Wing",
+      "pages": 614
+    },
+    {
+      "series": "R24",
+      "position": 2,
+      "title": "Iron Flame",
+      "pages": 860
+    },
+    {
+      "series": "R24",
+      "position": 3,
+      "title": "Onyx Storm",
+      "pages": 732
+    },
+    {
+      "series": "R24",
+      "position": 4,
+      "title": "Threshing Day",
+      "pages": 204
+    },
+    {
+      "series": "R25",
+      "position": 1,
+      "title": "The Ballad of Songbirds and Snakes",
+      "pages": 463
+    },
+    {
+      "series": "R25",
+      "position": 2,
+      "title": "The Hunger Games",
+      "pages": 387
+    },
+    {
+      "series": "R25",
+      "position": 3,
+      "title": "Catching Fire",
+      "pages": 485
+    },
+    {
+      "series": "R25",
+      "position": 4,
+      "title": "Mockingjay",
+      "pages": 402
+    },
+    {
+      "series": "R25",
+      "position": 5,
+      "title": "Sunrise on the Reaping",
+      "pages": null
+    }
+  ]
+}
