@@ -38,7 +38,7 @@ straight out of `metadata-core.js` rather than a copy.
 | 2 page count per volume, from Open Library | ≥ 70% | 66% (167/253) as-is; **73% (184/253)** after removing audio-only title suffixes | **Pass only with title cleaning** |
 | 3 OverDrive Thunder, ebook formats | owned/available/wait come back | 50/50 found and owned at `lapl`; 17 available, 33 waiting (33/33 with an estimate) | **Pass**; add `ebook-kobo` to the list |
 | 4 Libby ebook deep link | opens ebook results | The segment is **`books`**, not `ebooks`. Libby silently drops `ebooks` and shows every format | **Pass with a correction** |
-| 5 Libby exports | find `cover.format`; any CSV format signal | JSON: `"ebook"` per a third-party parser (not checked against a real export). CSV: no format column | **Partly confirmed** |
+| 5 Libby exports | find `cover.format`; any CSV format signal | **Real export (F-13, 2026-12-13):** JSON `cover.format` is `"ebook"` / `"audiobook"`; CSV has no format signal anywhere | **Pass (JSON); CSV can't tell** |
 | 6 `{{ .Data.signup_brand }}` in auth emails | renders | 12/12 renders correct on the local stack (3 template forms × brand absent/present × confirmation/recovery) | **Pass (local only)** |
 | 7 Open Library terms and rate limits | quote the source | 1 req/s unidentified, 3 req/s with User-Agent **and email**; "not intended … as a data backend for third-party services" | Recorded; constrains R4-02 |
 | 8 Kindle guide | 20-book paste test | **Not tested** (needs an Amazon login). Steps for Em below | Owner task |
@@ -237,7 +237,22 @@ was tested).
 
 ## Item 5 — Libby exports
 
-No real export file was available, and none was made up. Evidence, by source:
+**Closed by Em's real export (F-13, 2026-12-13).** One account's timeline, exported both ways.
+It held 171 ebook and 84 audiobook entries. Only the facts below were recorded, no titles.
+
+| Question | Real export |
+|---|---|
+| Export options | Libby offers a JSON ("Data") export as well as the Spreadsheet (CSV), though the help page below lists only Table and Spreadsheet |
+| JSON entry keys | `cover, title, author, publisher, isbn, timestamp, activity, library, details` |
+| JSON `cover.format` | `"ebook"` on ebook entries, `"audiobook"` on audiobook entries. No other field states the format |
+| CSV headers | `cover, title, author, publisher, isbn, timestamp, activity, library, details` (`cover` is an image URL) |
+| CSV format signal | **None.** `details` is blank except " 21 days " on two audiobook rows |
+
+So ebooks can be told from audiobooks **only in the JSON export**. `config.libby.timelineFormat`
+= `"ebook"` is confirmed, and a CSV import into an ebook library has to go through the preview
+so the audiobooks can be unticked (R4-03, P-80), as the plan already requires.
+
+The earlier desk research, kept for the record:
 
 | Question | Evidence | Status |
 |---|---|---|
