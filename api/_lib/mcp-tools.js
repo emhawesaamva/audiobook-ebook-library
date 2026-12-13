@@ -12,15 +12,21 @@
 // change adds a browser-only import to one of them this function breaks at
 // build time with no warning — test/mcp-core.test.js imports the same chain
 // under plain Node and is the tripwire.
+import { kindConfig } from "../../src/kinds/index.js";
 import { searchBooks, seriesVolumes, libbyAvailability } from "./metadata-core.js";
 import { McpScopeError, assertUuid } from "./mcp-scope.js";
 import {
-  cleanBookFields, withStatusEffects, getStatus, calcSeriesRating, titleKey, sameTitle,
+  cleanFields, withStatusEffects, getStatus, calcSeriesRating, titleKey, sameTitle,
   audibleSearchUrl, libbySearchUrl, holdWeeksLeft, listenedMinutes, fmtDuration,
   audienceInstruction, ADULT_AUDIENCE_GUIDANCE,
 } from "../../src/lib/bookUtils.js";
 import { computeStats, listeningYears } from "../../src/lib/stats.js";
 import { toLibbyState } from "../../src/lib/libbyStatus.js";
+
+// Writes are shaped for the audiobook kind until R7 reads the bound library's
+// kind (plan R3-02).
+const BOOK_CONFIG = kindConfig("audiobook");
+const cleanBook = (fields) => cleanFields(fields, BOOK_CONFIG);
 
 const STATUSES = ["read", "reading", "wanttoread", "recommended", "dnf"];
 const SOURCES = ["audible", "goodreads", "libby", "storygraph", "other"];
@@ -279,7 +285,7 @@ async function shapeBook(scope, input, { seriesId, todayStr, enrich, prev } = {}
     fields.is_series = false;
   }
 
-  const cleaned = cleanBookFields(withStatusEffects(fields, prev, todayStr));
+  const cleaned = cleanBook(withStatusEffects(fields, prev, todayStr));
   if (!cleaned.title && !prev) throw new McpScopeError("Every book needs a title");
   return cleaned;
 }
@@ -744,7 +750,7 @@ export const TOOLS = [
       const updated = [];
       for (const u of args.updates.slice(0, MAX_BULK)) {
         const prev = await scope.getBook(u.book_id);
-        const patch = cleanBookFields(withStatusEffects(u.patch ?? {}, prev, todayStr));
+        const patch = cleanBook(withStatusEffects(u.patch ?? {}, prev, todayStr));
         updated.push(await scope.patchBook(u.book_id, patch));
       }
       return { updated: updated.length, books: updated.map(summarise) };
@@ -788,7 +794,7 @@ export const TOOLS = [
       scope.assertWritable();
       const todayStr = resolveToday(args);
       const [header] = await scope.insertBooks([
-        cleanBookFields({
+        cleanBook({
           title: args.title, author: args.author, genre: args.genre, subgenre: args.subgenre,
           cover_url: args.cover_url, loved: args.loved, tags: args.tags, is_series: true,
         }),

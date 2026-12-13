@@ -8,6 +8,12 @@ export default {
   kind: "audiobook",
   strings,
 
+  // This kind's own book columns, beyond src/kinds/sharedFields.js. (R3)
+  fields: [
+    { key: "narrator" },
+    { key: "duration_minutes" },
+  ],
+
   links: {
     // The store link (Audible search, with the affiliate tag). R2-05.
     storeName: "Audible",

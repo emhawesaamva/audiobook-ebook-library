@@ -195,7 +195,7 @@ test("a book id from another library matches nothing and surfaces as an error, n
 
 test("an insert is stamped with the bound library, overriding anything the caller supplied", async () => {
   // profile_id IS in bookUtils' BOOK_COLUMNS allowlist, so it survives
-  // cleanBookFields. The stamp ordering in insertBooks is what actually stops a
+  // cleanFields. The stamp ordering in insertBooks is what actually stops a
   // forged profile_id landing in someone else's library.
   const calls = stubFetch(() => [book()]);
   await scopeFor().insertBooks([{ title: "x", profile_id: THEIRS, id: "forged", account_id: THEIRS }]);

@@ -2,6 +2,7 @@
 // top-level rows, with series headers carrying a `books` array of child rows.
 
 import { kindConfig, kindT } from "../kinds/index.js";
+import { bookColumns } from "../kinds/sharedFields.js";
 
 export function getStatus(book) {
   if (!book.is_series || !book.books?.length) return book.status;
@@ -163,23 +164,23 @@ export function placeholderHue(title) {
 
 // ---- write-path shaping (used by db.js before every insert/update) ----
 
-// Exported for test/mcp-scope-columns.test.js only, which probes the MCP write
-// boundary with every column here. Not for mutation.
-export const BOOK_COLUMNS = new Set([
-  "profile_id", "parent_id", "is_series", "title", "author", "genre", "subgenre",
-  "status", "rating", "loved", "notes", "year", "goodreads_rating", "goodreads_url",
-  "cover_url", "narrator", "duration_minutes", "description", "date_started",
-  "date_finished", "isbn", "asin", "series_position", "progress_percent",
-  "dnf_reason", "recommended_by", "queue_position", "reread_count", "tags",
-  "hold_weeks", "hold_date",
-  "libby_state", "libby_wait_days", "libby_checked_at",
-  "source",
-]);
+// The audiobook kind's writable columns, from the field registry
+// (src/kinds/sharedFields.js + the kind's own). Exported for
+// test/mcp-scope-columns.test.js, which probes the MCP write boundary with
+// every column here. Not for mutation.
+export const BOOK_COLUMNS = bookColumns(kindConfig("audiobook"));
 
-export function cleanBookFields(fields) {
+// Shape a write for a kind's books (plan R3-02): keep only that kind's columns,
+// "" → null, series headers carry no rating or status of their own (both are
+// derived from the volumes), and a non-positive or non-numeric rating is null.
+const columnsByConfig = new WeakMap();
+export function cleanFields(fields, config) {
+  if (!config?.fields) throw new Error("cleanFields needs a kind config");
+  if (!columnsByConfig.has(config)) columnsByConfig.set(config, bookColumns(config));
+  const columns = columnsByConfig.get(config);
   const out = {};
   for (const [k, v] of Object.entries(fields)) {
-    if (BOOK_COLUMNS.has(k)) out[k] = v === "" ? null : v;
+    if (columns.has(k)) out[k] = v === "" ? null : v;
   }
   // Series headers keep rating/status NULL (derived from children).
   if (out.is_series) { out.rating = null; out.status = null; }
