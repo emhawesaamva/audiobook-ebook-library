@@ -1,4 +1,5 @@
 import test from "node:test";
+import { kindConfig } from "../src/kinds/index.js";
 import assert from "node:assert/strict";
 import {
   getStatus,
@@ -13,10 +14,13 @@ import {
   libbySearchUrl,
   goodreadsSearchUrl,
   placeholderHue,
-  cleanBookFields,
+  cleanFields,
+  BOOK_COLUMNS,
   withStatusEffects,
   libraryCounts,
 } from "../src/lib/bookUtils.js";
+
+const AUDIO = kindConfig("audiobook");
 
 // ---- getStatus ----
 
@@ -186,29 +190,29 @@ test("a short title key only matches the identical title, never a longer one", (
   assert.equal(sameTitle("Empire", "Empire of Silence"), false);
 });
 
-// ---- cleanBookFields (write-path shaping used by db.js before every insert/update) ----
+// ---- cleanFields (write-path shaping used by db.js before every insert/update) ----
 
-test("cleanBookFields drops keys outside the known book columns", () => {
-  const out = cleanBookFields({ title: "Dune", not_a_column: "x", id: "ignored-here" });
+test("cleanFields drops keys outside the known book columns", () => {
+  const out = cleanFields({ title: "Dune", not_a_column: "x", id: "ignored-here" }, AUDIO);
   assert.deepEqual(out, { title: "Dune" });
 });
 
-test("cleanBookFields coerces empty strings to null", () => {
-  const out = cleanBookFields({ title: "Dune", narrator: "", notes: "" });
+test("cleanFields coerces empty strings to null", () => {
+  const out = cleanFields({ title: "Dune", narrator: "", notes: "" }, AUDIO);
   assert.deepEqual(out, { title: "Dune", narrator: null, notes: null });
 });
 
-test("cleanBookFields forces rating and status to null on series headers", () => {
-  const out = cleanBookFields({ is_series: true, title: "The Malazan Book of the Fallen", rating: 4.5, status: "read" });
+test("cleanFields forces rating and status to null on series headers", () => {
+  const out = cleanFields({ is_series: true, title: "The Malazan Book of the Fallen", rating: 4.5, status: "read" }, AUDIO);
   assert.equal(out.rating, null);
   assert.equal(out.status, null);
 });
 
-test("cleanBookFields nulls out non-positive or non-numeric ratings on non-series rows", () => {
-  assert.equal(cleanBookFields({ rating: 0 }).rating, null);
-  assert.equal(cleanBookFields({ rating: -1 }).rating, null);
-  assert.equal(cleanBookFields({ rating: "not a number" }).rating, null);
-  assert.equal(cleanBookFields({ rating: 4.5 }).rating, 4.5);
+test("cleanFields nulls out non-positive or non-numeric ratings on non-series rows", () => {
+  assert.equal(cleanFields({ rating: 0 }, AUDIO).rating, null);
+  assert.equal(cleanFields({ rating: -1 }, AUDIO).rating, null);
+  assert.equal(cleanFields({ rating: "not a number" }, AUDIO).rating, null);
+  assert.equal(cleanFields({ rating: 4.5 }, AUDIO).rating, 4.5);
 });
 
 // ---- withStatusEffects ----
@@ -281,4 +285,30 @@ test("the header counts books, not entries, so it agrees with Stats", () => {
     { id: "empty", is_series: true, loved: true, books: [] },
   ];
   assert.deepEqual(libraryCounts(entries), { read: 3, reading: 1, want: 1, loved: 4 });
+
+// ---- cleanFields and the field registry (plan R3-02) ----
+
+test("the registry's audiobook columns equal the literal list they replaced", () => {
+  // BOOK_COLUMNS as it was declared before the registry (R0 baseline).
+  const BEFORE = [
+    "profile_id", "parent_id", "is_series", "title", "author", "genre", "subgenre",
+    "status", "rating", "loved", "notes", "year", "goodreads_rating", "goodreads_url",
+    "cover_url", "narrator", "duration_minutes", "description", "date_started",
+    "date_finished", "isbn", "asin", "series_position", "progress_percent",
+    "dnf_reason", "recommended_by", "queue_position", "reread_count", "tags",
+    "hold_weeks", "hold_date",
+    "libby_state", "libby_wait_days", "libby_checked_at",
+    "source",
+  ];
+  assert.deepEqual([...BOOK_COLUMNS].sort(), [...BEFORE].sort());
+});
+
+test("cleanFields needs a kind config", () => {
+  assert.throws(() => cleanFields({ title: "x" }), /needs a kind config/);
+});
+
+test("cleanFields keeps only the given kind's columns", () => {
+  const noNarrator = { ...AUDIO, fields: AUDIO.fields.filter((f) => f.key !== "narrator") };
+  assert.deepEqual(cleanFields({ title: "x", narrator: "N" }, noNarrator), { title: "x" });
+  assert.deepEqual(cleanFields({ title: "x", narrator: "N" }, AUDIO), { title: "x", narrator: "N" });
 });

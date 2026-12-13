@@ -1,7 +1,11 @@
 // Data layer over the v2 relational schema. All access is scoped to the
 // signed-in user by RLS; this module never needs to filter by account.
 import supabase from "./supabase.js";
-import { cleanBookFields } from "./bookUtils.js";
+import { cleanFields } from "./bookUtils.js";
+import { kindConfig } from "../kinds/index.js";
+
+// Every library is an audiobook library until R5 gives profiles a kind.
+const BOOK_CONFIG = kindConfig("audiobook");
 
 function throwOn(error) {
   if (error) throw new Error(error.message);
@@ -75,21 +79,21 @@ export async function loadBooks(profileId) {
 
 export async function createBook(fields) {
   const { data, error } = await supabase
-    .from("books").insert(cleanBookFields(fields)).select().single();
+    .from("books").insert(cleanFields(fields, BOOK_CONFIG)).select().single();
   throwOn(error);
   return data;
 }
 
 export async function createBooks(rows) {
   const { data, error } = await supabase
-    .from("books").insert(rows.map(cleanBookFields)).select();
+    .from("books").insert(rows.map((r) => cleanFields(r, BOOK_CONFIG))).select();
   throwOn(error);
   return data;
 }
 
 export async function updateBook(id, patch) {
   const { data, error } = await supabase
-    .from("books").update(cleanBookFields(patch)).eq("id", id).select().single();
+    .from("books").update(cleanFields(patch, BOOK_CONFIG)).eq("id", id).select().single();
   throwOn(error);
   return data;
 }

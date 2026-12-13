@@ -3,7 +3,7 @@
 //
 // api/_lib/mcp-scope.js calls PostgREST with the service key, so RLS does not
 // apply and the columns a token can write are exactly the ones that survive
-// cleanBookFields and the scope's own stamping. This file pins that set to
+// cleanFields and the scope's own stamping. This file pins that set to
 // test/fixtures/mcp-writable-columns.json. Adding a column to BOOK_COLUMNS (the
 // ebook work will) fails here until the fixture is edited in the same PR, so
 // the change is visible in review.
@@ -28,7 +28,7 @@ const BOOK = "44444444-4444-4444-8444-444444444444";
 const NEVER_WRITABLE = ["id", "profile_id", "account_id", "created_at", "updated_at"];
 
 // One distinct value per column. rating must be a positive number and
-// is_series false, or cleanBookFields would legitimately null them.
+// is_series false, or cleanFields would legitimately null them.
 function probeRow() {
   const row = {};
   for (const col of [...BOOK_COLUMNS, ...NEVER_WRITABLE, "not_a_column"]) row[col] = `probe:${col}`;
