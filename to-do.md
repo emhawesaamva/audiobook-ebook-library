@@ -22,6 +22,9 @@ on production 2026-12-14, still noindex until #73).
    default) and apply its migration to production.
 3. R9-03: finish the Definition of Done table in the parity checklist.
 4. Then section 2's items (AudioLib changes held back until R9).
+   Drafts are opened now and merged after #72: `backlog/ai-proxy-auth` (#76),
+   `backlog/small-fixes`. AudioLib-visible changes then need the
+   `ebooks-baseline` tag moved, in a PR that says so (plan R0-01 note).
 
 ### Done
 - R8 merged; storylib.io moved to production by Em; both hosts pass
@@ -105,8 +108,10 @@ time credit is intentionally exhausted.
 
 - **Found during R9-04 (2026-12-14), not fixed — each changes AudioLib, so after R9:**
   - `McpTokens.jsx` tells people "Claude should list 20 tools"; the server has 21.
+    **Fixed in draft PR `backlog/small-fixes`.**
   - `identifyBook` in `src/lib/ai.js` (and both kinds' `identifyBookSystem`
     prompt) has no callers since paste import moved to `identifyBookList`.
+    **Removed in `backlog/small-fixes`.**
   - AudioLib's series numbers come from Audible's `sort` value, not the book's
     number in the series, so they can be off (e.g. novellas, omnibuses).
   - `/v1/messages` (the AI proxy) is unauthenticated, as `/api/metadata` is —
@@ -114,6 +119,7 @@ time credit is intentionally exhausted.
     session or rate-limit by IP.
   - The Admin tab counts libraries and books with single unpaged queries; past
     PostgREST's 1000-row cap the numbers will quietly stop growing.
+    **Paged in `backlog/small-fixes`** (376 books today, so not yet biting).
   - AudioLib's Libby import guide says ebooks are skipped, but Libby's CSV export
     has no format column, so they can't be filtered out (pre-existing).
 
@@ -126,3 +132,5 @@ time credit is intentionally exhausted.
 
 - **`libbySearchUrl`'s no-library fallback** points at `overdrive.com/search` with
   no language filter, while every other Libby link is pinned to `language-en`.
+  Not fixed: overdrive.com refuses automated requests (403), so the right
+  filter parameter can't be checked from here; someone in a browser must find it.
