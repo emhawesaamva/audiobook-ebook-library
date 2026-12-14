@@ -226,8 +226,8 @@ ebook library, which is what makes them StoryLib checks.
 | DIFF-06 | Kindle modal (honest KU wording) | R6 | | `e2e:kindle-promo` | done |
 | DIFF-07 | "Kindle only" Libby badge | R6 | | `test:test/libbyStatus.test.js › P-25 libbyBadge` | done |
 | DIFF-08 | Kindle-via-paste guide; Audible files refused | R6 | R4 | `e2e:import-guides-open`; `e2e:audible-file-refused` | done |
-| DIFF-09 | Ebook catalogue (Google Books + Audible series) | R4 | | `test:test/metadata-core.test.js › ebook search`; `test:test/metadata-core.test.js › search attaches series by title and author` | |
+| DIFF-09 | Ebook catalogue (Google Books + Audible series) | R4 | | `test:test/metadata-core.test.js › ebook search`; `test:test/metadata-core.test.js › search attaches series by title and author` | done |
 | DIFF-10 | Book icons | R6 | R2 | `test:test/kinds.test.js › DIFF-10 icons` | done |
 | DIFF-11 | Reading vocabulary | R6 | R2 | `leak` | done |
 | DIFF-12 | Google consent screen names AudioLib; reset and email-change emails follow the sign-up brand | R8 | | `manual:R8 Google sign-in and password reset on storylib.io` | |
-| DIFF-13 | Libby search and availability for ebook formats | R4 | | `test:test/metadata-core.test.js › ebook format list pinned`; `test:test/bookUtils.test.js › P-50 libbySearchUrl` | |
+| DIFF-13 | Libby search and availability for ebook formats | R4 | | `test:test/metadata-core.test.js › ebook format list pinned`; `test:test/bookUtils.test.js › P-50 libbySearchUrl` | done |
