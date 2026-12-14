@@ -6,6 +6,7 @@ Last reviewed: 2026-12-14.
 
 ## 0. StoryLib status (updated 2026-12-14)
 
+How the work is run (merging, smoke checks, R8 steps, environment): `docs/HANDOFF-storylib.md`.
 The plan is `PLAN-ebooks-addition.md`; parity and Definition of Done status are
 in `docs/parity-checklist.md`. Released to production: R0–R7.
 
