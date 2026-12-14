@@ -10,6 +10,7 @@ import {
   parseCSV, parseWithMapping, detectMalformedRows,
 } from "./csv.js";
 import { inferImportMapping, repairImportRows } from "./ai.js";
+import { kindConfig, DEFAULT_KIND } from "../kinds/index.js";
 
 const LABELS = {
   goodreads: "Goodreads", storygraph: "StoryGraph", libby: "Libby",
@@ -19,11 +20,11 @@ const LABELS = {
 const isJSON = (text, filename) =>
   filename.endsWith(".json") || text.trimStart().startsWith("{") || text.trimStart().startsWith("[");
 
-function runDeterministic(format, text) {
+function runDeterministic(format, text, config) {
   switch (format) {
-    case "goodreads": return parseGoodreadsCSV(text);
+    case "goodreads": return parseGoodreadsCSV(text, config);
     case "libby": return parseLibbyCSV(text);
-    case "libby-json": return parseLibbyJSON(text);
+    case "libby-json": return parseLibbyJSON(text, config);
     case "audible": return parseAudibleJSON(text);
     case "audible-csv": return parseAudibleCSV(text);
     case "storygraph": return parseStorygraphCSV(text);
@@ -34,14 +35,23 @@ function runDeterministic(format, text) {
 // Parse an uploaded file through the cascade. Returns:
 //   { books, errors, note, format, sourceLabel, aiUsed, aiMapped, mapping, repairedCount }
 // Throws only on a hard AI failure during mapping (caller should toast).
-export async function parseImportFile(text, filename = "") {
+export async function parseImportFile(text, filename = "", config = kindConfig(DEFAULT_KIND)) {
   const fname = filename.toLowerCase();
   const format = detectImportFormat(text, fname);
+
+  // A format this kind doesn't take (D-11: an Audible export into an ebook
+  // library) is refused outright: nothing imported, the kind's message shown.
+  if (format && config.import.refuseFormats.includes(format)) {
+    return {
+      books: [], errors: [config.import.refuseMessage], refused: true,
+      format, sourceLabel: LABELS[format] ?? "your file", aiUsed: false, aiMapped: false, mapping: null, repairedCount: 0,
+    };
+  }
 
   let result, sourceLabel, aiMapped = false, mapping = null;
 
   if (format) {
-    result = runDeterministic(format, text);
+    result = runDeterministic(format, text, config);
     sourceLabel = LABELS[format] ?? "your file";
   } else {
     // Tier 2 — unknown format. We can only auto-map tabular CSV data; an
@@ -60,8 +70,8 @@ export async function parseImportFile(text, filename = "") {
         format: null, sourceLabel: "your file", aiUsed: false, aiMapped: false, mapping: null, repairedCount: 0,
       };
     }
-    mapping = await inferImportMapping({ header, sampleRows: rows.slice(1) });
-    result = parseWithMapping(text, mapping);
+    mapping = await inferImportMapping({ header, sampleRows: rows.slice(1) }, config);
+    result = parseWithMapping(text, mapping, config);
     sourceLabel = "your file";
     aiMapped = true;
   }
@@ -73,7 +83,7 @@ export async function parseImportFile(text, filename = "") {
   let repairedCount = 0;
   const flagged = detectMalformedRows(books);
   if (flagged.length) {
-    books = await repairImportRows(books, flagged);
+    books = await repairImportRows(books, flagged, config);
     repairedCount = flagged.length;
   }
 
@@ -83,5 +93,8 @@ export async function parseImportFile(text, filename = "") {
     sourceLabel,
     aiUsed: aiMapped || repairedCount > 0,
     aiMapped, mapping, repairedCount,
+    // Libby's CSV can't say which loans were this kind's; R6's preview lets the
+    // other kind's be unticked before anything is imported.
+    needsReview: format === "libby" && !!config.libby.csvNeedsReview,
   };
 }

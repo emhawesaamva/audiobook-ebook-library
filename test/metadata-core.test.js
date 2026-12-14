@@ -434,3 +434,335 @@ test("errors and bad requests are never cached", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+// ---- kind (plan R4-01) ----
+
+test("an explicit kind=audiobook behaves exactly as no kind", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ products: [{ asin: "X", title: "Dune", authors: [], narrators: [] }] }) });
+    const a = fakeRes(), b = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?q=dune"), a);
+    await handleMetadataRequest(fakeReq("/api/metadata?q=dune&kind=audiobook"), b);
+    assert.deepEqual(b.json, a.json);
+    assert.equal(b.headers["Cache-Control"], a.headers["Cache-Control"]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("an unknown kind is a 400 and never reaches a catalogue", async () => {
+  const realFetch = globalThis.fetch;
+  let called = false;
+  try {
+    globalThis.fetch = async () => { called = true; return { ok: true, json: async () => ({}) }; };
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?q=dune&kind=vinyl"), res);
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.headers["Cache-Control"], "no-store");
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+
+// ---- ebook search: Google Books (plan R4-02, search part) ----
+
+const GB_ITEM = (over = {}) => ({
+  id: "gb1",
+  volumeInfo: {
+    title: "Dune", authors: ["Frank Herbert"], pageCount: 688, publishedDate: "1965-08-01",
+    categories: ["Fiction / Science Fiction / General"], averageRating: 4.26, ratingsCount: 1234,
+    imageLinks: { thumbnail: "http://books.google.com/x.jpg" },
+    industryIdentifiers: [{ type: "ISBN_13", identifier: "9780441013593" }], language: "en",
+    ...over,
+  },
+});
+
+function withGoogle(handler, fn) {
+  const realFetch = globalThis.fetch;
+  const realKey = process.env.GOOGLE_BOOKS_API_KEY;
+  process.env.GOOGLE_BOOKS_API_KEY = "SECRET-KEY-123";
+  // Only Google Books goes to the test's handler; the Audible and Open Library
+  // calls that ride along with an ebook search get an empty answer.
+  globalThis.fetch = async (url, init) => (String(url).includes("googleapis.com")
+    ? handler(url, init)
+    : gbReply(String(url).includes("openlibrary") ? { docs: [] } : { products: [] }));
+  return fn().finally(() => {
+    globalThis.fetch = realFetch;
+    if (realKey === undefined) delete process.env.GOOGLE_BOOKS_API_KEY; else process.env.GOOGLE_BOOKS_API_KEY = realKey;
+  });
+}
+const gbReply = (body, status = 200, headers = {}) => ({
+  ok: status < 400, status, headers: { get: (k) => headers[k.toLowerCase()] ?? null }, json: async () => body,
+});
+
+test("ebook search", async () => {
+  const urls = [];
+  await withGoogle(async (url) => { urls.push(String(url)); return gbReply({ items: [GB_ITEM()] }); }, async () => {
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?kind=ebook&title=Dune&author=Frank%20Herbert&limit=3"), res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.headers["Cache-Control"], "public, max-age=3600");
+    const r = res.json.results[0];
+    assert.equal(res.json.source, "google_books");
+    assert.equal(r.page_count, 688);
+    assert.equal(r.asin, null);
+    assert.equal(r.narrator, null);
+    assert.equal(r.duration_minutes, null);
+    assert.equal(r.genre, "Science Fiction");
+    assert.equal(r.cover_url, "https://books.google.com/x.jpg");
+    assert.deepEqual(r.public_rating, { average: 4.3, count: 1234, polarizing: false });
+    const u = new URL(urls[0]);
+    assert.equal(u.searchParams.get("q"), "intitle:Dune inauthor:Herbert");
+    assert.equal(u.searchParams.get("maxResults"), "3");
+  });
+});
+
+test("rating null under 10", async () => {
+  await withGoogle(async () => gbReply({ items: [GB_ITEM({ ratingsCount: 9 })] }), async () => {
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?kind=ebook&q=dune"), res);
+    assert.equal(res.json.results[0].public_rating, null);
+  });
+});
+
+test("429 retried once", async () => {
+  let calls = 0;
+  await withGoogle(async () => (++calls === 1 ? gbReply({}, 429, { "retry-after": "0" }) : gbReply({ items: [GB_ITEM()] })), async () => {
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?kind=ebook&q=dune"), res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(calls, 2);
+  });
+  calls = 0;
+  await withGoogle(async () => { calls++; return gbReply({}, 429, { "retry-after": "0" }); }, async () => {
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?kind=ebook&q=dune"), res);
+    assert.equal(res.statusCode, 502);
+    assert.equal(calls, 2, "one retry, then a failure");
+  });
+});
+
+test("upstream failure returns 502 no-store", async () => {
+  await withGoogle(async () => gbReply({ error: "boom" }, 503), async () => {
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?kind=ebook&q=dune"), res);
+    assert.equal(res.statusCode, 502);
+    assert.equal(res.headers["Cache-Control"], "no-store");
+  });
+});
+
+test("API key never returned", async () => {
+  // Success, failure and a thrown network error: the key is in none of them.
+  const bodies = [];
+  for (const handler of [
+    async () => gbReply({ items: [GB_ITEM()] }),
+    async () => gbReply({}, 403),
+    async (url) => { throw new Error(`network error fetching ${url}`); },
+  ]) {
+    await withGoogle(handler, async () => {
+      const res = fakeRes();
+      await handleMetadataRequest(fakeReq("/api/metadata?kind=ebook&q=dune"), res);
+      bodies.push(res.body);
+    });
+  }
+  for (const b of bodies) assert.ok(!b.includes("SECRET-KEY-123"), b);
+});
+
+
+// ---- ebook series, availability and enrichment (plan R4-02) ----
+
+const rel = (asin, sort, sequence) => ({ relationship_type: "series", relationship_to_product: "child", asin, sort: String(sort), sequence });
+const audibleProduct = (asin, title, author = "Martha Wells", over = {}) => ({ asin, title, authors: [{ name: author }], language: "english", ...over });
+
+function ebookSeriesFetch({ products, relationships, google = () => ({ items: [] }) }) {
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    url = String(url); calls.push(url);
+    if (url.includes("googleapis.com")) return gbReply(await google(url));
+    if (url.includes("/catalog/products/SER?")) return gbReply({ product: { title: "Murderbot Diaries", relationships } });
+    if (url.includes("?asins=")) return gbReply({ products });
+    throw new Error(`unexpected ${url}`);
+  };
+  return calls;
+}
+
+test("ebook series", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    ebookSeriesFetch({
+      relationships: [rel("A1", 1, "1"), rel("A2", 2, "2")],
+      products: [audibleProduct("A1", "All Systems Red"), audibleProduct("A2", "Artificial Condition")],
+      google: (url) => ({ items: [GB_ITEM({ title: new URL(url).searchParams.get("q").includes("All Systems") ? "All Systems Red" : "Artificial Condition", authors: ["Martha Wells"], pageCount: 160 })] }),
+    });
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?kind=ebook&series=SER"), res);
+    assert.equal(res.statusCode, 200);
+    const v = res.json.volumes;
+    assert.deepEqual(v.map((x) => [x.id, x.asin, x.title, x.position, x.page_count]), [
+      ["A1", null, "All Systems Red", 1, 160], ["A2", null, "Artificial Condition", 2, 160],
+    ]);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("series drops box sets", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    ebookSeriesFetch({
+      relationships: [rel("A1", 1, "1"), rel("BOX", 2, "1-4"), rel("COL", 3, "5"), rel("DUP", 4, "6"), rel("UNT", 5, "7"), rel("NOSEQ", 6, undefined)],
+      products: [
+        audibleProduct("A1", "All Systems Red (Narrated by Kevin R. Free)"),
+        audibleProduct("BOX", "The Murderbot Diaries Vol. 1"),
+        audibleProduct("COL", "The Murderbot Collection"),
+        audibleProduct("DUP", "All Systems Red: The Murderbot Diaries, Book 1"),
+        audibleProduct("UNT", "Untitled Murderbot Novel"),
+        audibleProduct("NOSEQ", "Murderbot Extras"),
+      ],
+    });
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?kind=ebook&series=SER"), res);
+    // The range, the collection, the cleaned duplicate, the placeholder and the
+    // entry without a number are all gone; the title lost its narrator label.
+    assert.deepEqual(res.json.volumes.map((x) => x.title), ["All Systems Red"]);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("series numbers from sequence", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    ebookSeriesFetch({
+      relationships: [rel("R25", 3, "2.5"), rel("R3", 4, "3")],
+      products: [audibleProduct("R25", "Rapport"), audibleProduct("R3", "Rogue Protocol")],
+    });
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?kind=ebook&series=SER"), res);
+    assert.deepEqual(res.json.volumes.map((x) => x.position), [2.5, 3]);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("series stops at 20 s", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    const n = 12;
+    ebookSeriesFetch({
+      relationships: [...Array(n)].map((_, i) => rel(`V${i}`, i + 1, String(i + 1))),
+      products: [...Array(n)].map((_, i) => audibleProduct(`V${i}`, `Volume Number ${i}`)),
+      google: () => new Promise((r) => setTimeout(() => r({ items: [] }), 30)),
+    });
+    const { seriesEbookVolumes } = await import("../api/_lib/metadata-core.js");
+    const t0 = Date.now();
+    const out = await seriesEbookVolumes("SER", { budgetMs: 50 });
+    assert.equal(out.volumes.length, n, "every volume returned");
+    assert.ok(Date.now() - t0 < 400, "lookups stopped at the budget");
+    assert.ok(out.volumes.some((v) => v.page_count === null));
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("non-Latin author not written", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    ebookSeriesFetch({
+      relationships: [rel("T1", 1, "1")],
+      products: [audibleProduct("T1", "Before the Coffee Gets Cold", "Toshikazu Kawaguchi")],
+      google: () => ({ items: [GB_ITEM({ title: "Before the Coffee Gets Cold", authors: ["川口俊和"], pageCount: 272 })] }),
+    });
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?kind=ebook&series=SER"), res);
+    const v = res.json.volumes[0];
+    assert.equal(v.author, "Toshikazu Kawaguchi");
+    assert.equal(v.page_count, 272);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("ebook availability", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    let seen = null;
+    globalThis.fetch = async (url) => { seen = String(url); return gbReply({ items: [{ title: "Dune", isOwned: true, isAvailable: true, ownedCopies: 2 }] }); };
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?kind=ebook&libby=lapl&q=Dune&author=Frank%20Herbert"), res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.json.owned, true);
+    assert.equal(res.headers["Cache-Control"], "public, max-age=60");
+    assert.match(seen, /format=ebook-overdrive,ebook-epub-adobe,ebook-kindle,ebook-epub-open,ebook-pdf-adobe,ebook-kobo&/);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("ebook format list pinned", async () => {
+  const { LIBBY_FORMATS } = await import("../api/_lib/metadata-core.js");
+  assert.equal(LIBBY_FORMATS.ebook, "ebook-overdrive,ebook-epub-adobe,ebook-kindle,ebook-epub-open,ebook-pdf-adobe,ebook-kobo");
+  assert.equal(LIBBY_FORMATS.audiobook, "audiobook-overdrive,audiobook-mp3");
+});
+
+test("search attaches series by title and author", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url) => {
+      url = String(url);
+      if (url.includes("googleapis.com")) return gbReply({ items: [GB_ITEM({ title: "All Systems Red", authors: ["Martha Wells"], ratingsCount: 3 }), GB_ITEM({ title: "All Systems Red", authors: ["Someone Else"] })] });
+      if (url.includes("openlibrary.org")) return gbReply({ docs: [{ title: "All Systems Red", author_name: ["Martha Wells"], ratings_average: 4.12, ratings_count: 900 }] });
+      return gbReply({ products: [audibleProduct("A1", "All Systems Red: The Murderbot Diaries, Book 1", "Martha Wells", {
+        series: [{ asin: "SER", title: "The Murderbot Diaries", sequence: "1" }],
+        category_ladders: [{ ladder: [{ name: "Science Fiction & Fantasy" }, { name: "Science Fiction" }] }],
+      })] });
+    };
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?kind=ebook&q=all%20systems%20red"), res);
+    const [mine, other] = res.json.results;
+    assert.deepEqual(mine.series, { asin: "SER", title: "The Murderbot Diaries", position: 1 });
+    assert.equal(mine.genre, "Science Fiction");
+    assert.deepEqual(mine.public_rating, { average: 4.1, count: 900, polarizing: false }, "ratings from Open Library");
+    assert.equal(other.series, null, "a different author's book isn't given the series");
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("series failure keeps results", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url) => {
+      url = String(url);
+      if (url.includes("googleapis.com")) return gbReply({ items: [GB_ITEM()] });
+      throw new Error("Audible and Open Library are down");
+    };
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?kind=ebook&q=dune"), res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.json.results[0].title, "Dune");
+    assert.equal(res.json.results[0].series, null);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("Open Library is asked with StoryLib's contact address", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    let ua = null;
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes("openlibrary.org")) ua = init?.headers?.["User-Agent"];
+      return gbReply(String(url).includes("googleapis") ? { items: [] } : { docs: [], products: [] });
+    };
+    await handleMetadataRequest(fakeReq("/api/metadata?kind=ebook&q=dune"), fakeRes());
+    assert.match(ua, /hello@storylib\.io/);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("series drops dramatized editions and names the series from its volumes", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    const calls = [];
+    globalThis.fetch = async (url) => {
+      url = String(url); calls.push(url);
+      if (url.includes("googleapis.com")) return gbReply({ items: [] });
+      if (url.includes("/catalog/products/SER?")) return gbReply({ product: { relationships: [rel("D5", 6, "5"), rel("N5", 7, "5")] } });
+      return gbReply({ products: [
+        audibleProduct("D5", "Network Effect [Dramatized Adaptation]", "Martha Wells", { series: [{ asin: "SER", title: "Murderbot Diaries", sequence: "5" }] }),
+        audibleProduct("N5", "Network Effect", "Martha Wells", { series: [{ asin: "SER", title: "Murderbot Diaries", sequence: "5" }] }),
+      ] });
+    };
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?kind=ebook&series=SER"), res);
+    assert.equal(res.json.series, "Murderbot Diaries");
+    assert.deepEqual(res.json.volumes.map((v) => [v.id, v.title]), [["N5", "Network Effect"]]);
+  } finally { globalThis.fetch = realFetch; }
+});
