@@ -12,10 +12,11 @@
 // already partway through.
 import { useState, useEffect, useRef } from "react";
 import { Cover } from "./shared.jsx";
-import { ListMusic, ChevronUp, ChevronDown, Play, X, Headphones } from "lucide-react";
-import { fmtDuration } from "../lib/bookUtils.js";
+import { ChevronUp, ChevronDown, Play, X } from "lucide-react";
+import { useKind } from "../kinds/KindContext.jsx";
 
 export default function UpNext({ queue, reading = [], onReorder, onRemove, onStart }) {
+  const { t, config, icons: { drawer: DrawerIcon, queue: QueueIcon } } = useKind();
   const [hovered, setHovered] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -62,7 +63,7 @@ export default function UpNext({ queue, reading = [], onReorder, onRemove, onSta
       <div className="min-w-0 flex-1">
         <div className="truncate text-xs font-medium">{b.title}</div>
         <div className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-          {b.duration_minutes ? fmtDuration(b.duration_minutes) : b.author}
+          {config.effort.short(b) ?? b.author}
         </div>
       </div>
       {controls}
@@ -80,7 +81,7 @@ export default function UpNext({ queue, reading = [], onReorder, onRemove, onSta
         <button onClick={() => move(i, -1)} disabled={i === 0} className="rounded p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700 disabled:opacity-25 dark:hover:bg-zinc-700 dark:hover:text-zinc-200 cursor-pointer" aria-label="Move earlier"><ChevronUp className="h-3.5 w-3.5" /></button>
         <button onClick={() => move(i, 1)} disabled={i === queue.length - 1} className="rounded p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700 disabled:opacity-25 dark:hover:bg-zinc-700 dark:hover:text-zinc-200 cursor-pointer" aria-label="Move later"><ChevronDown className="h-3.5 w-3.5" /></button>
       </div>
-      <button onClick={() => onStart(b)} className="rounded p-1.5 text-zinc-500 hover:bg-accent-100 hover:text-accent-700 dark:hover:bg-accent-700/20 dark:hover:text-accent-400 cursor-pointer" aria-label={`Start listening to ${b.title}`} title="Start listening"><Play className="h-3.5 w-3.5 fill-current" /></button>
+      <button onClick={() => onStart(b)} className="rounded p-1.5 text-zinc-500 hover:bg-accent-100 hover:text-accent-700 dark:hover:bg-accent-700/20 dark:hover:text-accent-400 cursor-pointer" aria-label={t("upNext.startAria", { title: b.title })} title={t("upNext.startTitle")}><Play className="h-3.5 w-3.5 fill-current" /></button>
       <button onClick={() => onRemove(b)} className="rounded p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 cursor-pointer" aria-label={`Remove ${b.title} from Up Next`} title="Remove from queue"><X className="h-3.5 w-3.5" /></button>
     </div>,
   );
@@ -88,7 +89,7 @@ export default function UpNext({ queue, reading = [], onReorder, onRemove, onSta
   const readingRow = (b) => line(
     b,
     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-500/20 text-accent-700 dark:text-accent-400">
-      <Headphones className="h-3 w-3" />
+      <DrawerIcon className="h-3 w-3" />
     </span>,
   );
 
@@ -125,7 +126,7 @@ export default function UpNext({ queue, reading = [], onReorder, onRemove, onSta
 
   // The bar across the top names whatever is actually in there, so a drawer
   // holding only a queue still says "Up Next" the way it always has.
-  const title = dual ? "Listening" : reading.length > 0 ? "Now Reading" : "Up Next";
+  const title = dual ? t("upNext.dualTitle") : reading.length > 0 ? "Now Reading" : "Up Next";
   // Same two numbers on the bar and on the handle, so the drawer says the same
   // thing open or shut.
   const counts = [
@@ -158,7 +159,7 @@ export default function UpNext({ queue, reading = [], onReorder, onRemove, onSta
         <div className="pointer-events-auto flex max-h-[88vh] min-h-[22rem] w-80 flex-col overflow-hidden rounded-r-xl border border-l-0 border-accent-500/40 bg-white shadow-xl dark:bg-zinc-900">
           <div className="flex items-center gap-2 bg-accent-500 px-3.5 py-2.5">
             <span className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-zinc-900">
-              <ListMusic className="h-4 w-4" /> {title}
+              <QueueIcon className="h-4 w-4" /> {title}
             </span>
             <span className="text-xs font-medium text-zinc-900/70">{counts}</span>
           </div>
@@ -177,7 +178,7 @@ export default function UpNext({ queue, reading = [], onReorder, onRemove, onSta
           <span className="flex items-center gap-2 text-sm font-bold uppercase leading-none tracking-wider text-zinc-900 [writing-mode:vertical-rl]">
             {reading.length > 0 && (
               <>
-                <Headphones className="h-4 w-4 rotate-90" />
+                <DrawerIcon className="h-4 w-4 rotate-90" />
                 Reading
                 <span className="font-semibold text-zinc-900/70">{reading.length}</span>
               </>
@@ -187,7 +188,7 @@ export default function UpNext({ queue, reading = [], onReorder, onRemove, onSta
             )}
             {queue.length > 0 && (
               <>
-                <ListMusic className="h-4 w-4 rotate-90" />
+                <QueueIcon className="h-4 w-4 rotate-90" />
                 Up Next
                 <span className="font-semibold text-zinc-900/70">{queue.length}</span>
               </>
@@ -203,7 +204,7 @@ export default function UpNext({ queue, reading = [], onReorder, onRemove, onSta
           aria-expanded={mobileOpen}
           className="flex w-full cursor-pointer items-center gap-2 bg-accent-500 px-3.5 py-2.5 text-left"
         >
-          <ListMusic className="h-4 w-4 shrink-0 text-zinc-900" />
+          <QueueIcon className="h-4 w-4 shrink-0 text-zinc-900" />
           <span className="text-sm font-bold uppercase tracking-wider text-zinc-900">{title}</span>
           <span className="text-xs font-medium text-zinc-900/70">{counts}</span>
           <ChevronDown className={`ml-auto h-4 w-4 shrink-0 text-zinc-900 transition-transform duration-200 ${mobileOpen ? "rotate-180" : ""}`} />

@@ -6,6 +6,7 @@ import {
   getStatus, hasHold, holdWeeksLeft, holdGroupLabel, libbySearchUrl,
 } from "../lib/bookUtils.js";
 import { Clock, Pencil, Library, BookCheck } from "lucide-react";
+import { useKind } from "../kinds/KindContext.jsx";
 
 export default function Holds({ books, libbyKey, onEditHold, onBorrowed }) {
   // Series members can carry their own hold, so walk headers and children
@@ -78,6 +79,7 @@ export default function Holds({ books, libbyKey, onEditHold, onBorrowed }) {
 }
 
 function HoldRow({ book, weeksLeft, libbyKey, onEditHold, onBorrowed }) {
+  const { t } = useKind();
   const placed = new Date(`${book.hold_date}T00:00:00`);
   const elapsed = Math.max(0, Math.round((Date.now() - placed) / 86_400_000 / 7));
 
@@ -116,7 +118,7 @@ function HoldRow({ book, weeksLeft, libbyKey, onEditHold, onBorrowed }) {
         <button
           onClick={onBorrowed}
           className="rounded-md border border-accent-500/60 px-2 py-1 text-xs font-semibold text-accent-700 transition hover:bg-accent-50 dark:text-accent-400 dark:hover:bg-accent-700/10 cursor-pointer"
-          title="Clear the hold and start listening to it now"
+          title={t("holds.borrowedTitle")}
         >
           <BookCheck className="mr-1 inline h-3.5 w-3.5" />Borrowed
         </button>

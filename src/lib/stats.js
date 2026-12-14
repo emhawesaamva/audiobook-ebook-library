@@ -7,7 +7,9 @@
 //
 // Input is the flattened book list (flattenBooks — series expanded into their
 // volumes), not the nested shape.
-import { flattenBooks } from "./bookUtils.js";
+import { flattenBooks, effortFinished } from "./bookUtils.js";
+import { kindConfig, DEFAULT_KIND } from "../kinds/index.js";
+import { fieldWithRole } from "../kinds/fields.js";
 
 // Comma-separated contributor fields ("Ray Porter, Amanda Dolan") count once per
 // name, which is why this splits rather than tallying the raw string.
@@ -34,14 +36,18 @@ export function listeningYears(books, thisYear = new Date().getFullYear()) {
   return [...ys].sort((a, b) => b - a);
 }
 
-export function computeStats(flat, year) {
+export function computeStats(flat, year, config = kindConfig(DEFAULT_KIND)) {
+  const effortOf = config.effort.of;
+  const secondary = fieldWithRole(config, "secondaryCreator");
+  const { agree: AGREE, gem: GEM, contrarian: CONTRARIAN } = config.crowd.relative;
   const finishedEver = flat.filter((b) => b.status === "read");
   const inYear = (b) =>
     b.date_finished && new Date(b.date_finished + "T00:00:00").getFullYear() === year;
   const finishedThisYear = finishedEver.filter(inYear);
   // Undated finished books only count in all-time numbers.
-  const minutesEver = finishedEver.reduce((s, b) => s + (b.duration_minutes ?? 0), 0);
-  const minutesYear = finishedThisYear.reduce((s, b) => s + (b.duration_minutes ?? 0), 0);
+  // effortFinished (no re-listen multiplier), in the kind's unit (R3-03).
+  const effortEver = finishedEver.reduce((s, b) => s + effortFinished(b, null, config), 0);
+  const effortYear = finishedThisYear.reduce((s, b) => s + effortFinished(b, null, config), 0);
 
   const rated = finishedEver.filter((b) => Number(b.rating) > 0);
   const dist = new Map();
@@ -51,7 +57,7 @@ export function computeStats(flat, year) {
   }
 
   const longest = finishedEver.reduce(
-    (a, b) => ((b.duration_minutes ?? 0) > (a?.duration_minutes ?? 0) ? b : a),
+    (a, b) => ((effortOf(b) ?? 0) > (a ? effortOf(a) ?? 0 : 0) ? b : a),
     null
   );
   const dnf = flat.filter((b) => b.status === "dnf").length;
@@ -62,7 +68,7 @@ export function computeStats(flat, year) {
   let crowd = null;
   if (pairs.length >= 3) {
     const avgDelta = pairs.reduce((s, b) => s + delta(b), 0) / pairs.length;
-    const agree = pairs.filter((b) => Math.abs(delta(b)) <= 0.5).length;
+    const agree = pairs.filter((b) => Math.abs(delta(b)) <= AGREE).length;
     const spiciest = pairs.reduce((a, b) => (Math.abs(delta(b)) > Math.abs(delta(a)) ? b : a));
     const yearPairs = pairs.filter(inYear);
     crowd = {
@@ -70,14 +76,14 @@ export function computeStats(flat, year) {
       avgDelta: Math.round(avgDelta * 10) / 10,
       agreePct: Math.round((agree / pairs.length) * 100),
       yearAgreePct: yearPairs.length >= 3
-        ? Math.round((yearPairs.filter((b) => Math.abs(delta(b)) <= 0.5).length / yearPairs.length) * 100)
+        ? Math.round((yearPairs.filter((b) => Math.abs(delta(b)) <= AGREE).length / yearPairs.length) * 100)
         : null,
       spiciest,
     };
   }
 
   // Hidden gems: you loved these well beyond the public.
-  const gems = pairs.filter((b) => delta(b) >= 1).sort((a, b) => delta(b) - delta(a)).slice(0, 5);
+  const gems = pairs.filter((b) => delta(b) >= GEM).sort((a, b) => delta(b) - delta(a)).slice(0, 5);
 
   // Contrarian authors: where your taste consistently diverges (2+ books).
   const byAuthor = new Map();
@@ -93,19 +99,23 @@ export function computeStats(flat, year) {
       n: ds.length,
       delta: Math.round((ds.reduce((s, d) => s + d, 0) / ds.length) * 10) / 10,
     }))
-    .filter((a) => Math.abs(a.delta) >= 0.5)
+    .filter((a) => Math.abs(a.delta) >= CONTRARIAN)
     .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
     .slice(0, 4);
 
   return {
     finishedEver: finishedEver.length,
     finishedThisYear: finishedThisYear.length,
-    minutesEver, minutesYear,
+    effortEver, effortYear,
+    // The audiobook kind's effort is minutes; these names stay for the MCP
+    // server's output (hours_ever, hours_this_year), which mustn't change.
+    ...(config.effort.column === "duration_minutes" ? { minutesEver: effortEver, minutesYear: effortYear } : {}),
     avg: rated.length
       ? (rated.reduce((s, b) => s + Number(b.rating), 0) / rated.length).toFixed(1)
       : "—",
     topAuthors: tally(finishedEver, "author"),
-    topNarrators: tally(finishedEver, "narrator"),
+    // The secondary creator (R3-04); a kind without one has none to tally.
+    topNarrators: secondary ? tally(finishedEver, secondary.key) : [],
     topGenres: tally(finishedEver, "genre"),
     dist, longest, dnf, crowd, gems, contrarians,
     rereads: flat.reduce((s, b) => s + (b.reread_count ?? 0), 0),

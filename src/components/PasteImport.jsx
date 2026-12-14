@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Dialog, btnPrimary, btnSecondary, inputCls, selectCls, selectArrowStyle, Spinner, StatusChip } from "./shared.jsx";
 import { identifyBookList } from "../lib/ai.js";
 import { ClipboardList } from "lucide-react";
+import { useKind } from "../kinds/KindContext.jsx";
 
 export default function PasteImport({ onConfirm, onToast }) {
   const [paste, setPaste] = useState(null); // null | {step:"input",text} | {step:"review",items,note,text}
@@ -43,6 +44,7 @@ export default function PasteImport({ onConfirm, onToast }) {
 }
 
 function PasteDialog({ paste, setPaste, identifying, onIdentify, onConfirm }) {
+  const { t } = useKind();
   const [defaultStatus, setDefaultStatus] = useState("wanttoread");
   const items = paste.items ?? [];
   const selectedCount = items.filter((i) => i.checked).length;
@@ -91,9 +93,9 @@ function PasteDialog({ paste, setPaste, identifying, onIdentify, onConfirm }) {
           <div className="mb-3 flex items-center gap-2 text-sm">
             <span className="text-zinc-600 dark:text-zinc-400">Import unmarked books as</span>
             <select value={defaultStatus} onChange={(e) => setDefaultStatus(e.target.value)} className={`${selectCls} !w-auto !py-1.5`} style={selectArrowStyle}>
-              <option value="wanttoread">Want to Listen</option>
-              <option value="read">Read</option>
-              <option value="reading">Reading</option>
+              <option value="wanttoread">{t("status.wanttoread")}</option>
+              <option value="read">{t("status.read")}</option>
+              <option value="reading">{t("status.reading")}</option>
             </select>
           </div>
           <div className="flex gap-2">

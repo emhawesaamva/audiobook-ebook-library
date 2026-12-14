@@ -12,8 +12,9 @@ import { useState, useEffect } from "react";
 import { listMcpTokens, createMcpToken, revokeMcpToken } from "../lib/db.js";
 import { btnSecondary, btnDanger, inputCls, selectCls, selectArrowStyle, labelCls, Spinner, ConfirmRow, pillToggle } from "./shared.jsx";
 import { Copy, Check, Plug } from "lucide-react";
+import { useBrand } from "../kinds/BrandContext.jsx";
+import { useKind } from "../kinds/KindContext.jsx";
 
-const MCP_URL = "https://audiolib.io/api/mcp";
 
 const EXPIRY_OPTIONS = [
   { value: "365", label: "1 year" },
@@ -50,6 +51,8 @@ function CopyButton({ value, label = "Copy" }) {
 }
 
 export default function McpTokens({ profile, onToast }) {
+  const MCP_URL = useBrand().mcpUrl;
+  const { tRich } = useKind();
   const [tokens, setTokens] = useState(null);
   const [name, setName] = useState("");
   const [expiry, setExpiry] = useState("365");
@@ -102,11 +105,7 @@ export default function McpTokens({ profile, onToast }) {
     <div>
       <div className={labelCls}>Connect an AI assistant</div>
       <p className="mb-2 text-xs text-zinc-500 dark:text-zinc-400">
-        Use <code className="font-mono">{MCP_URL}</code> and create a token to let Claude or
-        another AI or LLM work with your own library. Track books and get recommendations from
-        your own taste. Ask it “what should I listen to next?” and it answers from what you've
-        actually loved. A token reaches <strong>only this library</strong>, never your others,
-        and you can revoke it any time.
+        {tRich("mcpTokens.intro", { url: MCP_URL }, { code: (url) => <code className="font-mono">{url}</code> })}
       </p>
 
       <div className="mb-2 flex flex-wrap gap-1.5">

@@ -1,8 +1,10 @@
 // Claude integration: book recommendations and quick book identification.
 // Requests go to /v1/messages, proxied server-side so the API key never
 // reaches the browser (Vite dev proxy locally, Vercel function in prod).
-import { getStatus, audienceInstruction, ADULT_AUDIENCE_GUIDANCE, flattenBooks, titleKey } from "./bookUtils.js";
-import { MAPPABLE_FIELDS, VALID_STATUSES } from "./csv.js";
+import { getStatus, audienceInstruction, flattenBooks, titleKey } from "./bookUtils.js";
+import { kindConfig, DEFAULT_KIND } from "../kinds/index.js";
+import { fieldList, mappingFieldText } from "../kinds/fields.js";
+import { VALID_STATUSES } from "./csv.js";
 
 export async function claudeFetch(body, extraHeaders = {}) {
   const r = await fetch("/v1/messages", {
@@ -98,28 +100,16 @@ export function ownedTitlesForPrompt(books, cap = OWNED_TITLES_CAP) {
 // Picks asked for when the request doesn't name a number.
 export const DEFAULT_PICKS = 6;
 
-export async function fetchRecommendations({ books, profileName, ageGroup, query, model, maxTokens = 4000 }) {
+export async function fetchRecommendations({ books, profileName, ageGroup, query, model, maxTokens = 4000, config = kindConfig(DEFAULT_KIND) }) {
   const lovedBooks = books.filter((b) => b.loved || Number(b.rating) >= 5);
   const loved = lovedBooks.map((b) => b.title).join(", ");
   const lovedAuthors = [...new Set(lovedBooks.map((b) => b.author).filter(Boolean))];
   const lovedGenres = [...new Set(lovedBooks.map((b) => b.subgenre || b.genre).filter(Boolean))];
   const reading = books.filter((b) => getStatus(b) === "reading").map((b) => b.title).join(", ");
-  const audience = audienceInstruction(ageGroup);
+  const audience = audienceInstruction(ageGroup, config) ?? config.prompts.audience.adult;
   const owned = ownedTitlesForPrompt(books);
 
-  const sys = `You are an audiobook recommendation engine for ${profileName}. They listen exclusively on Audible.
-
-${audience ?? ADULT_AUDIENCE_GUIDANCE}
-
-LOVED BOOKS: ${loved || "not yet established"}
-LOVED AUTHORS: ${lovedAuthors.join(", ") || "not yet established"}
-ENJOYED GENRES: ${lovedGenres.join(", ") || "not yet established — default to adult fiction"}
-READING NOW: ${reading || "nothing"}
-${owned.length ? `\nALREADY OWNED — never recommend any of these: ${owned.join(" · ")}\n` : ""}
-Only recommend real, well-known audiobooks you are confident exist. Give ${DEFAULT_PICKS} recommendations unless the request asks for a different number.
-
-Return JSON only, no markdown:
-{"headline":"one short, punchy, enthusiastic sentence reacting to what they asked for — make them excited to scroll; no emoji","recommendations":[{"title":"","author":"","year":"","why":"one direct line","similarity":"most like: [title]","genre":"Science Fiction","subgenre":""}],"note":""}`;
+  const sys = config.prompts.recommenderSystem({ profileName, audience, loved, lovedAuthors, lovedGenres, reading, owned, picks: DEFAULT_PICKS });
 
   const d = await claudeFetch({
     model: model || "claude-sonnet-5",
@@ -141,29 +131,17 @@ Return JSON only, no markdown:
 // per library). Cold start (empty library): no assumptions about taste — pull
 // highly rated crowd-pleasers, each from a different genre, with some
 // randomness so every new library starts differently.
-export function autoRecommendQuery({ isEmpty, recGenres, lovedAuthors, excludeTitles }) {
-  return isEmpty
-    ? `This library is brand new and completely empty — assume NOTHING about taste. Recommend one broadly beloved, very highly rated audiobook. Be a little random and surprising in your pick rather than defaulting to the single most famous option.${recGenres.length ? ` It must be from a COMPLETELY different genre than: ${recGenres.join(", ")}.` : ""} Do not suggest: ${excludeTitles.join(", ") || "none"}.`
-    : `Find me an audiobook ${lovedAuthors.length ? `similar to books by these loved authors: ${lovedAuthors.join(", ")}` : "that is highly rated and popular"}. Already in my library — do not suggest these: ${excludeTitles.join(", ") || "none"}. Return one well-known match.`;
+export function autoRecommendQuery(args, config = kindConfig(DEFAULT_KIND)) {
+  return config.prompts.autoRecommendQuery(args);
 }
 
 // Turn arbitrary pasted text (notes-app lists, numbered lists, random junk)
 // into a structured book list for the paste importer.
-export async function identifyBookList(text) {
+export async function identifyBookList(text, config = kindConfig(DEFAULT_KIND)) {
   const d = await claudeFetch({
     model: "claude-haiku-4-5-20251001",
     max_tokens: 4000,
-    system: `You convert messy pasted text into a structured list of books. The text may have numbering, bullets, emoji, dates, page numbers, half-remembered titles, or commentary mixed in. Extract every book you can identify.
-
-Return JSON only, no markdown:
-{"books":[{"title":"","author":null,"status":null}],"note":""}
-
-Rules:
-- title: the book's proper title with correct capitalization; fix obvious typos.
-- author: the author if stated or if you are confident who wrote that well-known book; otherwise null. Never guess obscure attributions.
-- status: ONLY when the text clearly signals it — "read"/"finished" -> "read", "reading"/"currently" -> "reading", "want"/"to read"/"tbr" -> "wanttoread". Otherwise null.
-- Skip lines that are clearly not books; if you skip things or are unsure about an entry, say so briefly in note.
-- Never invent books that are not in the text.`,
+    system: config.prompts.identifyListSystem,
     messages: [{ role: "user", content: text.slice(0, 10000) }],
   });
   if (d.error) throw new Error(d.error.message);
@@ -182,14 +160,15 @@ Rules:
 // Pure validation of Claude's mapping response. Exported for testing. Keeps only
 // recognized fields mapped to non-empty column names, and only status
 // translations whose target is a valid status. Throws if no usable mapping.
-export function parseMappingResponse(text) {
+export function parseMappingResponse(text, config = kindConfig(DEFAULT_KIND)) {
+  const mappable = fieldList(config, "mappable");
   const json = extractJSON(text);
   if (!json) throw new Error("Couldn't read the file's structure");
   const parsed = JSON.parse(json);
 
   const mapping = {};
   for (const [field, col] of Object.entries(parsed.mapping ?? {})) {
-    if (MAPPABLE_FIELDS.includes(field) && typeof col === "string" && col.trim())
+    if (mappable.includes(field) && typeof col === "string" && col.trim())
       mapping[field] = col.trim();
   }
   if (!mapping.title) throw new Error("Couldn't find a title column in this file");
@@ -204,7 +183,7 @@ export function parseMappingResponse(text) {
 // Tier 2: ask Claude to map an unknown CSV's columns onto our fields. Sends only
 // the header + a small sample of rows (not the whole file) — one cheap call
 // regardless of library size. Returns { mapping, statusMap, note }.
-export async function inferImportMapping({ header, sampleRows }) {
+export async function inferImportMapping({ header, sampleRows }, config = kindConfig(DEFAULT_KIND)) {
   const sample = [header, ...sampleRows.slice(0, 5)]
     .map((row) => row.map((c) => (c ?? "").slice(0, 80)).join(" | "))
     .join("\n");
@@ -212,22 +191,12 @@ export async function inferImportMapping({ header, sampleRows }) {
   const d = await claudeFetch({
     model: "claude-haiku-4-5-20251001",
     max_tokens: 1500,
-    system: `You map the columns of an unknown book-list CSV onto a fixed set of fields. You are given the header row and a few sample data rows (pipe-separated).
-
-Our fields (map each to the source COLUMN NAME exactly as it appears in the header, or omit if absent):
-- title (required), author, status, rating (0-5 personal rating), date_finished, date_started, year (publication year), isbn, asin, narrator, duration_minutes, series_title, series_position, notes, tags, read_count (total times read), goodreads_rating (community/average rating).
-
-Also provide statusMap: translate each distinct raw value in the status column to one of: ${VALID_STATUSES.join(", ")}. ("read"=finished, "reading"=in progress, "wanttoread"=to-read/TBR, "dnf"=did not finish, "recommended"=recommended to them).
-
-Return JSON only, no markdown:
-{"mapping":{"title":"<col>","author":"<col>"},"statusMap":{"<raw value>":"read"},"note":"anything ambiguous"}
-
-Only include fields you are confident about. Use the exact column names from the header. If there is no status column, omit status and statusMap.`,
+    system: config.prompts.mappingSystem(VALID_STATUSES, mappingFieldText(config)),
     messages: [{ role: "user", content: sample }],
   });
   if (d.error) throw new Error(d.error.message);
   const allText = (d.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("\n");
-  return parseMappingResponse(allText);
+  return parseMappingResponse(allText, config);
 }
 
 // Pure merge of repaired rows back into the full book list. Exported for testing.
@@ -252,7 +221,7 @@ export function mergeRepairedRows(books, flagged, repaired) {
 // Tier 3: send only the detectably-malformed rows to Claude for normalization.
 // Returns the full book list with those rows repaired. Best-effort: on any
 // failure the original books are returned unchanged.
-export async function repairImportRows(books, flagged) {
+export async function repairImportRows(books, flagged, config = kindConfig(DEFAULT_KIND)) {
   if (!flagged.length) return books;
   const payload = flagged.map((f, i) => ({
     i,
@@ -264,16 +233,7 @@ export async function repairImportRows(books, flagged) {
     const d = await claudeFetch({
       model: "claude-haiku-4-5-20251001",
       max_tokens: 4000,
-      system: `You fix malformed book records from a library import. Each item has an index "i", a list of "problems", and the parsed "row". Return corrected rows.
-
-Rules:
-- Keep the same "i" for each row so it can be matched back.
-- Fix only the flagged problems; preserve good values. Correct obvious title garbling, swap author/title if reversed, drop out-of-range numbers (set null), and convert any date to YYYY-MM-DD.
-- status must be one of: ${VALID_STATUSES.join(", ")}.
-- Never invent books not present in the input.
-
-Return JSON only, no markdown:
-{"rows":[{"i":0,"title":"","author":null,"status":null,"date_finished":null,"rating":null,"year":null}]}`,
+      system: config.prompts.repairSystem(VALID_STATUSES),
       messages: [{ role: "user", content: JSON.stringify(payload) }],
     });
     if (d.error) throw new Error(d.error.message);
@@ -292,16 +252,11 @@ Return JSON only, no markdown:
 }
 
 // Quick identification of a book from a free-text description (Add form).
-export async function identifyBook(query, profileName) {
+export async function identifyBook(query, profileName, config = kindConfig(DEFAULT_KIND)) {
   const d = await claudeFetch({
     model: "claude-haiku-4-5-20251001",
     max_tokens: 500,
-    system: `Identify the most likely audiobook from the user's description. ${profileName} listens on Audible. Return JSON only, no markdown:
-{"title":"","author":"","genre":"","subgenre":"","series":false,"seriesName":""}
-genre: one of Science Fiction, Fantasy, Horror, Thriller, Mystery, Romance, Historical Fiction, Literary Fiction, Nonfiction, Memoir, Biography, Young Adult, Children, Other.
-subgenre: short descriptor like "Cyberpunk", "Space Opera", "Grimdark", "High Fantasy", or similar.
-series/seriesName: whether the book is part of a series and its name.
-If you cannot identify the book, return {"error":"not found"}.`,
+    system: config.prompts.identifyBookSystem(profileName),
     messages: [{ role: "user", content: query }],
   });
   if (d.error) throw new Error(d.error.message);

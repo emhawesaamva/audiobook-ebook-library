@@ -19,8 +19,13 @@ import UpNext from "./components/UpNext.jsx";
 import AudiblePromo from "./components/AudiblePromo.jsx";
 import OnboardingWizard from "./components/OnboardingWizard.jsx";
 import ContactModal from "./components/ContactModal.jsx";
+import { useBrand } from "./kinds/BrandContext.jsx";
+import { recommendationFields } from "./brand/index.js";
+import { crowdRating, sortGroupLabel, compareEntries } from "./lib/sorting.js";
+import { fieldWithRole } from "./kinds/fields.js";
 import { Toast, Spinner, btnPrimary, btnSecondary, inputCls, selectCls, selectArrowStyle, labelCls } from "./components/shared.jsx";
-import { Headphones, Sun, Moon, Settings as SettingsIcon, HelpCircle, Plus, Grid3x3, LayoutGrid, List, LibraryBig, ALargeSmall, TrendingUp, Share2, Copy, Check, X, Sparkles } from "lucide-react";
+import { Sun, Moon, Settings as SettingsIcon, HelpCircle, Plus, Grid3x3, LayoutGrid, List, LibraryBig, ALargeSmall, TrendingUp, Share2, Copy, Check, X, Sparkles } from "lucide-react";
+import { useKind } from "./kinds/KindContext.jsx";
 
 // Toolbar icon button whose label slides out on hover, widening the button
 // (neighbors shift naturally in the flex row) — replaces title tooltips.
@@ -86,7 +91,7 @@ function LoadFailed({ message, onRetry }) {
 const FILTERS = [
   ["all", "All"], ["reading", "Reading"], ["read", "Read"], ["loved", "Loved"],
   ["recommended", "Recommended"], ["want", "Want"], ["dnf", "DNF"],
-  ["crowd", "Crowd 4.5+"],
+  ["crowd", null], // "Crowd 4.5+": the kind's crowd filter threshold, filled in at render
 ];
 
 const SORTS = [
@@ -94,53 +99,6 @@ const SORTS = [
   ["recent", "Recently added"], ["title", "Title A–Z"], ["author", "Author A–Z"],
   ["duration", "Length"],
 ];
-
-// Best public rating attached to an entry (series use their best volume).
-const crowdRating = (b) =>
-  Math.max(
-    Number(b.goodreads_rating) || 0,
-    ...(b.books ?? []).map((c) => Number(c.goodreads_rating) || 0)
-  );
-
-// Sorting by anything other than status/rating orders books by a value that
-// isn't otherwise visible on the card (crowd rating, date added, first
-// letter, length) — so those sorts get section headings to surface it.
-// Bucketing must stay monotonic with each comparator in `shown` below so
-// same-bucket entries land adjacently and headings never repeat.
-function sortGroupLabel(sortBy, b) {
-  switch (sortBy) {
-    case "crowd": {
-      const r = crowdRating(b);
-      if (!(r > 0)) return "Crowd: unrated";
-      return `Crowd: ${(Math.round(r * 2) / 2).toFixed(1).replace(/\.0$/, "")}`;
-    }
-    case "title": {
-      const c = (b.title ?? "").trim()[0]?.toUpperCase() ?? "";
-      return `Title: ${/[A-Z]/.test(c) ? c : "#"}`;
-    }
-    case "author": {
-      const c = (b.author ?? "").trim()[0]?.toUpperCase() ?? "";
-      return `Author: ${/[A-Z]/.test(c) ? c : "#"}`;
-    }
-    case "recent": {
-      if (!b.created_at) return "Added: unknown";
-      return `Added: ${new Date(b.created_at).toLocaleDateString(undefined, { month: "long", year: "numeric" })}`;
-    }
-    case "duration": {
-      if (b.is_series) return "Length: series";
-      const m = b.duration_minutes;
-      if (!m) return "Length: unknown";
-      const h = Math.floor(m / 60);
-      if (h < 5) return "Length: under 5h";
-      if (h < 10) return "Length: 5–10h";
-      if (h < 15) return "Length: 10–15h";
-      if (h < 20) return "Length: 15–20h";
-      return "Length: 20h+";
-    }
-    default: // status, rating — already visible on every card, no heading
-      return null;
-  }
-}
 
 function GroupHeading({ label, grid = false }) {
   return (
@@ -153,6 +111,9 @@ function GroupHeading({ label, grid = false }) {
 }
 
 export default function App({ session, onSignOut }) {
+  const brand = useBrand();
+  const { t, tRich, config, icons: { brand: BrandIcon } } = useKind();
+  const secondary = fieldWithRole(config, "secondaryCreator");
   const uid = session.user.id;
 
   const [account, setAccount] = useState(null);
@@ -291,8 +252,8 @@ export default function App({ session, onSignOut }) {
   }, []);
 
   useEffect(() => {
-    if (activeProfile) document.title = `${activeProfile.name} · AudioLib.io`;
-  }, [activeProfile]);
+    if (activeProfile) document.title = `${activeProfile.name} · ${brand.titleSuffix}`;
+  }, [activeProfile, brand]);
 
   // ---- auto-recommend: keep 2 "recommended" books per library ----
   const autoRecommended = useRef(new Set());
@@ -344,7 +305,7 @@ export default function App({ session, onSignOut }) {
             profile_id: profileId,
             author: rec.author,
             genre: rec.genre || "Science Fiction", subgenre: rec.subgenre || "",
-            status: "recommended", recommended_by: "AudioLib",
+            status: "recommended", ...recommendationFields(brand),
             ...enriched, title: enriched.title || rec.title,
           });
           current = [...current, row];
@@ -530,13 +491,13 @@ export default function App({ session, onSignOut }) {
   // Want-to-Listen book.
   const crowdPick = useMemo(() => {
     const candidates = flattenBooks(books).filter(
-      (b) => b.status === "wanttoread" && Number(b.goodreads_rating) >= 4
+      (b) => b.status === "wanttoread" && Number(b.goodreads_rating) >= config.crowd.absolute.pick
     );
     if (!candidates.length) return null;
     return candidates.reduce((a, b) =>
       Number(b.goodreads_rating) > Number(a.goodreads_rating) ? b : a
     );
-  }, [books]);
+  }, [books, config]);
 
   const queueToggle = guard(async (book) => {
     const queued = book.queue_position != null;
@@ -592,7 +553,7 @@ export default function App({ session, onSignOut }) {
         author: book.author,
         genre: book.genre || "Science Fiction",
         subgenre: book.subgenre || "",
-        recommended_by: "AudioLib",
+        ...recommendationFields(brand),
         year: book.year ? Number(book.year) : null,
         ...enriched,
         title: enriched.title || book.title,
@@ -676,13 +637,12 @@ export default function App({ session, onSignOut }) {
   );
 
   const shown = useMemo(() => {
-    const statusOrder = { recommended: 0, wanttoread: 1, reading: 2, read: 3, dnf: 4 };
     const q = search.toLowerCase();
     const matches = (b) =>
       !q ||
       b.title?.toLowerCase().includes(q) ||
       b.author?.toLowerCase().includes(q) ||
-      b.narrator?.toLowerCase().includes(q) ||
+      (secondary && b[secondary.key]?.toLowerCase().includes(q)) ||
       (b.tags ?? []).some((t) => t.toLowerCase().includes(q));
 
     const filtered = books.filter((b) => {
@@ -693,7 +653,7 @@ export default function App({ session, onSignOut }) {
       if (filter === "want" && st !== "wanttoread") return false;
       if (filter === "recommended" && st !== "recommended") return false;
       if (filter === "dnf" && st !== "dnf") return false;
-      if (filter === "crowd" && crowdRating(b) < 4.5) return false;
+      if (filter === "crowd" && crowdRating(b) < config.crowd.absolute.filter) return false;
       if (genre !== "all" && b.genre !== genre) return false;
       if (minRating > 0 && calcSeriesRating(b) < minRating) return false;
       if (q && !matches(b) && !b.books?.some(matches)) return false;
@@ -716,21 +676,8 @@ export default function App({ session, onSignOut }) {
       }
     }
 
-    return [...filtered, ...extra].sort((a, b) => {
-      const sa = statusOrder[getStatus(a)] ?? 2, sb = statusOrder[getStatus(b)] ?? 2;
-      const ra = calcSeriesRating(a), rb = calcSeriesRating(b);
-      switch (sortBy) {
-        case "rating": return rb - ra || (a.title ?? "").localeCompare(b.title ?? "");
-        case "crowd": return crowdRating(b) - crowdRating(a) || (a.title ?? "").localeCompare(b.title ?? "");
-        case "title": return (a.title ?? "").localeCompare(b.title ?? "");
-        case "author": return (a.author ?? "").localeCompare(b.author ?? "");
-        case "recent": return new Date(b.created_at) - new Date(a.created_at);
-        case "duration": return (b.duration_minutes ?? 0) - (a.duration_minutes ?? 0);
-        case "status":
-        default: return sa - sb || rb - ra;
-      }
-    });
-  }, [books, filter, genre, search, minRating, sortBy]);
+    return [...filtered, ...extra].sort(compareEntries(sortBy, config));
+  }, [books, filter, genre, search, minRating, sortBy, config, secondary]);
 
   // ---- infinite scroll ----
   const PAGE_SIZE = 40;
@@ -756,7 +703,7 @@ export default function App({ session, onSignOut }) {
     let prevLabel;
     const rows = [];
     for (const b of page) {
-      const label = sortGroupLabel(sortBy, b);
+      const label = sortGroupLabel(sortBy, b, config);
       if (label != null && label !== prevLabel) {
         rows.push({ type: "heading", label, key: `h-${rows.length}-${label}` });
         prevLabel = label;
@@ -764,7 +711,7 @@ export default function App({ session, onSignOut }) {
       rows.push({ type: "book", book: b });
     }
     return rows;
-  }, [page, sortBy]);
+  }, [page, sortBy, config]);
 
   const stats = useMemo(() => libraryCounts(books), [books]);
 
@@ -863,7 +810,7 @@ export default function App({ session, onSignOut }) {
       {/* ---- top bar ---- */}
       <header className="sticky top-0 z-40 border-b border-zinc-300/90 bg-white/85 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/85">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-2.5">
-          <Headphones className="h-5 w-5 text-accent-500" />
+          <BrandIcon className="h-5 w-5 text-accent-500" />
           {/* library switcher — tabs extend down to the header's bottom border:
               extra bottom padding plus a negative margin canceling the header's py-2.5 */}
           <div className="flex flex-wrap items-center gap-1">
@@ -953,7 +900,7 @@ export default function App({ session, onSignOut }) {
             <h1 className="text-2xl font-bold">{activeProfile?.name}</h1>
             <div className="mt-1 flex gap-4 text-xs text-zinc-500 dark:text-zinc-400">
               <span><strong className="text-zinc-600 dark:text-zinc-300">{stats.read}</strong> finished</span>
-              <span><strong className="text-zinc-600 dark:text-zinc-300">{stats.reading}</strong> listening</span>
+              <span>{tRich("library.countReading", { n: stats.reading }, { n: (x) => <strong className="text-zinc-600 dark:text-zinc-300">{x}</strong> })}</span>
               <span><strong className="text-zinc-600 dark:text-zinc-300">{stats.want}</strong> wanted</span>
               <span><strong className="text-zinc-600 dark:text-zinc-300">{stats.loved}</strong> loved</span>
             </div>
@@ -1021,7 +968,7 @@ export default function App({ session, onSignOut }) {
             {/* toolbar */}
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <div className="flex flex-wrap gap-1">
-                {FILTERS.map(([f, label]) => (
+                {FILTERS.map(([f, label]) => [f, label ?? `Crowd ${config.crowd.absolute.filter}+`]).map(([f, label]) => (
                   <button
                     key={f}
                     onClick={() => setFilter(f)}
@@ -1037,7 +984,7 @@ export default function App({ session, onSignOut }) {
                 <div className="relative">
                   <input
                     value={search} onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search title, author, narrator…"
+                    placeholder={t("library.searchPlaceholder")}
                     className={`${inputCls} !w-56 !py-1.5 ${search ? "!pr-7" : ""}`}
                   />
                   {search && (
@@ -1089,19 +1036,13 @@ export default function App({ session, onSignOut }) {
             ) : shown.length === 0 ? (
               <div className="py-16 text-center text-sm text-zinc-500 dark:text-zinc-400">
                 {books.length === 0 ? (
-                  <>Your library is empty — hit <strong>+ Add</strong> to get started.</>
+                  <>{tRich("empty.library")}</>
                 ) : search ? (
-                  <>No results for “{search}” — try a different search.</>
+                  <>{t("empty.search", { search })}</>
                 ) : (
-                  {
-                    recommended: "Recommended books appear here — the librarian adds fresh picks automatically, and the Recommend tab finds more on demand.",
-                    loved: "Books you mark with a ❤ after finishing them appear here — your all-time favorites shelf.",
-                    read: "Books you've finished appear here. Set a book's status to Read (and give it a rating) to build your history.",
-                    reading: "Whatever you're listening to right now appears here — set a book to Reading, or press play on your Up Next queue.",
-                    want: "Your listening wishlist appears here — mark books as Want to Listen, or add picks from the Recommend tab.",
-                    dnf: "Books you set aside without finishing appear here, along with how far you got and why.",
-                    crowd: "No books in your library have crowd ratings of 4.5★ or higher yet. Books added via the search autofill include public ratings automatically — or run the metadata refresh script to backfill your existing library.",
-                  }[filter] ?? "No books match the genre or rating filters — try widening them."
+                  ["recommended", "loved", "read", "reading", "want", "dnf", "crowd"].includes(filter)
+                    ? t(`empty.${filter}`)
+                    : t("empty.filtered")
                 )}
               </div>
             ) : view === "covers" ? (
@@ -1189,7 +1130,7 @@ export default function App({ session, onSignOut }) {
 
       {appSettings.affiliate_tag && (
         <footer className="mt-8 pb-6 text-center text-xs text-zinc-400 dark:text-zinc-600 px-4">
-          As an Amazon Associate, AudioLib.io earns from qualifying purchases.
+          {brand.affiliateDisclosure}
         </footer>
       )}
 
@@ -1340,13 +1281,18 @@ export default function App({ session, onSignOut }) {
 
 // Shown only when a library holds nothing but its two auto-recommended starter
 // titles, explaining where those came from. Adapts to the active library view.
+// The brand goes into each sentence as one string, not as {brand.x} between
+// two pieces of text: React would render three text nodes where there was one,
+// and Chrome shapes text slightly differently across node boundaries, which the
+// invariance job sees as moved glyphs.
 function RecExplainerCard({ view }) {
+  const brand = useBrand();
   const accent = "border-dashed border-accent-300 bg-accent-50/60 text-zinc-600 dark:border-accent-700/40 dark:bg-accent-700/5 dark:text-zinc-300";
   if (view === "list") {
     return (
       <div className={`flex items-center gap-2.5 border-t px-3 py-3 text-sm ${accent}`}>
         <Sparkles className="h-4 w-4 shrink-0 text-accent-600" />
-        <span>These two popular titles were recommended for you by AudioLib to get you started — add a book of your own and your recommendations start matching your taste.</span>
+        <span>{`These two popular titles were recommended for you by ${brand.recommenderName} to get you started — add a book of your own and your recommendations start matching your taste.`}</span>
       </div>
     );
   }
@@ -1354,7 +1300,7 @@ function RecExplainerCard({ view }) {
     return (
       <div className={`flex aspect-[1/1.5] flex-col items-center justify-center rounded-lg border p-3 text-center ${accent}`}>
         <Sparkles className="mb-2 h-5 w-5 text-accent-600" />
-        <p className="text-[11px] font-medium leading-snug">Two popular titles recommended for you by AudioLib to get you started</p>
+        <p className="text-[11px] font-medium leading-snug">{`Two popular titles recommended for you by ${brand.recommenderName} to get you started`}</p>
       </div>
     );
   }
@@ -1362,7 +1308,7 @@ function RecExplainerCard({ view }) {
   return (
     <div className={`flex items-center gap-3 rounded-xl border p-4 ${accent}`}>
       <Sparkles className="h-6 w-6 shrink-0 text-accent-600" />
-      <p className="text-sm leading-snug">These two popular titles were recommended for you by AudioLib to get you started. Add a book of your own and your recommendations start matching your taste.</p>
+      <p className="text-sm leading-snug">{`These two popular titles were recommended for you by ${brand.recommenderName} to get you started. Add a book of your own and your recommendations start matching your taste.`}</p>
     </div>
   );
 }
@@ -1375,6 +1321,7 @@ function RecExplainerCard({ view }) {
 // Placed FIRST rather than last (unlike RecExplainerCard) because it is an
 // announcement, not a footnote on the books above it.
 function McpPromoCard({ view, onOpen, onDismiss }) {
+  const { t } = useKind();
   const accent = "border-dashed border-accent-300 bg-accent-50/60 text-zinc-600 dark:border-accent-700/40 dark:bg-accent-700/5 dark:text-zinc-300";
   const dismiss = (
     <button
@@ -1397,8 +1344,7 @@ function McpPromoCard({ view, onOpen, onDismiss }) {
         <Sparkles className="h-4 w-4 shrink-0 text-accent-600" />
         <span className="flex-1">
           <strong className="font-semibold">Use your library with Claude.</strong>{" "}
-          Connect your own AI assistant and ask it what to listen to next — it answers from
-          the books you've actually loved. {link}
+          {t("mcpPromo.bodyShort")} {link}
         </span>
         {dismiss}
       </div>
@@ -1413,8 +1359,7 @@ function McpPromoCard({ view, onOpen, onDismiss }) {
             reads as three different features rather than one. */}
         <p className="text-[11px] leading-snug">
           <strong className="font-semibold">Use your library with Claude.</strong>{" "}
-          Connect your own AI assistant and ask it what to listen to next — it answers from the
-          books you've actually loved, and can add them for you.
+          {t("mcpPromo.body")}
         </p>
         <span className="mt-1.5 text-[11px]">{link}</span>
       </div>
@@ -1426,8 +1371,7 @@ function McpPromoCard({ view, onOpen, onDismiss }) {
       <Sparkles className="mt-0.5 h-6 w-6 shrink-0 text-accent-600" />
       <p className="flex-1 text-sm leading-snug">
         <strong className="font-semibold">Use your library with Claude.</strong>{" "}
-        Connect your own AI assistant and ask it what to listen to next — it answers from the
-        books you've actually loved, and can add them for you. {link}
+        {t("mcpPromo.body")} {link}
       </p>
       {dismiss}
     </div>

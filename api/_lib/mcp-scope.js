@@ -20,12 +20,17 @@
 //   - every read carries the bound profile_id (or account_id)
 //   - every id-targeted write filters on BOTH id AND profile_id, so a forged id
 //     matches zero rows instead of another library's row
-//   - inserts are stamped with the bound profile_id, last, after cleanBookFields
+//   - inserts are stamped with the bound profile_id, last, after cleanFields
 //   - patches never carry profile_id (test/mcp-scope-columns.test.js)
 //   - only an allowlist of tables is reachable at all
 //   - ids and filter values are validated/encoded, never interpolated raw
 
-import { cleanBookFields } from "../../src/lib/bookUtils.js";
+import { cleanFields } from "../../src/lib/bookUtils.js";
+import { kindConfig } from "../../src/kinds/index.js";
+
+// The MCP server writes audiobook libraries until R7 reads the bound
+// library's kind.
+const BOOK_CONFIG = kindConfig("audiobook");
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -140,16 +145,16 @@ export function makeScope(env, { accountId, profileId, tokenId, canWrite }) {
   async function insertBooks(rows) {
     assertWritable();
     // Shaping happens HERE rather than in the callers. Every caller in
-    // mcp-tools.js already runs cleanBookFields, but this is the security
+    // mcp-tools.js already runs cleanFields, but this is the security
     // boundary: it must hold on its own, not because the code above it is
-    // currently well behaved. cleanBookFields is idempotent, so running it
+    // currently well behaved. cleanFields is idempotent, so running it
     // twice costs nothing.
     //
     // profile_id is stamped LAST. That ordering is load-bearing, not merely
     // defensive: profile_id IS in bookUtils' BOOK_COLUMNS allowlist, so a
     // caller-supplied profile_id survives cleaning and would otherwise land in
     // another library.
-    const stamped = rows.map((r) => ({ ...cleanBookFields(r), profile_id: pid }));
+    const stamped = rows.map((r) => ({ ...cleanFields(r, BOOK_CONFIG), profile_id: pid }));
     // A bulk insert must name its columns: PostgREST refuses rows whose keys
     // differ ("All object keys must match"), and rows do differ — a 'read' book
     // gains date_finished, a 'wanttoread' one doesn't. `columns` takes the union,
@@ -162,12 +167,12 @@ export function makeScope(env, { accountId, profileId, tokenId, canWrite }) {
   }
 
   // profile_id is in BOOK_COLUMNS (the app's own insert path needs it), so
-  // cleanBookFields lets it through. On insert it is overwritten with the bound
+  // cleanFields lets it through. On insert it is overwritten with the bound
   // id; on a patch there is nothing to overwrite it with, so it is dropped.
   // Without this, a patch of {profile_id: <another library>} would move one of
   // this library's books into a library the token is not bound to.
   function patchBody(patch) {
-    const { profile_id: _dropped, ...body } = cleanBookFields(patch);
+    const { profile_id: _dropped, ...body } = cleanFields(patch, BOOK_CONFIG);
     return body;
   }
 
