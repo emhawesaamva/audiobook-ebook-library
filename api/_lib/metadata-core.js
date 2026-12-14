@@ -93,6 +93,221 @@ function normalizeProduct(p) {
   };
 }
 
+// ---- ebooks: Google Books (D-08; plan R4-02, search part) ----------------
+//
+// GOOGLE_BOOKS_API_KEY is read here, on the server, and nowhere else. It goes
+// into the upstream URL only: never into a response, an error message or a
+// log line (errors name the host, not the URL).
+const GOOGLE_BOOKS = "https://www.googleapis.com/books/v1/volumes";
+// Fewer ratings than this and the average means little; show none (R4-02).
+const MIN_RATINGS = 10;
+
+const genreFromCategories = (cats) => {
+  const names = (cats ?? []).flatMap((c) => String(c).split("/").map((s) => s.trim()).reverse());
+  for (const n of names) {
+    const ln = n.toLowerCase();
+    for (const [re, g] of GENRE_PATTERNS) if (re.test(ln)) return { genre: g, subgenre: null };
+  }
+  return { genre: null, subgenre: null };
+};
+
+// One retry after a 429, and only if Google asks for a wait of 2 s or less.
+async function googleGet(params) {
+  const key = process.env.GOOGLE_BOOKS_API_KEY;
+  const qs = new URLSearchParams({ ...params, ...(key ? { key } : {}) });
+  const url = `${GOOGLE_BOOKS}?${qs}`;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    // A network error's message can carry the URL, and with it the key; the
+    // handler sends error messages to the browser, so replace it outright.
+    let r;
+    try { r = await fetch(url, { headers: UA }); } catch { throw new Error("Google Books unreachable"); }
+    if (r.ok) {
+      try { return await r.json(); } catch { throw new Error("Google Books sent an unreadable reply"); }
+    }
+    const wait = Number(r.headers?.get?.("retry-after"));
+    if (r.status === 429 && attempt === 0 && Number.isFinite(wait) && wait <= 2) {
+      await new Promise((res) => setTimeout(res, wait * 1000));
+      continue;
+    }
+    throw new Error(`Google Books -> ${r.status}`);
+  }
+}
+
+export function normalizeVolume(item) {
+  const v = item.volumeInfo ?? {};
+  const isbn13 = (v.industryIdentifiers ?? []).find((x) => x.type === "ISBN_13")?.identifier ?? null;
+  const cover = v.imageLinks?.thumbnail ?? v.imageLinks?.smallThumbnail ?? null;
+  return {
+    ...genreFromCategories(v.categories),
+    public_rating: Number(v.ratingsCount) >= MIN_RATINGS && v.averageRating
+      ? { average: Math.round(Number(v.averageRating) * 10) / 10, count: Number(v.ratingsCount), polarizing: false }
+      : null,
+    asin: null,
+    google_id: item.id ?? null,
+    title: v.title ?? null,
+    subtitle: v.subtitle ?? null,
+    author: (v.authors ?? []).join(", ") || null,
+    narrator: null,
+    duration_minutes: null,
+    page_count: Number(v.pageCount) > 0 ? Number(v.pageCount) : null,
+    cover_url: cover ? cover.replace(/^http:/, "https:") : null,
+    year: v.publishedDate ? Number(String(v.publishedDate).slice(0, 4)) || null : null,
+    isbn: isbn13,
+    language: v.language ?? null,
+    series: null,
+    description: v.description ? String(v.description).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 600) : null,
+  };
+}
+
+// Free text (the app's search box) or, when the caller knows them, a title and
+// author, which become Google's structured intitle:/inauthor: query.
+//
+// Two more upstream calls ride along, in parallel, never one per result
+// (R4-02): an Audible search, whose matching product gives each result its
+// series and a better genre than Google's categories (spike: 6%), and an
+// Open Library search for ratings, the one field D-08 gives Open Library
+// (Google had ratings for 16%). If either fails, results come back without
+// what it would have added.
+export async function searchEbooks(q, limit = 8, { title = null, author = null } = {}) {
+  const query = title
+    ? `intitle:${title}${author ? ` inauthor:${String(author).trim().split(/\s+/).pop()}` : ""}`
+    : q;
+  const plain = title ? `${title} ${author ?? ""}`.trim() : q;
+  const [data, audible, openLibrary] = await Promise.all([
+    googleGet({ q: query, maxResults: String(Math.min(Math.max(1, limit), 40)), langRestrict: "en", printType: "books" }),
+    jget(`${AUDIBLE}?keywords=${encodeURIComponent(plain)}&num_results=10&products_sort_by=Relevance&response_groups=${RESPONSE_GROUPS}`)
+      .then((d) => (d.products ?? []).filter((p) => p.title).map(normalizeProduct)).catch(() => []),
+    olRatings(title, author, title ? null : q).catch(() => []),
+  ]);
+  const results = (data.items ?? []).filter((i) => i.volumeInfo?.title).map(normalizeVolume).map((r) => {
+    const a = audible.find((p) => sameWork(p.title, p.author, r));
+    const o = openLibrary.find((d) => sameWork(d.title, d.author, r));
+    return {
+      ...r,
+      ...(a?.series ? { series: a.series } : {}),
+      ...(a?.genre ? { genre: a.genre, subgenre: a.subgenre } : {}),
+      ...(!r.public_rating && o?.rating ? { public_rating: o.rating } : {}),
+    };
+  });
+  return { source: "google_books", results };
+}
+
+// ---- matching and title cleaning (from the spike: 02, 02b) ----------------
+
+const fold = (s) => String(s ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+export const cleanAudibleTitle = (t) => String(t ?? "")
+  // A trailing parenthetical is a narrator, edition or series label on Audible.
+  .replace(/\s*\([^()]*\)\s*$/, "")
+  .replace(/:\s*[^:]*,\s*book\s+[\w.]+\s*$/i, "")
+  .replace(/\s+/g, " ")
+  .trim();
+const workKey = (t) => fold(cleanAudibleTitle(t)).toLowerCase().split(":")[0]
+  .replace(/[^a-z0-9 ]/g, " ").replace(/^(the|a|an) /, "").replace(/\s+/g, " ").trim();
+const surname = (a) => fold(String(a ?? "").split(/,|—/)[0]).toLowerCase().trim().split(/\s+/).pop() ?? "";
+// Same title (cleaned) and the same first author's surname.
+function sameWork(title, author, r) {
+  if (!title || workKey(title) !== workKey(r.title)) return false;
+  const s = surname(author), t = surname(r.author);
+  return !s || !t || s === t;
+}
+const hasLatin = (s) => /[A-Za-z]/.test(fold(s));
+
+// ---- Open Library: ratings only (D-08 after the 2026-12-13 rerun) ---------
+// Open Library asks clients to identify themselves; with a User-Agent and a
+// contact address it allows 3 requests a second (spike item 7). F-11.
+const OL_UA = { "User-Agent": "StoryLib/1.0 (https://storylib.io; hello@storylib.io)" };
+async function olRatings(title, author, q) {
+  const params = title
+    ? `title=${encodeURIComponent(title)}${author ? `&author=${encodeURIComponent(author)}` : ""}`
+    : `q=${encodeURIComponent(q)}`;
+  const r = await fetch(`https://openlibrary.org/search.json?${params}&limit=10&fields=title,author_name,ratings_average,ratings_count`, { headers: OL_UA });
+  if (!r.ok) throw new Error(`Open Library -> ${r.status}`);
+  const data = await r.json();
+  return (data.docs ?? []).map((d) => ({
+    title: d.title,
+    author: d.author_name?.[0] ?? null,
+    rating: Number(d.ratings_count) >= MIN_RATINGS && d.ratings_average
+      ? { average: Math.round(Number(d.ratings_average) * 10) / 10, count: Number(d.ratings_count), polarizing: false }
+      : null,
+  }));
+}
+
+// ---- ebook series: Audible's series graph, pages from Google Books --------
+//
+// Volume identity: `id` is the Audible product ASIN, a list key only; `asin`
+// is null, because an Audible ASIN identifies the audiobook, not the ebook.
+// Numbering comes from `sequence`; entries without a plain-number sequence
+// (a range like "1-8" is a box set), box sets, collections, dramatisations
+// and placeholders are dropped, and duplicates by cleaned title keep the
+// first. Page counts are looked up per volume, three at a time, and the
+// lookups stop at 20 s: volumes not reached get page_count null and Refresh
+// metadata fills them later.
+// "Dramatized Adaptation" editions are audio productions of a volume that is
+// already in the list (seen live: Network Effect, Platform Decay).
+const NOT_A_VOLUME = /\b(box(ed)? set|book set|collection|omnibus|anthology|dramati[sz](ation|ed)|full[- ]cast|audio collection|books?\s+\d+\s*[-–]\s*\d+|complete\s+\d+)\b|^untitled\b/i;
+export const SERIES_PAGE_BUDGET_MS = 20_000;
+
+export async function seriesEbookVolumes(seriesAsin, { budgetMs = SERIES_PAGE_BUDGET_MS } = {}) {
+  const started = Date.now();
+  const data = await jget(`${AUDIBLE}/${seriesAsin}?response_groups=relationships,product_attrs`);
+  const rels = (data.product?.relationships ?? []).filter(
+    (r) => r.relationship_type === "series" && r.relationship_to_product === "child" && /^\d+(\.\d+)?$/.test(String(r.sequence ?? "").trim())
+  );
+  const seriesTitle = data.product?.title ?? null;
+  if (!rels.length) return { series: seriesTitle, volumes: [] };
+
+  const details = [];
+  const asins = rels.map((r) => r.asin);
+  for (let i = 0; i < asins.length; i += 50) {
+    const batch = await jget(`${AUDIBLE}?asins=${asins.slice(i, i + 50).join(",")}&response_groups=${RESPONSE_GROUPS}`);
+    details.push(...(batch.products ?? []));
+  }
+  const byAsin = new Map(details.map((p) => [p.asin, p]));
+  const seen = new Set();
+  const volumes = [];
+  for (const rel of [...rels].sort((a, b) => Number(a.sort) - Number(b.sort) || Number(a.sequence) - Number(b.sequence))) {
+    const p = byAsin.get(rel.asin);
+    if (!p?.title) continue;
+    const norm = normalizeProduct(p);
+    if (norm.language && norm.language !== "english") continue;
+    const title = cleanAudibleTitle(p.title);
+    if (!title || NOT_A_VOLUME.test(title) || NOT_A_VOLUME.test(p.title)) continue;
+    const key = workKey(title);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    volumes.push({
+      id: p.asin, asin: null, title, author: norm.author, narrator: null, duration_minutes: null,
+      position: Number(rel.sequence), year: norm.year, genre: norm.genre, subgenre: norm.subgenre,
+      cover_url: null, page_count: null, public_rating: null, description: norm.description,
+    });
+  }
+
+  // Pages and cover from Google Books, within the budget.
+  let next = 0;
+  const worker = async () => {
+    while (next < volumes.length && Date.now() - started < budgetMs) {
+      const v = volumes[next++];
+      try {
+        const query = `intitle:${v.title}${v.author ? ` inauthor:${surname(v.author)}` : ""}`;
+        const g = await googleGet({ q: query, maxResults: "5", langRestrict: "en", printType: "books" });
+        const hit = (g.items ?? []).map(normalizeVolume).find((r) => sameWork(v.title, v.author, r) || (workKey(r.title) === workKey(v.title) && !hasLatin(r.author ?? "")));
+        if (hit) {
+          v.page_count = hit.page_count;
+          v.cover_url = hit.cover_url;
+          v.public_rating = hit.public_rating;
+          // Never write a non-Latin author name over a Latin one (translations).
+          if (!v.author || (hasLatin(hit.author ?? "") && !hasLatin(v.author))) v.author = hit.author ?? v.author;
+        }
+      } catch { /* this volume keeps page_count null */ }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  // The series product often has no title of its own; use the one its
+  // volumes carry, as the audiobook path does.
+  const fallbackTitle = details.flatMap((p) => p.series ?? []).find((s) => s.asin === seriesAsin)?.title ?? null;
+  return { series: seriesTitle || fallbackTitle, volumes };
+}
+
 async function jget(url) {
   const r = await fetch(url, { headers: UA });
   if (!r.ok) throw new Error(`${url.split("?")[0]} -> ${r.status}`);
@@ -217,10 +432,17 @@ export async function seriesVolumes(seriesAsin) {
 // links this app builds are already pinned to language-en; this matches them.
 const LIBBY_LANGUAGE = "en";
 
-export async function libbyAvailability(libraryKey, title, author) {
+// OverDrive format ids per kind. The ebook list is the spike's (item 3): the
+// six ids ebook items actually carry; an unknown id makes Thunder answer 400.
+export const LIBBY_FORMATS = {
+  audiobook: "audiobook-overdrive,audiobook-mp3",
+  ebook: "ebook-overdrive,ebook-epub-adobe,ebook-kindle,ebook-epub-open,ebook-pdf-adobe,ebook-kobo",
+};
+
+export async function libbyAvailability(libraryKey, title, author, kind = "audiobook") {
   const q = encodeURIComponent(`${title} ${author ?? ""}`.trim());
   const data = await jget(
-    `https://thunder.api.overdrive.com/v2/libraries/${encodeURIComponent(libraryKey)}/media?query=${q}&format=audiobook-overdrive,audiobook-mp3&language=${LIBBY_LANGUAGE}&perPage=10`
+    `https://thunder.api.overdrive.com/v2/libraries/${encodeURIComponent(libraryKey)}/media?query=${q}&format=${LIBBY_FORMATS[kind] ?? LIBBY_FORMATS.audiobook}&language=${LIBBY_LANGUAGE}&perPage=10`
   );
   const norm = (s) => (s ?? "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
   const target = norm(title);
@@ -257,12 +479,51 @@ const CACHE_CATALOGUE = "public, max-age=3600";
 const CACHE_AVAILABILITY = "public, max-age=60";
 
 // Connect/Vercel-compatible request handler.
+const KINDS_KNOWN = new Set(["audiobook", "ebook"]);
+
 export async function handleMetadataRequest(req, res) {
   try {
     const url = new URL(req.url, "http://x");
     const q = url.searchParams.get("q");
     const series = url.searchParams.get("series");
     const libby = url.searchParams.get("libby");
+    // kind (plan R4-01): missing means audiobook, which is every client from
+    // before StoryLib, with no change in behaviour. The ebook catalogue
+    // arrives in R4-02; until then an ebook request says so rather than
+    // quietly answering with audiobooks.
+    const kind = url.searchParams.get("kind") ?? "audiobook";
+    const refuse = (status, error) => {
+      res.statusCode = status;
+      res.setHeader("Content-Type", "application/json");
+      res.setHeader("Cache-Control", "no-store");
+      res.end(JSON.stringify({ error }));
+    };
+    if (!KINDS_KNOWN.has(kind)) return refuse(400, `Unknown kind: ${kind}`);
+    if (kind === "ebook") {
+      if (libby && q) {
+        const payload = await libbyAvailability(libby, q, url.searchParams.get("author"), "ebook");
+        res.setHeader("Content-Type", "application/json");
+        res.setHeader("Cache-Control", CACHE_AVAILABILITY);
+        res.end(JSON.stringify(payload));
+        return;
+      }
+      if (series) {
+        const payload = await seriesEbookVolumes(series);
+        res.setHeader("Content-Type", "application/json");
+        res.setHeader("Cache-Control", CACHE_CATALOGUE);
+        res.end(JSON.stringify(payload));
+        return;
+      }
+      const title = url.searchParams.get("title");
+      if (!q && !title) return refuse(400, "q or title required");
+      const payload = await searchEbooks(q, Number(url.searchParams.get("limit")) || 8, {
+        title, author: url.searchParams.get("author"),
+      });
+      res.setHeader("Content-Type", "application/json");
+      res.setHeader("Cache-Control", CACHE_CATALOGUE);
+      res.end(JSON.stringify(payload));
+      return;
+    }
     let payload;
     let cache = CACHE_CATALOGUE;
     if (libby && q) {
