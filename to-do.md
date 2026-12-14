@@ -73,14 +73,6 @@ All three are covered now (R6): `book-delete-ui`, `library-age-group`, and the
 import steps (`paste-import-stubbed`, `import-ai-mapped-with-series`,
 `update-reimport-shows-diff-and-applies`, `import-goodreads-ebook`).
 
-### Preview deployments can't be signed into (found 2026-12-13)
-Google sign-in on a Vercel preview redirects to audiolib.io, and previews have
-no test account, so nothing that needs a signed-in user can be tried on a
-preview. Previews use the production database, so testing there must not use
-a real library. Fix: add `https://library-git-*-emhost.vercel.app/**` to
-Supabase → Auth → URL configuration → Redirect URLs (Google sign-in then
-returns to the preview), and/or a dedicated test account (email + password).
-
 ### Purchased Kindle books (decision needed, replaces the D-11 paste guide)
 Options: Amazon's "Request your data" (Kindle files include the purchased
 titles; slow to arrive but a CSV the generic importer can map), Goodreads

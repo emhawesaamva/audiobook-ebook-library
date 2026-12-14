@@ -29,13 +29,14 @@ function brandEntries() {
           req.url = `/hosts/${story ? "storylib" : "audiolib"}/${hostFile[1]}`;
           return next();
         }
-        if (req.method === "GET" && page) {
+        // HEAD too: CI's `wait-on` probes the page with HEAD before the suites.
+        if ((req.method === "GET" || req.method === "HEAD") && page) {
           // Served through Vite's HTML pipeline (transformIndexHtml), as it
           // serves index.html; a rewritten URL would go to the JS transform.
           const entry = url.searchParams.get("app") === "storylib" ? "storylib.html" : "audiolib.html";
           readFile(resolve(__dirname, entry), "utf8")
             .then((html) => server.transformIndexHtml(req.url, html))
-            .then((html) => { res.statusCode = 200; res.setHeader("Content-Type", "text/html"); res.end(html); })
+            .then((html) => { res.statusCode = 200; res.setHeader("Content-Type", "text/html"); res.end(req.method === "HEAD" ? undefined : html); })
             .catch(next);
           return;
         }
