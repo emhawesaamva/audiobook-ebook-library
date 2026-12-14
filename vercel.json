@@ -3,6 +3,15 @@
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/v1/:path*", "destination": "/api/v1/:path*" },
-    { "source": "/share/:path*", "destination": "/index.html" }
+    { "source": "/robots.txt",  "has": [{ "type": "host", "value": "storylib.io" }], "destination": "/hosts/storylib/robots.txt" },
+    { "source": "/sitemap.xml", "has": [{ "type": "host", "value": "storylib.io" }], "destination": "/hosts/storylib/sitemap.xml" },
+    { "source": "/:file(favicon.svg|favicon.ico|apple-touch-icon.png|icon-512.png)", "has": [{ "type": "host", "value": "storylib.io" }], "destination": "/hosts/storylib/:file" },
+    { "source": "/robots.txt",  "destination": "/hosts/audiolib/robots.txt" },
+    { "source": "/sitemap.xml", "destination": "/hosts/audiolib/sitemap.xml" },
+    { "source": "/:file(favicon.svg|favicon.ico|apple-touch-icon.png|icon-512.png)", "destination": "/hosts/audiolib/:file" },
+    { "source": "/share/:path*", "has": [{ "type": "host", "value": "storylib.io" }], "destination": "/storylib.html" },
+    { "source": "/share/:path*", "destination": "/audiolib.html" },
+    { "source": "/(.*)", "has": [{ "type": "host", "value": "storylib.io" }], "destination": "/storylib.html" },
+    { "source": "/", "destination": "/audiolib.html" }
   ]
 }

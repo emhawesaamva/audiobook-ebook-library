@@ -10,8 +10,10 @@
 //   node scripts/verify-hosts.mjs --record        (re)write the baseline
 //   node scripts/verify-hosts.mjs --host <url>    another host, e.g. a preview
 //   node scripts/verify-hosts.mjs --file <path>   another baseline file
-//   node scripts/verify-hosts.mjs --brand storylib  which brand's named checks
-//                                                   apply (default: from host)
+//   node scripts/verify-hosts.mjs --brand storylib  which brand's checks apply
+//                                                   (default: from the host)
+//   node scripts/verify-hosts.mjs --host https://storylib.io   StoryLib (R8):
+//                                                   P-01 and its own host files
 //
 // The baseline is docs/baselines/audiolib-routes.json, recorded once in R0
 // against production before any StoryLib change shipped. Re-record it only in a
@@ -20,6 +22,7 @@
 //
 // Exit code: 0 when every route matches, 1 on any difference or request error.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -67,6 +70,29 @@ export const CHECKS = {
     return problems;
   },
 };
+
+// The per-host files (plan R8-02): each host must serve its own brand's copy
+// from public/hosts/<brand>/, byte for byte. AudioLib's copies were moved there
+// unchanged, so on audiolib.io this is also "the same bytes as before R8".
+export const HOST_FILES = ["robots.txt", "sitemap.xml", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "icon-512.png"];
+const sha = (buf) => createHash("sha256").update(buf).digest("hex");
+
+export async function checkHostFiles(host, brand) {
+  const problems = [];
+  for (const file of HOST_FILES) {
+    const want = sha(readFileSync(resolve(root, "public/hosts", brand, file)));
+    try {
+      const res = await fetch(new URL(`/${file}`, host), {
+        redirect: "manual", headers: { "User-Agent": "route-baseline/1.0" }, signal: AbortSignal.timeout(20_000),
+      });
+      const got = res.ok ? sha(Buffer.from(await res.arrayBuffer())) : `status ${res.status}`;
+      if (got !== want) problems.push(`/${file}: ${res.ok ? "bytes differ" : got}`);
+    } catch (e) {
+      problems.push(`/${file}: ${e.message}`);
+    }
+  }
+  return problems;
+}
 
 function arg(name) {
   const i = process.argv.indexOf(name);
@@ -127,6 +153,16 @@ async function main() {
     console.log(problems.length ? `FAIL ${name} (${brand}): ${problems.join("; ")}` : `ok   ${name} (${brand})`);
     if (problems.length) failed = true;
   }
+
+  const fileProblems = await checkHostFiles(host, brand);
+  console.log(fileProblems.length
+    ? `FAIL host files (${brand}): ${fileProblems.join("; ")}`
+    : `ok   host files (${brand}): ${HOST_FILES.length} files match public/hosts/${brand}/`);
+  if (fileProblems.length) failed = true;
+
+  // storylib.io has no pre-R8 baseline: the named checks and its own files are
+  // what it must pass.
+  if (brand === "storylib") process.exit(failed ? 1 : 0);
 
   const baseline = JSON.parse(readFileSync(file, "utf8"));
   const expected = new Map(baseline.routes.map((r) => [`${r.method} ${r.path}`, r]));
