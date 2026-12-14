@@ -110,15 +110,15 @@ time credit is intentionally exhausted.
   - `McpTokens.jsx` tells people "Claude should list 20 tools"; the server has 21.
   - `identifyBook` in `src/lib/ai.js` (and both kinds' `identifyBookSystem`
     prompt) has no callers since paste import moved to `identifyBookList`.
-  - Audible results carry series position only in `sort`-style strings, so some
-    imported series numbers come through blank or as text; worth a parser pass.
+  - AudioLib's series numbers come from Audible's `sort` value, not the book's
+    number in the series, so they can be off (e.g. novellas, omnibuses).
   - `/v1/messages` (the AI proxy) is unauthenticated, as `/api/metadata` is —
     anyone who finds it can spend the Anthropic budget. Require a Supabase
     session or rate-limit by IP.
   - The Admin tab counts libraries and books with single unpaged queries; past
     PostgREST's 1000-row cap the numbers will quietly stop growing.
-  - The Libby how-to guide and the Libby CSV path are AudioLib-shaped; StoryLib
-    currently points at the same guide.
+  - AudioLib's Libby import guide says ebooks are skipped, but Libby's CSV export
+    has no format column, so they can't be filtered out (pre-existing).
 
 - **Bundle size.** The production build emits a >500KB chunk warning. Code-splitting
   the Admin tab and the import pipeline would be the obvious first cut.
