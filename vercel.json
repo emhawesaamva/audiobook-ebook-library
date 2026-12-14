@@ -12,6 +12,6 @@
     { "source": "/share/:path*", "has": [{ "type": "host", "value": "storylib.io" }], "destination": "/storylib.html" },
     { "source": "/share/:path*", "destination": "/audiolib.html" },
     { "source": "/(.*)", "has": [{ "type": "host", "value": "storylib.io" }], "destination": "/storylib.html" },
-    { "source": "/", "destination": "/audiolib.html" }
+    { "source": "/(.*)", "destination": "/audiolib.html" }
   ]
 }

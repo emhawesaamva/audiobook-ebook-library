@@ -12,11 +12,12 @@ test("P-01 routes: the AudioLib baseline holds", () => {
   assert.deepEqual(P01(baseline.routes, "audiolib"), []);
 });
 
-test("P-01 routes: StoryLib must serve every app path", () => {
-  // Today's AudioLib answers would fail StoryLib's rule (/signin is a 404).
-  assert.ok(P01(baseline.routes, "storylib").some((p) => p.startsWith("/signin")));
+test("P-01 routes: every app path and unknown paths serve the app", () => {
+  // A 404 for /signin (AudioLib before RA-1) fails the rule.
+  const old = baseline.routes.map((r) => (r.path === "/signin" ? { ...r, status: 404 } : r));
+  assert.ok(P01(old, "storylib").some((p) => p.startsWith("/signin")));
   const app = (path) => ({ path, method: "HEAD", status: 200, content_type: "text/html; charset=utf-8" });
-  const all = ["/", "/signin", "/login", "/share/00000000-0000-4000-8000-000000000000"].map(app);
+  const all = ["/", "/signin", "/login", "/share/00000000-0000-4000-8000-000000000000", "/no-such-page-xyz"].map(app);
   assert.deepEqual(P01(all, "storylib"), []);
 });
 

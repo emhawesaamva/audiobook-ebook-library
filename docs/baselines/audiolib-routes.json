@@ -11,14 +11,14 @@
     {
       "path": "/signin",
       "method": "HEAD",
-      "status": 404,
-      "content_type": "text/plain; charset=utf-8"
+      "status": 200,
+      "content_type": "text/html; charset=utf-8"
     },
     {
       "path": "/login",
       "method": "HEAD",
-      "status": 404,
-      "content_type": "text/plain; charset=utf-8"
+      "status": 200,
+      "content_type": "text/html; charset=utf-8"
     },
     {
       "path": "/share/00000000-0000-4000-8000-000000000000",
@@ -29,8 +29,8 @@
     {
       "path": "/no-such-page-xyz",
       "method": "HEAD",
-      "status": 404,
-      "content_type": "text/plain; charset=utf-8"
+      "status": 200,
+      "content_type": "text/html; charset=utf-8"
     },
     {
       "path": "/robots.txt",
@@ -80,5 +80,6 @@
       "status": 400,
       "content_type": "application/json"
     }
-  ]
+  ],
+  "note": "2026-12-14: /signin, /login and unknown paths serve the app (Em's RA-1 decision: match StoryLib). Re-recorded against production after merge."
 }

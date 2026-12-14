@@ -33,7 +33,7 @@ export default {
   "promo.body": "<title>“{title}”</title> — read it on Kindle. New to Kindle Unlimited? Start a free trial and read from millions of titles.",
   "promo.cta": "Find it on Kindle",
   "promo.subscriber": "I'm a Kindle Unlimited subscriber",
-  "guides.store.steps": "Amazon has no export for your Kindle library, so there's nothing to download from Kindle itself.\nBooks you borrowed through Libby come in with the <strong>Libby</strong> import (use its Data export, below).\nAdd books you bought on Kindle with <strong>+ Add</strong>, or several at once with <strong>Paste a list</strong>.",
+  "guides.store.steps": "Amazon has no export for your Kindle library, so there's nothing to download from Kindle itself.\nBooks you borrowed through Libby come in with the <strong>Libby</strong> import (use its Data export, below).\nAdd books you bought on Kindle with <strong>+ Add</strong>, or several at once with <strong>Paste a list</strong>.\nIf your Kindle purchases are on Goodreads, its export brings them in with the <strong>Goodreads</strong> import.",
   "guides.libby.format": "Choose <strong>Data</strong> to download a JSON file — it's the only export that says which loans were ebooks.",
   "guides.libby.note": "Only ebook loans are imported from the Data (JSON) export. Libby's spreadsheet doesn't say which loans were ebooks, so loans of other formats come in too — untick them in the preview.",
   "stats.titleYour": "Your year in ebooks",

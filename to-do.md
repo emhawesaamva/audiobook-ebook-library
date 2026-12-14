@@ -1,47 +1,58 @@
 # To-do
 
-Last reviewed: 2026-12-13.
+Last reviewed: 2026-12-14.
 
 ---
 
-## 0. StoryLib: waiting on Em (added 2026-12-06)
+## 0. StoryLib status (updated 2026-12-14)
 
-From `PLAN-ebooks-addition.md` (Part F and Part G, pass 6). Releases R0–R3 can
-start without any of these; R4 can't finish without the Google Books key, the
-Kindle test and the Libby check.
+How the work is run (merging, smoke checks, R8 steps, environment): `docs/HANDOFF-storylib.md`.
+The plan is `PLAN-ebooks-addition.md`; parity and Definition of Done status are
+in `docs/parity-checklist.md`. Released to production: R0–R7.
 
-- [x] **Google Books API key** (F-09). Done 2026-12-13: project "Audiobook
-      Library", restricted to the Books API (1,000/day, 100/min), set in Vercel
-      as `GOOGLE_BOOKS_API_KEY` for Production and Preview. Takes effect on the
-      next deploy.
-- [ ] **Contact email for Open Library** (F-11). Only needed if Google Books
-      misses a target and Open Library has to fill that field. A role address,
-      not a personal one.
-- [x] **Kindle paste test** (F-12). Done 2026-12-13, and **rejected**: Amazon's
-      *Content & Devices* list shows 25 books a page with no export, one page
-      copies as ~5,800 characters with the menus, and a 316-book library would
-      take 13 rounds. Of the 25 books on the page, 24 were library loans, which
-      Libby's JSON import already covers. **Open decision:** how StoryLib handles
-      *purchased* Kindle books (see "Purchased Kindle books" below).
-- [x] **Libby export check** (F-13). Done 2026-12-13: JSON `cover.format` is
-      `"ebook"`/`"audiobook"`; the CSV has no format signal. Recorded in
-      `docs/ebook-sources-spike.md`, item 5.
-- [x] **Export today's auth emails** into `supabase/templates/audiolib/`
-      (F-06 step 0). Done in R0 (#51).
-- [ ] **Confirm or reverse two calls** made for you:
-      - RA-1: unknown pages on audiolib.io stay "not found" after StoryLib launches.
-      - RA-2: StoryLib's Admin keeps the shared settings (sign-ups, affiliate tag,
-        model) with copy saying they apply to both apps. The alternative is to
-        hide them on StoryLib.
-- [ ] **Optional:** an independent review of the plan as revised in PR #44.
-- [ ] **R5 migration to production** (PR #63, draft until this is done):
-      confirm the `profiles` constraint name on production, run
-      `npm run db:clone-prod` then `node scripts/verify-ebooks-migration.mjs`
-      locally, then apply `supabase/migrations/20261213000000_ebooks.sql` to
-      "Library". Only then merge #63.
+### Waiting on Em
+- [ ] **Paste the branded auth email templates** into Supabase → Auth → Email
+      templates (F-06). Blocked on the agent preparing them (below).
+- [ ] **Sign in to storylib.io with a fresh Google account** (F-07, part of
+      R8-05). After R8 is in production; about two minutes.
+- [ ] **Decide when StoryLib launches publicly**: merge #73 (removes noindex),
+      then submit `storylib.io/sitemap.xml` in Google Search Console (F-08).
+- [ ] *(Optional)* Allow the agent to use a plus-address of Em's Gmail for
+      the F-07 email sign-up and password-reset checks; otherwise Em does them.
+- [ ] *(Optional, only if needed)* A role contact email for Open Library (F-11).
 
-Later owner tasks (domain, Supabase and Google sign-in settings, Amazon
-Associates, branch protection) are in the plan's Part F, tied to R0, R6 and R8.
+### Agent, in order
+1. Merge R8 (#71) when CI is green. Move storylib.io in Vercel from the
+   `storylib/r8-hosts` branch to production, then run
+   `node scripts/verify-hosts.mjs` on both hosts and check `storylib.io/api/mcp`.
+2. Merge #74 (these decisions), then re-record the AudioLib route baseline
+   against production (`node scripts/verify-hosts.mjs --record`).
+3. Prepare the branching auth email templates (D-14): StoryLib-branded when
+   `signup_brand` is `storylib`, AudioLib's byte-identical otherwise.
+4. **On or after 2026-12-28:** merge #72 (R9-02, drop the `profiles.kind`
+   default) and apply its migration to production.
+5. R9-03: finish the Definition of Done table in the parity checklist.
+6. Then section 2's items (AudioLib changes held back until R9).
+
+### Done
+- Google Books key (F-09), Libby export check (F-13), auth email export
+  (F-06 step 0), Kindle paste test (F-12, rejected).
+- storylib.io DNS at DreamHost, Vercel domains, Supabase redirect URL, Google
+  OAuth origin (F-02–F-04), 2026-12-14. StoryLib CI checks required (F-01).
+- Email forwarding to hello@storylib.io and a signed-in check of audiolib.io
+  confirmed by Em.
+
+### Decisions (Em, 2026-12-14)
+- RA-1 reversed: audiolib.io serves the app for /signin, /login and unknown
+  paths, matching StoryLib (#74; route baseline updated).
+- RA-2 kept: StoryLib's Admin shows the shared settings with a note.
+- Purchased Kindle books: added by hand, or through the Goodreads import if
+  they're on Goodreads (the guide says so). No Amazon-data importer.
+- Loved count kept: a loved series counts every volume.
+- Amazon Associates (F-05) skipped: the account closed on 2026-12-11. The
+  affiliate tag stays in Admin settings (Em's choice).
+- Preview-deployment sign-in: not wanted (previews share the production
+  database).
 
 ***
 
@@ -72,12 +83,6 @@ checked against the code and, where possible, reproduced on the local stack.
 All three are covered now (R6): `book-delete-ui`, `library-age-group`, and the
 import steps (`paste-import-stubbed`, `import-ai-mapped-with-series`,
 `update-reimport-shows-diff-and-applies`, `import-goodreads-ebook`).
-
-### Purchased Kindle books (decision needed, replaces the D-11 paste guide)
-Options: Amazon's "Request your data" (Kindle files include the purchased
-titles; slow to arrive but a CSV the generic importer can map), Goodreads
-(if Kindle purchases are synced there, its CSV import already works), or
-leave purchases out for now (Libby covers library loans).
 
 ***
 
