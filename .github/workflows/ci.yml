@@ -291,7 +291,11 @@ jobs:
     name: AudioLib invariance
     runs-on: ubuntu-latest
     # Four suite runs (two trees x two suites) plus an npm ci for the baseline.
-    timeout-minutes: 60
+    # Capture mode is slow (about a minute and a half per coverage step), and
+    # HEAD runs every step the baseline has plus the StoryLib-era ones, so this
+    # outgrew 60 minutes once R6's steps landed: the run was cancelled mid
+    # mobile-audit with no differences found.
+    timeout-minutes: 90
     if: github.event_name == 'pull_request'
     needs: test
     steps:
