@@ -8,7 +8,7 @@ import { searchBooks, seriesVolumes, resultToBook } from "../lib/metadata.js";
 import { GENRE_GROUPS, STATUS_LABEL } from "../lib/bookUtils.js";
 import { Heart } from "lucide-react";
 import { useKind } from "../kinds/KindContext.jsx";
-import { emptyForm, fieldWithRole } from "../kinds/fields.js";
+import { emptyForm, fieldWithRole, fieldLabels } from "../kinds/fields.js";
 
 // The form's empty state comes from the field registry ("form"; see
 // src/kinds/fields.js emptyForm).
@@ -84,6 +84,7 @@ export default function BookForm({
 }) {
   const { t, config } = useKind();
   const secondary = fieldWithRole(config, "secondaryCreator");
+  const volumeKey = config.series.volumeKey;
   const EMPTY = useMemo(() => emptyForm(config), [config]);
   const isNew = !book?.id;
   const [f, setF] = useState(book ? { ...EMPTY, ...book } : { ...EMPTY });
@@ -111,7 +112,7 @@ export default function BookForm({
     debounceRef.current = setTimeout(async () => {
       setSearching(true);
       try {
-        const { results: r } = await searchBooks(q.trim());
+        const { results: r } = await searchBooks(q.trim(), 8, config.kind);
         setResults(r);
       } catch { setResults([]); }
       setSearching(false);
@@ -135,9 +136,9 @@ export default function BookForm({
     if (!picked?.series?.asin) return;
     setLoadingSeries(true);
     try {
-      const { series, volumes } = await seriesVolumes(picked.series.asin);
+      const { series, volumes } = await seriesVolumes(picked.series.asin, config.kind);
       if (!volumes.length) { onToast?.({ text: "Couldn't list series volumes", isError: true }); }
-      else setSeriesPanel({ title: series ?? picked.series.title, volumes, checked: new Set(volumes.map((v) => v.asin)) });
+      else setSeriesPanel({ title: series ?? picked.series.title, volumes, checked: new Set(volumes.map((v) => v[volumeKey])) });
     } catch {
       onToast?.({ text: "Series lookup failed", isError: true });
     }
@@ -165,7 +166,7 @@ export default function BookForm({
     setSaving(true);
     try {
       if (seriesPanel) {
-        const volumes = seriesPanel.volumes.filter((v) => seriesPanel.checked.has(v.asin));
+        const volumes = seriesPanel.volumes.filter((v) => seriesPanel.checked.has(v[volumeKey]));
         await onSaveSeries(
           {
             title: seriesPanel.title,
@@ -290,11 +291,11 @@ export default function BookForm({
           </div>
           <div className="mb-3 max-h-72 space-y-1 overflow-y-auto rounded-lg border border-zinc-300/90 p-2 dark:border-zinc-800">
             {seriesPanel.volumes.map((v) => (
-              <label key={v.asin} className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
+              <label key={v[volumeKey]} className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
                 <input
                   type="checkbox"
-                  checked={seriesPanel.checked.has(v.asin)}
-                  onChange={() => toggleVolume(v.asin)}
+                  checked={seriesPanel.checked.has(v[volumeKey])}
+                  onChange={() => toggleVolume(v[volumeKey])}
                   className="accent-accent-500"
                 />
                 <Cover book={v} className="h-11 w-7 shrink-0" rounded="rounded" />
@@ -415,6 +416,16 @@ export default function BookForm({
                 </Field>
               </div>
               <div className="grid grid-cols-2 gap-3">
+                {config.effort.column !== "duration_minutes" ? (
+                <Field label={fieldLabels(config, "form")[config.effort.column] ?? "Length"}>
+                  <input
+                    type="number" min="1"
+                    value={f[config.effort.column] ?? ""}
+                    onChange={(e) => s(config.effort.column, Number(e.target.value) > 0 ? Math.trunc(Number(e.target.value)) : null)}
+                    className={inputCls}
+                  />
+                </Field>
+                ) : (
                 <Field label="Length">
                   <div className="flex items-center gap-1.5">
                     <input
@@ -443,6 +454,7 @@ export default function BookForm({
                     <span className="text-xs text-zinc-500">m</span>
                   </div>
                 </Field>
+                )}
                 <Field label="Year">
                   <input type="number" value={f.year ?? ""} onChange={(e) => s("year", e.target.value ? Number(e.target.value) : null)} className={inputCls} />
                 </Field>

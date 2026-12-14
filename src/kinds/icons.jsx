@@ -1,7 +1,7 @@
 // Icons by role, per kind (plan R2-04). Client-only: lucide components.
 // Components take the icon for a role from here instead of importing an
 // audio-specific one, so a kind can swap them (D-20).
-import { Headphones, ListMusic, Mic } from "lucide-react";
+import { Headphones, ListMusic, Mic, BookOpenText, ListOrdered, Tablet } from "lucide-react";
 
 export const KIND_ICONS = {
   audiobook: {
@@ -10,6 +10,14 @@ export const KIND_ICONS = {
     queue: ListMusic,             // "Up Next"
     storeLink: Headphones,        // the Audible link
     secondaryCreator: Mic,        // narrator
+  },
+  // D-20
+  ebook: {
+    brand: BookOpenText,
+    drawer: BookOpenText,
+    queue: ListOrdered,
+    storeLink: Tablet,
+    secondaryCreator: Mic,        // unused: ebooks have no secondary creator
   },
 };
 

@@ -161,9 +161,9 @@ export default function App({ session, onSignOut }) {
   // throttled to at most once per calendar day per device.
   const [audiblePromo, setAudiblePromo] = useState(null); // book | null
   const maybePromoteAudible = (book) => {
-    if (!book || prefs.audible_subscriber) return;
-    if (localStorage.getItem("audible_promo_day") === today()) return;
-    localStorage.setItem("audible_promo_day", today());
+    if (!book || prefs[config.prefs.storeSubscriber]) return;
+    if (localStorage.getItem(config.prefs.storePromoDay) === today()) return;
+    localStorage.setItem(config.prefs.storePromoDay, today());
     setAudiblePromo(book);
   };
   const [toast, setToastRaw] = useState(null);
@@ -305,7 +305,7 @@ export default function App({ session, onSignOut }) {
 
           let enriched = {};
           try {
-            const { results } = await metaSearch(`${rec.title} ${rec.author}`, 2);
+            const { results } = await metaSearch(`${rec.title} ${rec.author}`, 2, config.kind);
             if (results[0]) enriched = resultToBook(results[0]);
           } catch { /* best-effort */ }
 
@@ -356,7 +356,7 @@ export default function App({ session, onSignOut }) {
           if (activeIdRef.current !== profileId) return;
           let patch;
           try {
-            patch = toLibbyState(await libbyAvailability(key, book.title, book.author));
+            patch = toLibbyState(await libbyAvailability(key, book.title, book.author, config.kind));
           } catch {
             continue; // transient; try again next visit rather than caching a lie
           }
@@ -553,7 +553,7 @@ export default function App({ session, onSignOut }) {
       // on a shelf you'll be staring at for the next several weeks.
       let enriched = {};
       try {
-        const { results } = await metaSearch(`${book.title} ${book.author ?? ""}`, 3);
+        const { results } = await metaSearch(`${book.title} ${book.author ?? ""}`, 3, config.kind);
         if (results[0]) enriched = resultToBook(results[0]);
       } catch { /* metadata is best-effort */ }
       await db.createBook({
@@ -751,7 +751,7 @@ export default function App({ session, onSignOut }) {
   const MCP_PROMO_MIN_BOOKS = 5;
   const MCP_PROMO_REPEAT_AFTER = 20;
   const bookCount = flattenBooks(books).length;
-  const mcpDismissedAt = prefs.mcp_promo_dismissed_at;
+  const mcpDismissedAt = prefs[config.prefs.mcpPromoDismissedAt];
   const showMcpPromo =
     bookCount >= MCP_PROMO_MIN_BOOKS &&
     (mcpDismissedAt == null || bookCount >= mcpDismissedAt + MCP_PROMO_REPEAT_AFTER);
@@ -760,7 +760,7 @@ export default function App({ session, onSignOut }) {
       <McpPromoCard
         view={view}
         onOpen={() => setSettingsOpen(true)}
-        onDismiss={() => savePrefs({ mcp_promo_dismissed_at: bookCount })}
+        onDismiss={() => savePrefs({ [config.prefs.mcpPromoDismissedAt]: bookCount })}
       />
     );
 
@@ -1049,7 +1049,7 @@ export default function App({ session, onSignOut }) {
                   <>{t("empty.search", { search })}</>
                 ) : (
                   ["recommended", "loved", "read", "reading", "want", "dnf", "crowd"].includes(filter)
-                    ? t(`empty.${filter}`)
+                    ? t(`empty.${filter}`, { threshold: config.crowd.absolute.filter })
                     : t("empty.filtered")
                 )}
               </div>
@@ -1242,8 +1242,8 @@ export default function App({ session, onSignOut }) {
           onRefreshDone={refreshBooks}
           libbyKey={prefs.libby_key ?? ""}
           onLibbyKeyChange={(k) => savePrefs({ libby_key: k })}
-          audibleSubscriber={!!prefs.audible_subscriber}
-          onAudibleSubscriberChange={(v) => savePrefs({ audible_subscriber: v })}
+          audibleSubscriber={!!prefs[config.prefs.storeSubscriber]}
+          onAudibleSubscriberChange={(v) => savePrefs({ [config.prefs.storeSubscriber]: v })}
           onClose={() => { setSettingsOpen(false); setOnboarding(false); }}
           onSignOut={onSignOut}
           onToast={setToast}
@@ -1277,7 +1277,7 @@ export default function App({ session, onSignOut }) {
         <AudiblePromo
           book={audiblePromo}
           affiliateTag={appSettings.affiliate_tag || null}
-          onSubscriber={() => { savePrefs({ audible_subscriber: true }); setAudiblePromo(null); }}
+          onSubscriber={() => { savePrefs({ [config.prefs.storeSubscriber]: true }); setAudiblePromo(null); }}
           onClose={() => setAudiblePromo(null)}
         />
       )}

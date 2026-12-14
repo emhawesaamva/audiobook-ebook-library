@@ -14,7 +14,7 @@ import { useKind } from "../kinds/KindContext.jsx";
 const PRESETS = [1, 2, 4, 8, 12, 20];
 
 export default function HoldModal({ book, editing = false, chosen = false, suggestWeeks = null, willAdd = false, libbyKey = null, onSave, onClear, onClose }) {
-  const { tRich } = useKind();
+  const { tRich, config } = useKind();
   const existing = hasHold(book);
   const [weeks, setWeeks] = useState(
     existing ? String(book.hold_weeks) : suggestWeeks ? String(suggestWeeks) : ""
@@ -33,7 +33,7 @@ export default function HoldModal({ book, editing = false, chosen = false, sugge
   useEffect(() => {
     if (!libbyKey || existing) return;
     let cancelled = false;
-    libbyAvailability(libbyKey, book.title, book.author)
+    libbyAvailability(libbyKey, book.title, book.author, config.kind)
       .then((s) => {
         if (cancelled) return;
         setAvail(s);

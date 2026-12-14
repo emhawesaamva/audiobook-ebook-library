@@ -71,10 +71,10 @@ export default function SeriesModal({ series, recommenders = [], allTags = [], l
     try {
       // Find the series ASIN via any volume's asin->series, else search by title.
       let seriesAsin = null;
-      const { results } = await searchBooks(series.title, 5);
+      const { results } = await searchBooks(series.title, 5, config.kind);
       seriesAsin = results.find((r) => r.series)?.series?.asin ?? null;
       if (!seriesAsin) throw new Error(t("series.notFound"));
-      const { volumes } = await seriesVolumes(seriesAsin);
+      const { volumes } = await seriesVolumes(seriesAsin, config.kind);
       const have = new Set(subBooks.map((b) => b.title.toLowerCase()));
       const haveAsins = new Set(subBooks.map((b) => b.asin).filter(Boolean));
       const fresh = volumes.filter((v) => !have.has(v.title.toLowerCase()) && !haveAsins.has(v.asin));
@@ -139,7 +139,7 @@ export default function SeriesModal({ series, recommenders = [], allTags = [], l
             <div className="mb-2 text-sm font-medium">{missing.length} volume{missing.length === 1 ? "" : "s"} you don't have:</div>
             <ul className="mb-2 space-y-0.5 text-sm">
               {missing.map((v) => (
-                <li key={v.asin} className="text-zinc-600 dark:text-zinc-300">
+                <li key={v[config.series.volumeKey]} className="text-zinc-600 dark:text-zinc-300">
                   <span className="text-xs text-zinc-500 dark:text-zinc-400">#{v.position}</span> {v.title}
                 </li>
               ))}

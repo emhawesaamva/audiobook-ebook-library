@@ -59,9 +59,9 @@ export default {
   "promo.subscriber": "Already a subscriber",
 
   // ---- import guides ----
-  "guides.audible.step1": "Install the free <strong>Audible Library Extractor</strong> extension for Chrome or Edge.",
-  "guides.audible.step2": "Log in to audible.com and navigate to your library.",
-  "guides.audible.step3": "Click the <strong>Audible Library Extractor</strong> button below the search input.",
+  // One step per line.
+  "guides.store.steps": "Install the free <strong>Audible Library Extractor</strong> extension for Chrome or Edge.\nLog in to audible.com and navigate to your library.\nClick the <strong>Audible Library Extractor</strong> button below the search input.\nChoose what to extract, then click the blue button to start.\nWhen finished, open the gallery menu (top right) → <strong>Extension tools → Export CSV → Raw data</strong>.\nReturn here, click Import, and select that file.",
+  "guides.libby.format": "Choose <strong>Spreadsheet</strong> to download a CSV file.",
   "guides.libby.note": "Only audiobook activity is imported — ebooks and magazines are skipped automatically.",
 
   // ---- stats ----
@@ -105,7 +105,7 @@ export default {
   "empty.reading": "Whatever you're listening to right now appears here — set a book to Reading, or press play on your Up Next queue.",
   "empty.want": "Your listening wishlist appears here — mark books as Want to Listen, or add picks from the Recommend tab.",
   "empty.dnf": "Books you set aside without finishing appear here, along with how far you got and why.",
-  "empty.crowd": "No books in your library have crowd ratings of 4.5★ or higher yet. Books added via the search autofill include public ratings automatically — or run the metadata refresh script to backfill your existing library.",
+  "empty.crowd": "No books in your library have crowd ratings of {threshold}★ or higher yet. Books added via the search autofill include public ratings automatically — or run the metadata refresh script to backfill your existing library.",
   "empty.filtered": "No books match the genre or rating filters — try widening them.",
   "mcpPromo.bodyShort": "Connect your own AI assistant and ask it what to listen to next — it answers from the books you've actually loved.",
   "mcpPromo.body": "Connect your own AI assistant and ask it what to listen to next — it answers from the books you've actually loved, and can add them for you.",
@@ -152,4 +152,7 @@ export default {
   "import.otherFormatsSkipped": "{n} non-audiobook entries skipped",
   "import.audibleNoBooks": "No books found in Audible export — make sure this is an Audible Library Extractor JSON file",
   "import.audibleNotCsv": "Not an Audible Library Extractor CSV: missing Title column",
+
+  // ---- shared page (D-16) ----
+  "share.needLibrary": "<a>Create an AudioLib library</a> to add books.",
 };

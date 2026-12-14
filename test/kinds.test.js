@@ -61,7 +61,23 @@ test("t fills placeholders and leaves unknown ones visible", () => {
 
 test("kindConfig throws on an unknown kind", () => {
   assert.throws(() => kindConfig("vinyl"), /Unknown kind/);
-  assert.deepEqual(Object.keys(KINDS), ["audiobook"]);
+  assert.deepEqual(Object.keys(KINDS), ["audiobook", "ebook"]);
+});
+
+test("the ebook strings have exactly the audiobook keys, none empty (TEST-03 part 2)", () => {
+  const audio = kindConfig("audiobook").strings, ebook = kindConfig("ebook").strings;
+  assert.deepEqual(Object.keys(ebook).sort(), Object.keys(audio).sort());
+  for (const [k, v] of Object.entries(ebook)) assert.ok(typeof v === "string" && v.trim(), `empty: ${k}`);
+  // Placeholders match, so the same t() call works for both.
+  const holes = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
+  for (const k of Object.keys(audio)) assert.equal(holes(ebook[k]), holes(audio[k]), `placeholders differ: ${k}`);
+});
+
+test("both kinds have the same config shape", () => {
+  const shape = (o, path = "") => Object.entries(o).flatMap(([k, v]) =>
+    v && typeof v === "object" && !Array.isArray(v) && k !== "strings" && k !== "in" && k !== "schema" ? shape(v, `${path}${k}.`) : [`${path}${k}`]);
+  const without = (c) => shape({ ...c, fields: [] }).filter((k) => !k.startsWith("fields")).sort();
+  assert.deepEqual(without(kindConfig("ebook")), without(kindConfig("audiobook")));
 });
 
 test("the audiobook config reproduces today's values", () => {

@@ -100,9 +100,22 @@ export default {
   },
 
   // Import formats this kind refuses, with the message shown (R4-03, D-11).
+  // How a catalogue series volume is identified in lists: the catalogue's ASIN.
+  series: { volumeKey: "asin" },
+
+  // Per-brand preference names (D-06, D-15). user_settings keys, except
+  // storePromoDay, which is a localStorage key.
+  prefs: {
+    storeSubscriber: "audible_subscriber",
+    storePromoDay: "audible_promo_day",
+    mcpPromoDismissedAt: "mcp_promo_dismissed_at",
+  },
+
   import: {
     refuseFormats: [],
     refuseMessage: null,
+    // The store guide's documentation link (ImportGuides).
+    storeGuideUrl: "https://joonaspaakko.gitbook.io/audible-library-extractor/gallery/csv-export",
   },
 
   // Every AI prompt sentence (R2-03). ai.js and the MCP server assemble them.

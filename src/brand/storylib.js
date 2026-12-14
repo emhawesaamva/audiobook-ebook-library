@@ -10,6 +10,8 @@ export default {
   recommenderName: "StoryLib",
   affiliateDisclosure: "As an Amazon Associate, StoryLib.io earns from qualifying purchases.",
   defaultKind: "ebook",
+  // storylib.io goes live in R8, which sets this to true (D-16).
+  live: false,
   mcpUrl: "https://storylib.io/api/mcp",
   mcp: {
     name: "storylib",

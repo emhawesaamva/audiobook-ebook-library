@@ -2,10 +2,12 @@
 // wizard so the import instructions stay in one place.
 import { useState } from "react";
 import { pillToggle } from "./shared.jsx";
-import { useKind } from "../kinds/KindContext.jsx";
+import { useKind, richText } from "../kinds/KindContext.jsx";
 
+// The first guide is the store's (Audible for audiobooks, Kindle for ebooks);
+// its label and steps come from the kind.
 const SOURCES = [
-  { id: "audible", label: "Audible" },
+  { id: "store", label: null },
   { id: "goodreads", label: "Goodreads" },
   { id: "libby", label: "Libby" },
   { id: "storygraph", label: "StoryGraph" },
@@ -16,8 +18,8 @@ const panel = "mt-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs dar
 const list = "list-decimal space-y-1 pl-4 text-zinc-600 dark:text-zinc-300";
 
 export default function ImportGuides() {
-  const { t, tRich } = useKind();
-  const [open, setOpen] = useState(null); // "audible" | "goodreads" | "libby" | "storygraph" | null
+  const { t, tRich, config } = useKind();
+  const [open, setOpen] = useState(null); // "store" | "goodreads" | "libby" | "storygraph" | null
   return (
     <>
       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -27,24 +29,21 @@ export default function ImportGuides() {
             onClick={() => setOpen(open === g.id ? null : g.id)}
             className={pillToggle(open === g.id)}
           >
-            How to export from {g.label}
+            How to export from {g.label ?? config.links.storeName}
           </button>
         ))}
       </div>
 
-      {open === "audible" && (
+      {open === "store" && (
         <div className={panel}>
           <ol className={list}>
-            <li>{tRich("guides.audible.step1")}</li>
-            <li>{t("guides.audible.step2")}</li>
-            <li>{tRich("guides.audible.step3")}</li>
-            <li>Choose what to extract, then click the blue button to start.</li>
-            <li>When finished, open the gallery menu (top right) → <strong>Extension tools → Export CSV → Raw data</strong>.</li>
-            <li>Return here, click Import, and select that file.</li>
+            {t("guides.store.steps").split("\n").map((step) => <li key={step}>{richText(step)}</li>)}
           </ol>
-          <a href="https://joonaspaakko.gitbook.io/audible-library-extractor/gallery/csv-export" target="_blank" rel="noopener noreferrer" className={link}>
-            Documentation →
-          </a>
+          {config.import.storeGuideUrl && (
+            <a href={config.import.storeGuideUrl} target="_blank" rel="noopener noreferrer" className={link}>
+              Documentation →
+            </a>
+          )}
         </div>
       )}
       {open === "goodreads" && (
@@ -67,7 +66,7 @@ export default function ImportGuides() {
             <li>Open the <strong>Libby app</strong> or visit <strong>libbyapp.com</strong>.</li>
             <li>Tap <strong>Shelf</strong>, then tap <strong>Timeline</strong> at the top of the screen.</li>
             <li>Tap <strong>Actions → Export Timeline</strong>.</li>
-            <li>Choose <strong>Spreadsheet</strong> to download a CSV file.</li>
+            <li>{tRich("guides.libby.format")}</li>
             <li>Return here, click Import, and select that file.</li>
           </ol>
           <p className="mt-2 text-zinc-500 dark:text-zinc-400">{t("guides.libby.note")}</p>
