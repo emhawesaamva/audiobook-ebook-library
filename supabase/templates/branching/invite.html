@@ -1,0 +1,9 @@
+{{ if eq .Data.signup_brand "storylib" }}<h2>You've been invited to StoryLib</h2>
+
+<p>You've been invited to create a StoryLib account. Follow the link below to accept.</p>
+<p><a href="{{ .ConfirmationURL }}">Accept invitation</a></p>
+
+<p>StoryLib · storylib.io</p>{{ else }}<h2>You've been invited</h2>
+
+<p>You've been invited to create an account. Follow the link below to accept.</p>
+<p><a href="{{ .ConfirmationURL }}">Accept invitation</a></p>{{ end }}

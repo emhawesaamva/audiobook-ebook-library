@@ -13,14 +13,11 @@ and who owns it is in `to-do.md` section 0; **why** is in
 | R0–R5 | #51, #64, #67, #63 | in production |
 | R6 app | #69 | in production |
 | R7 MCP | #70 | in production |
-| R8 hosts (storylib.io) | #71 | CI; merge when green |
-| Em's decisions (RA-1, Kindle guide, this file, to-do) | #74 | draft, stacked on #71 |
-| R9-01 launch (remove noindex) | #73 | draft, stacked on #71; **Em decides when** |
-| R9-02 drop `profiles.kind` default | #72 | draft, stacked on #71; **not before 2026-12-28** |
-
-Stacked PRs: after #71 merges, retarget each to `master`
-(`gh pr edit <n> --base master`), merge `origin/master` into the branch, and
-push.
+| R8 hosts (storylib.io) | #71 | in production; storylib.io serves production (2026-12-14) |
+| Em's decisions (RA-1, Kindle guide, this file, to-do) | #74 | in production |
+| F-06 branching auth email templates | `storylib/f06-email-templates` | PR open; then Em pastes them (below) |
+| R9-01 launch (remove noindex) | #73 | draft on master; **Em decides when** |
+| R9-02 drop `profiles.kind` default | #72 | draft on master; **not before 2026-12-28** |
 
 ## Merging
 
@@ -44,16 +41,35 @@ push.
    (`storylib.io` on that host).
 5. Through the AudioLib MCP connector, `get_library` counts are unchanged.
 
-## R8 merge steps
+`/api/mcp` on a preview or branch domain returns 500 ("not configured")
+because the service key is Production-only; that is expected and is not a bug.
+Vercel project `library` is `prj_DFUTXaWVZznuDXqN0qK5g8zIXQVK`, team
+`team_vHiHvmTEuq6rCYoqBxB3Xgn5`. The Vercel MCP can't edit a domain's git
+branch and the Vercel CLI isn't logged in, so domain edits are Em's (dashboard).
 
-1. Merge #71.
-2. Vercel project `library` (`prj_DFUTXaWVZznuDXqN0qK5g8zIXQVK`, team
-   `team_vHiHvmTEuq6rCYoqBxB3Xgn5`): `storylib.io` is currently attached to the
-   git branch `storylib/r8-hosts` for pre-merge testing. Clear its git branch
-   so it serves production. `www.storylib.io` already 308-redirects to it.
-3. Smoke-check both hosts as above. `/api/mcp` on a preview or branch domain
-   returns 500 ("not configured") because the service key is Production-only;
-   that is expected and is not a bug.
+## Auth email templates (D-14, F-06)
+
+- Sources: `supabase/templates/audiolib/` (the R0-08 export of the hosted
+  templates — never edit by hand), `supabase/templates/storylib/` (StoryLib
+  copy). `npm run build:auth-templates` writes `supabase/templates/branching/`
+  = `{{ if eq .Data.signup_brand "storylib" }}StoryLib{{ else }}AudioLib export{{ end }}`.
+  `test/auth-templates.test.js` checks they are current and that the else
+  branch is the export byte for byte.
+- `npm run verify:auth-templates -- <empty dir>` sends all five emails per brand
+  through a throwaway local Supabase stack on ports 544xx (the normal stack
+  keeps running) and compares each received body with its source. Passed
+  10/10 on 2026-12-14. Caveats it handles: the mail transport adds CRLF line
+  ends and a final CRLF to every email; the local stack sends Supabase's
+  built-in templates for its first few seconds, so it warms up first.
+- There is no Supabase access token on this machine, so Em pastes them:
+  Supabase dashboard → project Library → Authentication → Emails → for each of
+  Confirm signup, Invite user, Magic link, Change email address, Reset
+  password: replace the message body with the whole of
+  `supabase/templates/branching/<confirmation|invite|magic_link|email_change|recovery>.html`
+  and save. Subjects stay as they are.
+- After the paste: F-07 includes an email sign-up on storylib.io (StoryLib
+  email) and a reset for an AudioLib account (AudioLib email, unchanged).
+  Fallback if the hosted mailer misbehaves: paste the `audiolib/` files back.
 
 ## Environment
 
