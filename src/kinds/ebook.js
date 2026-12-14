@@ -24,7 +24,10 @@ export default {
     short: (book) => (book.page_count ? pages(book.page_count) : null),
     rough: (book) => (book.page_count ? `${book.page_count} p` : null),
     total: (sum) => sum,
-    totalShort: (sum) => Number(sum).toLocaleString("en-US"),
+    // The big number on a stat card, and the same with its unit ("… total").
+    totalValue: (sum) => Number(sum).toLocaleString("en-US"),
+    totalShort: (sum) => pages(sum),
+    goalPlaceholder: "e.g. 5000",
     goalType: "pages",
     unit: "pages",
     bucket(book) {
@@ -71,6 +74,22 @@ export default {
     source: "google_books",
     refreshPaceMs: 700,
     importPaceMs: 700,
+  },
+
+  // The landing page mockup's cover art, from the ebook catalogue (R6-03),
+  // keyed by title.
+  landingCovers: {
+    "Project Hail Mary": "https://books.google.com/books/content?id=CnSJEQAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api",
+    "It Ends with Us": "https://books.google.com/books/content?id=peTPCgAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api",
+    "Dune": "https://books.google.com/books/content?id=nrRKDwAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api",
+    "The Martian": "https://books.google.com/books/content?id=oGGMDQAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api",
+    "The Way of Kings": "https://books.google.com/books/content?id=d-nv9nnEnVwC&printsec=frontcover&img=1&zoom=1&source=gbs_api",
+    "A Game of Thrones": "https://books.google.com/books/content?id=hXNvadj27ekC&printsec=frontcover&img=1&zoom=1&source=gbs_api",
+    "Where the Crawdads Sing": "https://books.google.com/books/content?id=ey5lDwAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api",
+    "Wool": "https://books.google.com/books/content?id=xQp-oAEACAAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api",
+    "The Hunger Games": "https://books.google.com/books/content?id=Yz8Fnw0PlEQC&printsec=frontcover&img=1&zoom=1&source=gbs_api",
+    "Harry Potter and the Sorcerer's Stone": "https://books.google.com/books/content?id=fo4rzdaHDAwC&printsec=frontcover&img=1&zoom=1&source=gbs_api",
+    "Dungeon Crawler Carl": "https://books.google.com/books/content?id=506EEQAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api",
   },
 
   // How a catalogue series volume is identified in lists: Audible's product id; an ebook volume's asin is null on purpose (R4-02).

@@ -34,7 +34,10 @@ export default {
     rough: (book) => (book.duration_minutes ? `${Math.round(book.duration_minutes / 60)}h` : null),
     // A sum of minutes as the number shown in goals and stat cards (hours).
     total: (sum) => Math.round(sum / 60),
+    // The big number on a stat card, and the same with its unit ("… total").
+    totalValue: (sum) => `${Math.round(sum / 60)}h`,
     totalShort: (sum) => `${Math.round(sum / 60)}h`,
+    goalPlaceholder: "e.g. 200",
     goalType: "hours",
     unit: "hours",
     // The "Length" sort's section heading.
@@ -100,6 +103,10 @@ export default {
   },
 
   // Import formats this kind refuses, with the message shown (R4-03, D-11).
+  // The landing page mockup's cover art by title; empty keeps the Audible
+  // covers Landing.jsx was built with.
+  landingCovers: {},
+
   // How a catalogue series volume is identified in lists: the catalogue's ASIN.
   series: { volumeKey: "asin" },
 

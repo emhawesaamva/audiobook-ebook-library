@@ -106,7 +106,7 @@ export default function Stats({ books, goals, onSetGoal, readOnly = false, title
       {/* headline stats */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard value={stats.finishedThisYear} label={`Finished in ${year}`} />
-        <StatCard value={effort.totalShort(stats.effortYear)} label={t("stats.effortInYear", { year })} />
+        <StatCard value={effort.totalValue(stats.effortYear)} label={t("stats.effortInYear", { year })} />
         <StatCard value={stats.finishedEver} label="Finished all-time" sub={`${effort.totalShort(stats.effortEver)} total`} />
         <StatCard value={`${stats.avg}★`} label="Average rating" />
       </div>
@@ -223,12 +223,13 @@ export default function Stats({ books, goals, onSetGoal, readOnly = false, title
 }
 
 function GoalSetter({ label, year, onSet }) {
+  const effortPlaceholder = useKind().config.effort.goalPlaceholder;
   const [v, setV] = useState("");
   return (
     <div className="flex items-end gap-3 rounded-xl border border-dashed border-zinc-300 p-4 dark:border-zinc-700">
       <div className="flex-1">
         <label className={labelCls}>Set a {year} {label} goal</label>
-        <input type="number" min="1" value={v} onChange={(e) => setV(e.target.value)} className={inputCls} placeholder={label === "books" ? "e.g. 24" : "e.g. 200"} />
+        <input type="number" min="1" value={v} onChange={(e) => setV(e.target.value)} className={inputCls} placeholder={label === "books" ? "e.g. 24" : effortPlaceholder} />
       </div>
       <button
         onClick={() => v > 0 && onSet(Number(v))}

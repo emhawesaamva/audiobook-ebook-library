@@ -75,7 +75,7 @@ test("the ebook strings have exactly the audiobook keys, none empty (TEST-03 par
 
 test("both kinds have the same config shape", () => {
   const shape = (o, path = "") => Object.entries(o).flatMap(([k, v]) =>
-    v && typeof v === "object" && !Array.isArray(v) && k !== "strings" && k !== "in" && k !== "schema" ? shape(v, `${path}${k}.`) : [`${path}${k}`]);
+    v && typeof v === "object" && !Array.isArray(v) && k !== "strings" && k !== "in" && k !== "schema" && k !== "landingCovers" ? shape(v, `${path}${k}.`) : [`${path}${k}`]);
   const without = (c) => shape({ ...c, fields: [] }).filter((k) => !k.startsWith("fields")).sort();
   assert.deepEqual(without(kindConfig("ebook")), without(kindConfig("audiobook")));
 });

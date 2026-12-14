@@ -5,7 +5,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Dialog, Stars, Cover, Spinner, btnPrimary, btnSecondary, inputCls, selectCls, selectArrowStyle, labelCls } from "./shared.jsx";
 import { searchBooks, seriesVolumes, resultToBook } from "../lib/metadata.js";
-import { GENRE_GROUPS, STATUS_LABEL } from "../lib/bookUtils.js";
+import { genreGroups, statusLabels } from "../lib/bookUtils.js";
 import { Heart } from "lucide-react";
 import { useKind } from "../kinds/KindContext.jsx";
 import { emptyForm, fieldWithRole, fieldLabels } from "../kinds/fields.js";
@@ -313,7 +313,7 @@ export default function BookForm({
           <div className="mb-3 grid grid-cols-2 gap-3">
             <Field label="Genre">
               <select value={f.genre} onChange={(e) => s("genre", e.target.value)} className={selectCls} style={selectArrowStyle}>
-                {Object.entries(GENRE_GROUPS).map(([group, list]) => group ? <optgroup key={group} label={group}>{list.map((g) => <option key={g}>{g}</option>)}</optgroup> : list.map((g) => <option key={g}>{g}</option>))}
+                {Object.entries(genreGroups(t)).map(([group, list]) => group ? <optgroup key={group} label={group}>{list.map((g) => <option key={g}>{g}</option>)}</optgroup> : list.map((g) => <option key={g}>{g}</option>))}
               </select>
             </Field>
             <Field label="Subgenre">
@@ -342,7 +342,7 @@ export default function BookForm({
           <div className="grid grid-cols-2 gap-3">
             <Field label="Genre">
               <select value={f.genre ?? "Other"} onChange={(e) => s("genre", e.target.value)} className={selectCls} style={selectArrowStyle}>
-                {Object.entries(GENRE_GROUPS).map(([group, list]) => group ? <optgroup key={group} label={group}>{list.map((g) => <option key={g}>{g}</option>)}</optgroup> : list.map((g) => <option key={g}>{g}</option>))}
+                {Object.entries(genreGroups(t)).map(([group, list]) => group ? <optgroup key={group} label={group}>{list.map((g) => <option key={g}>{g}</option>)}</optgroup> : list.map((g) => <option key={g}>{g}</option>))}
               </select>
             </Field>
             <Field label="Subgenre">
@@ -354,7 +354,7 @@ export default function BookForm({
             <div className="grid grid-cols-2 gap-3">
               <Field label="Status">
                 <select value={f.status ?? "wanttoread"} onChange={(e) => s("status", e.target.value)} className={selectCls} style={selectArrowStyle}>
-                  {Object.entries(STATUS_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  {Object.entries(statusLabels(t)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </Field>
               {secondary && (
