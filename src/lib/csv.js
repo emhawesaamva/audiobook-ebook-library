@@ -29,7 +29,10 @@ export function parseCSV(text) {
 // Goodreads CSV -> array of book-field objects.
 // Notable: ISBNs arrive Excel-escaped as ="9780765326355"; "Exclusive Shelf"
 // holds read/currently-reading/to-read; ratings are whole stars 0-5.
-export function parseGoodreadsCSV(text) {
+export function parseGoodreadsCSV(text, config = kindConfig(DEFAULT_KIND)) {
+  // Page counts only for a kind that stores them (ebooks); the audiobook rows
+  // stay exactly as they were.
+  const wantsPages = (config.fields ?? []).some((f) => f.key === "page_count");
   const rows = parseCSV(text);
   if (!rows.length) return { books: [], errors: ["Empty file"] };
   const header = rows[0].map((h) => h.trim().toLowerCase());
@@ -37,7 +40,8 @@ export function parseGoodreadsCSV(text) {
   const iTitle = col("Title"), iAuthor = col("Author"), iRating = col("My Rating"),
     iShelf = col("Exclusive Shelf"), iIsbn13 = col("ISBN13"), iIsbn = col("ISBN"),
     iDateRead = col("Date Read"), iYear = col("Original Publication Year"),
-    iAvg = col("Average Rating"), iReview = col("My Review"), iReadCount = col("Read Count");
+    iAvg = col("Average Rating"), iReview = col("My Review"), iReadCount = col("Read Count"),
+    iPages = col("Number of Pages");
   if (iTitle === -1 || iAuthor === -1)
     return { books: [], errors: ["Not a Goodreads export: missing Title/Author columns"] };
 
@@ -64,6 +68,7 @@ export function parseGoodreadsCSV(text) {
         goodreads_rating: Number(r[iAvg]) || null,
         notes: (r[iReview] ?? "").trim() || null,
         reread_count: Math.max(0, (Number(r[iReadCount]) || 1) - 1),
+        ...(wantsPages ? { page_count: Number(r[iPages]) > 0 ? Math.trunc(Number(r[iPages])) : null } : {}),
       });
     } catch (e) {
       errors.push(`Row "${title}": ${e.message}`);
@@ -132,7 +137,8 @@ export function parseLibbyCSV(text) {
   return { books: libbyEventsToBooks(events), errors: [] };
 }
 
-export function parseLibbyJSON(text) {
+export function parseLibbyJSON(text, config = kindConfig(DEFAULT_KIND)) {
+  const keep = config.libby.timelineFormat;
   let data;
   try { data = JSON.parse(text); } catch { return { books: [], errors: ["Invalid JSON file"] }; }
   const timeline = data.timeline ?? [];
@@ -142,7 +148,7 @@ export function parseLibbyJSON(text) {
   const events = [];
   for (const t of timeline) {
     const format = t.cover?.format;
-    if (format && format !== "audiobook") { skipped++; continue; }
+    if (format && format !== keep) { skipped++; continue; }
     events.push({
       title: t.title?.text ?? t.title ?? "",
       author: t.author ?? "",

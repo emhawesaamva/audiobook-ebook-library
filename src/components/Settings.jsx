@@ -66,8 +66,8 @@ export default function Settings({
     for (const book of leafBooks) {
       if (refreshAbort.current) break;
       try {
-        const { source, results } = await searchBooks(`${book.title} ${book.author ?? ""}`, 5);
-        if (source === "audible") {
+        const { source, results } = await searchBooks(`${book.title} ${book.author ?? ""}`, 5, config.kind);
+        if (source === config.metadata.source) {
           const match = results.find((r) => {
             const bt = norm(book.title), rt = norm(r.title);
             if (!bt || !rt) return false;
@@ -91,7 +91,7 @@ export default function Settings({
           }
         }
       } catch { /* skip this book */ }
-      await new Promise((r) => setTimeout(r, 180));
+      await new Promise((r) => setTimeout(r, config.metadata.refreshPaceMs));
       setRefreshing((p) => p ? { ...p, done: p.done + 1, filled } : null);
     }
 
@@ -111,6 +111,7 @@ export default function Settings({
     try {
       const source = formatToSource(format);
       const r = await runImport(parsed, {
+        config,
         books, enrich, source, onImportBooks, onUpdateBooks, onProgress: setImporting,
       });
       if (r.allExisting) {
@@ -143,7 +144,7 @@ export default function Settings({
     setAnalyzing(true);
     let result;
     try {
-      result = await parseImportFile(text, file.name);
+      result = await parseImportFile(text, file.name, config);
     } catch (err) {
       setAnalyzing(false);
       onToast?.({ text: `Couldn't read that file: ${err.message}`, isError: true });

@@ -20,7 +20,7 @@ const AGE_GROUPS = [
 const STEP_TITLES = ["Name your library", "Who's it for?", "Bring in your books"];
 
 export default function OnboardingWizard({ profile, books, onRename, onAgeGroupChange, onImportBooks, onUpdateBooks, onToast, onClose }) {
-  const { t } = useKind();
+  const { t, config } = useKind();
   const [step, setStep] = useState(1);
   const [name, setName] = useState(profile.name);
   const [ageGroup, setAgeGroup] = useState(profile.age_group ?? "adult");
@@ -52,7 +52,7 @@ export default function OnboardingWizard({ profile, books, onRename, onAgeGroupC
     if (!parsed.length) return;
     try {
       const source = formatToSource(format);
-      const r = await runImport(parsed, { books, enrich, source, onImportBooks, onUpdateBooks, onProgress: setImporting });
+      const r = await runImport(parsed, { config, books, enrich, source, onImportBooks, onUpdateBooks, onProgress: setImporting });
       setImporting(null);
       if (r.allExisting) { onToast?.({ text: `All ${sourceLabel} books are already in this library` }); return; }
       setImportedCount((n) => n + r.imported);
@@ -77,7 +77,7 @@ export default function OnboardingWizard({ profile, books, onRename, onAgeGroupC
     setAnalyzing(true);
     let result;
     try {
-      result = await parseImportFile(text, file.name);
+      result = await parseImportFile(text, file.name, config);
     } catch (err) {
       setAnalyzing(false);
       onToast?.({ text: `Couldn't read that file: ${err.message}`, isError: true });
