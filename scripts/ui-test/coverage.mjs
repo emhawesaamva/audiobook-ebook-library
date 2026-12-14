@@ -1184,6 +1184,72 @@ try {
     await page.getByText("Set a new password").waitFor({ state: "visible", timeout: 20000 });
     await page.keyboard.press("Escape");
   });
+
+  // ---------- backlog: flows the bug triage found uncovered (to-do.md) ----------
+  const freshPage = async () => {
+    await page.goto("about:blank");
+    await page.goto(FIRST_URL, { waitUntil: "domcontentloaded" });
+    // Signed in or not, wait until the page shows which before acting.
+    const settings = page.locator('button[aria-label="Settings"]');
+    await settings.or(page.getByRole("button", { name: "Sign in" }).first()).first().waitFor({ state: "visible", timeout: 30000 });
+    if (!(await settings.isVisible())) await signInAgain();
+    await settings.waitFor({ state: "visible" });
+  };
+
+  await step("book-delete-ui", async () => {
+    const [lib] = await kindLibraries();
+    await service.rest("books", { method: "POST", body: { profile_id: lib.id, title: "Deletable Stub", author: "Short Lived", status: "wanttoread" } });
+    await freshPage();
+    await page.getByText("Deletable Stub").first().click();
+    await page.getByRole("button", { name: "Delete", exact: true }).first().click();
+    await page.getByText('Delete "Deletable Stub"?').waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "Delete", exact: true }).last().click();
+    for (let i = 0; i < 20; i++) {
+      if (!(await service.rest(`books?profile_id=eq.${lib.id}&title=eq.Deletable%20Stub&select=id`)).length) {
+        await page.getByText("Deletable Stub").waitFor({ state: "hidden" });
+        return;
+      }
+      await page.waitForTimeout(300);
+    }
+    throw new Error("book not deleted");
+  });
+
+  await step("library-age-group", async () => {
+    const [lib] = await kindLibraries();
+    await freshPage();
+    await openSettings();
+    await page.getByRole("button", { name: "Teens", exact: true }).click();
+    for (let i = 0; i < 20; i++) {
+      const [row] = await service.rest(`profiles?id=eq.${lib.id}&select=age_group`);
+      if (row?.age_group === "teens") break;
+      if (i === 19) throw new Error(`age group is ${row?.age_group}`);
+      await page.waitForTimeout(300);
+    }
+    await page.getByRole("button", { name: "Adult", exact: true }).click();
+    await page.keyboard.press("Escape");
+  });
+
+  await step("libby-availability-badge", async () => {
+    // A library code and a wanted book never checked: the background refresh
+    // asks /api/metadata?libby=… (stubbed) and the card shows the wait.
+    const acct = await me();
+    const [us] = await service.rest(`user_settings?account_id=eq.${acct}&select=settings`);
+    await service.rest(`user_settings?account_id=eq.${acct}`, { method: "PATCH", body: { settings: { ...(us?.settings ?? {}), libby_key: "stublib" } } });
+    const [lib] = await kindLibraries();
+    await service.rest("books", { method: "POST", body: { profile_id: lib.id, title: "Waitlisted Stub", author: "Popular Writer", status: "wanttoread" } });
+    const seen = [];
+    await withMetadata((url) => {
+      if (url.includes("libby=")) { seen.push(url); return { owned: true, available: false, waitDays: 3, holds: 2, copies: 1 }; }
+      return { source: KIND.metadata.source, results: [] };
+    }, async () => {
+      await freshPage();
+      await page.getByText("~3d wait").first().waitFor({ state: "visible", timeout: 30000 });
+    });
+    if (!seen.some((u) => u.includes("libby=stublib"))) throw new Error("no availability lookup");
+    if (KIND.kind === "ebook" && !seen.some((u) => u.includes("kind=ebook"))) throw new Error("ebook lookup without kind=ebook");
+    const [row] = await service.rest(`books?profile_id=eq.${lib.id}&title=eq.Waitlisted%20Stub&select=libby_state,libby_wait_days`);
+    if (row?.libby_state !== "wait") throw new Error(`cached state ${row?.libby_state}`);
+  });
 } catch (e) {
   fatal = e;
   console.log(`\nFATAL: ${e.message}`);
