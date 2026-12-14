@@ -84,7 +84,7 @@ AudioLib's side of every row is proven by INV-1 (the `invariance` CI job and
 | P-30 | Starter explainer card (3 views) | R6 | R1 | `test:test/components/StarterExplainer.test.jsx › P-30 starter explainer` | done |
 | P-31 | "Use your library with Claude" promo; per-brand dismissal | R6 | R5 | `test:test/components/McpPromo.test.jsx › P-31 mcp promo`; `e2e:mcp-promo-shows-first-and-dismisses` | done |
 | P-32 | Share modal link | R6 | | `e2e:share-dialog` | done |
-| P-33 | Contact modal → `feedback` brand | R5 | | `script:scripts/test-integration.js › feedback brand` | |
+| P-33 | Contact modal → `feedback` brand | R5 | | `script:scripts/test-integration.js › feedback brand` | done |
 
 ## C.3 Add / edit
 
@@ -112,7 +112,7 @@ AudioLib's side of every row is proven by INV-1 (the `invariance` CI job and
 | P-48 | Holds tab | R6 | R2 | `e2e:holds-tab-lists-the-hold`; `e2e:hold-edit-updates-the-countdown`; `e2e:hold-clear-empties-the-tab` | done |
 | P-49 | Hold modal ("Want to Read") | R6 | R2 | `e2e:hold-prompt-opens-from-libby-link`; `e2e:hold-save` | done |
 | P-50 | Libby links (`/scope-auto/books/`) | R6 | R2 | `test:test/bookUtils.test.js › P-50 libbySearchUrl` | done |
-| P-51 | Background availability refresh (ebook formats) | R4 | R6 | `test:test/metadata-core.test.js › ebook format list pinned` | |
+| P-51 | Background availability refresh (ebook formats) | R4 | R6 | `test:test/metadata-core.test.js › ebook format list pinned` | done |
 | P-52 | Borrowed action | R6 | | `e2e:borrowed-clears-the-hold-starts-it-and-leaves-the-queue` | done |
 
 ## C.5 Recommend
@@ -156,7 +156,7 @@ AudioLib's side of every row is proven by INV-1 (the `invariance` CI job and
 | P-77 | Import help text | R6 | R2 | `test:test/kinds.test.js › P-77 copy` | done |
 | P-78 | Enrich checkbox | R6 | R2 | `test:test/kinds.test.js › P-78 copy` | done |
 | P-79 | Import guides (Kindle via paste) | R6 | | `e2e:import-guides-open` | done |
-| P-80 | Format detection and parsers (ebook) | R4 | | `test:test/csv.test.js › P-80 ebook parsers`; `e2e:import-goodreads-ebook`; `e2e:audible-file-refused` | |
+| P-80 | Format detection and parsers (ebook) | R4 | | `test:test/csv.test.js › P-80 ebook parsers`; `e2e:import-goodreads-ebook`; `e2e:audible-file-refused` | done |
 | P-81 | AI column mapping and row repair (field list) | R6 | R2 | `test:test/ai.test.js › P-81 mapping and repair prompts` | done |
 | P-82 | Import confirm / update confirm / triage | R6 | | `e2e:import-ai-mapped-with-series`; `e2e:update-reimport-shows-diff-and-applies` | done |
 | P-83 | Smart-merge fill fields | R6 | R3 | `test:test/importBooks.test.js › P-83 mergeBook(ebook)` | done |
@@ -175,8 +175,8 @@ AudioLib's side of every row is proven by INV-1 (the `invariance` CI job and
 | P-91 | Login, sign-up, reset, Google | R6 | R8 | `e2e:signup-form-renders`; `e2e:forgot-password-form-renders`; `manual:R8 sign-up on storylib.io` | done |
 | P-92 | Password recovery dialog | R6 | | `e2e:password-recovery-dialog` | done |
 | P-93 | Shared library page | R6 | R5 | `e2e:share-signed-out`; `e2e:share-add-to-my-library` | done |
-| P-94 | `index.html` meta | R8 | | `script:scripts/verify-hosts.mjs › P-94 meta` | |
-| P-95 | `robots.txt`, `sitemap.xml` | R8 | | `script:scripts/verify-hosts.mjs › P-95 robots and sitemap` | |
+| P-94 | `index.html` meta | R8 | | `script:scripts/verify-hosts.mjs › P-94 meta` | done |
+| P-95 | `robots.txt`, `sitemap.xml` | R8 | | `script:scripts/verify-hosts.mjs › P-95 robots and sitemap` | done |
 
 ## C.9 Admin
 
@@ -188,7 +188,7 @@ AudioLib's side of every row is proven by INV-1 (the `invariance` CI job and
 
 | ID | Surface | Owner | Also | Check | Status |
 |---|---|---|---|---|---|
-| P-97 | `/api/metadata` search / series / libby (`kind=ebook`) | R4 | | `test:test/metadata-core.test.js › ebook search`; `test:test/metadata-core.test.js › ebook series`; `test:test/metadata-core.test.js › ebook availability`; `test:test/metadata-core.test.js › unknown kind is rejected` | |
+| P-97 | `/api/metadata` search / series / libby (`kind=ebook`) | R4 | | `test:test/metadata-core.test.js › ebook search`; `test:test/metadata-core.test.js › ebook series`; `test:test/metadata-core.test.js › ebook availability`; `test:test/metadata-core.test.js › an unknown kind is a 400 and never reaches a catalogue` | done |
 | P-98 | `/v1/messages` AI proxy, Gemini fallback | R6 | | `test:test/messages-core.test.js` | done |
 | P-99 | MCP identity (`initialize`) | R7 | | `test:test/mcp-ebook.test.js › P-99 storylib identity` | done |
 | P-100 | MCP server instructions | R7 | | `test:test/mcp-ebook.test.js › P-100 ebook instructions` | done |
@@ -201,14 +201,14 @@ AudioLib's side of every row is proven by INV-1 (the `invariance` CI job and
 
 | ID | Surface | Owner | Also | Check | Status |
 |---|---|---|---|---|---|
-| P-105 | Status side effects (`withStatusEffects`) | R5 | | `test:test/bookUtils.test.js › withStatusEffects stamps a start date on a book that has just begun`; `script:scripts/test-integration.js › A updates own book` | |
-| P-106 | Re-read logging, `book_reads` | R5 | | `script:scripts/test-integration.js › book_reads insert` | |
-| P-107 | Library snapshots | R5 | | `script:scripts/test-integration.js › snapshot insert` | |
-| P-108 | Rejected recommendations | R5 | | `script:scripts/test-integration.js › rejected insert` | |
+| P-105 | Status side effects (`withStatusEffects`) | R5 | | `test:test/bookUtils.test.js › withStatusEffects stamps a start date on a book that has just begun`; `script:scripts/test-integration.js › A updates own book` | done |
+| P-106 | Re-read logging, `book_reads` | R5 | | `script:scripts/test-integration.js › book_reads insert` | done |
+| P-107 | Library snapshots | R5 | | `script:scripts/test-integration.js › snapshot insert` | done |
+| P-108 | Rejected recommendations | R5 | | `script:scripts/test-integration.js › rejected insert` | done |
 | P-109 | Series grouping on import (ebook series ids) | R6 | R4 | `test:test/importBooks.test.js › P-109 ebook series ids` | done |
-| P-110 | Stale-response guard on library switch | R0 | | `e2e:rapid-library-switch` | |
+| P-110 | Stale-response guard on library switch | R0 | | `e2e:rapid-library-switch` | done |
 | P-111 | Theme, size and brand class before first paint | R1 | | `e2e:first-paint-brand` | done |
-| P-112 | Library names unique per account and kind | R5 | | `script:scripts/test-integration.js › library name unique per kind` | |
+| P-112 | Library names unique per account and kind | R5 | | `script:scripts/test-integration.js › library name unique per kind` | done |
 | P-113 | Crowd thresholds (`config.crowd`) | R3 | R4 | `test:test/crowd.test.js › P-113 crowd thresholds` | done |
 
 P-105…P-108 name existing checks; R5-04 runs them a second time against an
@@ -226,8 +226,22 @@ ebook library, which is what makes them StoryLib checks.
 | DIFF-06 | Kindle modal (honest KU wording) | R6 | | `e2e:kindle-promo` | done |
 | DIFF-07 | "Kindle only" Libby badge | R6 | | `test:test/libbyStatus.test.js › P-25 libbyBadge` | done |
 | DIFF-08 | Kindle-via-paste guide; Audible files refused | R6 | R4 | `e2e:import-guides-open`; `e2e:audible-file-refused` | done |
-| DIFF-09 | Ebook catalogue (Google Books + Audible series) | R4 | | `test:test/metadata-core.test.js › ebook search`; `test:test/metadata-core.test.js › search attaches series by title and author` | |
+| DIFF-09 | Ebook catalogue (Google Books + Audible series) | R4 | | `test:test/metadata-core.test.js › ebook search`; `test:test/metadata-core.test.js › search attaches series by title and author` | done |
 | DIFF-10 | Book icons | R6 | R2 | `test:test/kinds.test.js › DIFF-10 icons` | done |
 | DIFF-11 | Reading vocabulary | R6 | R2 | `leak` | done |
 | DIFF-12 | Google consent screen names AudioLib; reset and email-change emails follow the sign-up brand | R8 | | `manual:R8 Google sign-in and password reset on storylib.io` | |
-| DIFF-13 | Libby search and availability for ebook formats | R4 | | `test:test/metadata-core.test.js › ebook format list pinned`; `test:test/bookUtils.test.js › P-50 libbySearchUrl` | |
+| DIFF-13 | Libby search and availability for ebook formats | R4 | | `test:test/metadata-core.test.js › ebook format list pinned`; `test:test/bookUtils.test.js › P-50 libbySearchUrl` | done |
+
+## Definition of done (plan G.1, R9-03) — status 2026-12-14
+
+| ID | Status | Evidence |
+|---|---|---|
+| DOD-1 | done | All 113 P-rows done; `test/parity.test.js` green |
+| DOD-2 | done on branches | `npm test`, StoryLib e2e and mobile green on #69–#71; re-check on master after each merge |
+| DOD-3 | done on branches | leak check in the StoryLib e2e run; R7 ebook MCP snapshots (`test/mcp-ebook.test.js`) |
+| DOD-4 | done on branches | colour check in the StoryLib e2e run |
+| DOD-5 | in progress | invariance green through R5; R6 rerun pending (the first run timed out, not a difference); `verify-hosts.mjs` on audiolib.io 13/13 and host files match |
+| DOD-6 | in progress | E.0 smoke recorded on #64, #67, #63. Vercel only looks back 7 days, so the "7 days before R0" window (R0 merged 2026-12-08) was not retrievable in full; 2026-12-07 → 2026-12-14 shows **no runtime errors** on the project, and that is the baseline to compare against after R9 |
+| DOD-7 | waiting on Em | needs storylib.io live (F-02…F-06) and a signed-in production walk-through |
+| DOD-8 | done except DIFF-12 | DIFF-01…11 and 13 have passing checks; DIFF-12 is the manual R8 sign-in/reset check on storylib.io |
+| DOD-9 | in progress | `verify-ebooks-migration.mjs` passed before R5 went to production; R9-02 (#72) ready, not before 2026-12-28 |

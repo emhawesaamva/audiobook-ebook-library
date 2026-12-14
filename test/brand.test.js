@@ -69,14 +69,17 @@ test("both brands have the same keys", () => {
   assert.deepEqual(keys(brandConfig("storylib").mcp), keys(brandConfig("audiolib").mcp));
 });
 
-// index.html sets the class before first paint with its own copy of the rules
-// (a module can't run that early). Run that script in a sandbox against the
-// same cases, so the copy can't drift from resolveBrandId.
-test("index.html's first-paint script agrees with resolveBrandId", async () => {
+// The entry pages (audiolib.html, storylib.html; plan R8-01) set the class
+// before first paint with their own copy of the rules (a module can't run that
+// early). Run that script in a sandbox against the same cases, so the copy
+// can't drift from resolveBrandId.
+test("the entry pages' first-paint script agrees with resolveBrandId", async () => {
   const { readFileSync } = await import("node:fs");
   const vm = await import("node:vm");
-  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const src = html.match(/<script id="brand-first-paint">([\s\S]*?)<\/script>/)[1];
+  const script = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8")
+    .match(/<script id="brand-first-paint">([\s\S]*?)<\/script>/)[1];
+  const src = script("audiolib.html");
+  assert.equal(script("storylib.html"), src, "both entries carry the same script");
 
   const cases = [
     { hostname: "audiolib.io", search: "?app=storylib" },
@@ -135,4 +138,18 @@ test("D-16 share pages: production hosts redirect only to a live brand; other ho
 test("P-09 document title", () => {
   assert.equal(pageTitle("Sam's Shelf", brandConfig("audiolib")), "Sam's Shelf · AudioLib.io");
   assert.equal(pageTitle("Sam's Shelf", brandConfig("storylib")), "Sam's Shelf · StoryLib.io");
+});
+
+test("R8-01 the entry pages: StoryLib's carries its brand and noindex; AudioLib's has neither", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  const audio = read("audiolib.html"), story = read("storylib.html");
+  const outsideScript = (h) => h.replace(/<script id="brand-first-paint">[\s\S]*?<\/script>/, "");
+  assert.ok(!/<meta name="(app-brand|robots)"/.test(outsideScript(audio)));
+  assert.match(story, /<meta name="app-brand" content="storylib" \/>/);
+  assert.match(story, /<meta name="robots" content="noindex" \/>/);
+  assert.match(story, /<link rel="canonical" href="https:\/\/storylib\.io\/" \/>/);
+  // Nothing a visitor or an unfurler reads names AudioLib or audiobooks.
+  const visible = story.replace(/<script id="brand-first-paint">[\s\S]*?<\/script>/, "").replace(/<!--[\s\S]*?-->/g, "");
+  assert.doesNotMatch(visible, /audiolib|audiobook|audible|listen/i);
 });

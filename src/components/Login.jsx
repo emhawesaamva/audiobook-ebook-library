@@ -44,10 +44,14 @@ export default function Login({ onBack }) {
         const { error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) throw err;
       } else if (mode === "signup") {
-        // D-14: StoryLib tags the account so auth emails can be branded; an
-        // AudioLib sign-up sends exactly what it always has.
+        // D-14: StoryLib tags the account so auth emails can be branded, and
+        // (R8-04) its confirmation link returns to this origin rather than the
+        // Site URL, audiolib.io. An AudioLib sign-up sends exactly what it
+        // always has.
         const { data, error: err } = await supabase.auth.signUp(
-          brand.id === "audiolib" ? { email, password } : { email, password, options: { data: { signup_brand: brand.id } } },
+          brand.id === "audiolib"
+            ? { email, password }
+            : { email, password, options: { emailRedirectTo: window.location.origin, data: { signup_brand: brand.id } } },
         );
         if (err) throw err;
         if (!data.session) setNotice("Check your email for a confirmation link, then sign in.");

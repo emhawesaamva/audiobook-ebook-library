@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- Brand class before first paint (plan R1-02). The same rules as
+         resolveBrandId() in src/brand/index.js, minus the build default, which a
+         page can't see; main.jsx re-resolves with it and corrects the class.
+         test/brand.test.js runs this script against resolveBrandId's cases. -->
+    <script id="brand-first-paint">
+      (function () {
+        var known = { audiolib: 1, storylib: 1 }, id = null, h = location.hostname;
+        if (h === "localhost" || h === "127.0.0.1" || /\.vercel\.app$/.test(h)) {
+          var q = new URLSearchParams(location.search).get("app");
+          try {
+            if (known[q]) sessionStorage.setItem("app_brand", q);
+            else q = sessionStorage.getItem("app_brand");
+          } catch (e) {}
+          if (known[q]) id = q;
+        }
+        if (!id) {
+          var m = document.querySelector('meta[name="app-brand"]');
+          var c = m && m.getAttribute("content");
+          id = known[c] ? c : "audiolib";
+        }
+        document.documentElement.classList.add("brand-" + id);
+      })();
+    </script>
+    <!-- Google tag (gtag.js): the same property as AudioLib, split by hostname (D-18). -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-W3JSW9P0NV"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'G-W3JSW9P0NV');
+    </script>
+
+    <meta charset="UTF-8" />
+    <meta name="app-brand" content="storylib" />
+    <!-- Soft launch (R8): not indexed until R9-01. -->
+    <meta name="robots" content="noindex" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StoryLib — Track, rate & discover your ebooks</title>
+    <meta name="description" content="StoryLib is the smart ebook library. Track what you've read, rate your favorites, get AI-powered recommendations, and import from Goodreads, StoryGraph, and Libby — free." />
+    <link rel="canonical" href="https://storylib.io/" />
+
+    <!-- Open Graph / social sharing -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="StoryLib — Track, rate & discover your ebooks" />
+    <meta property="og:description" content="The smart ebook library: track, rate, and get AI recommendations. Import from Goodreads, StoryGraph, and Libby." />
+    <meta property="og:url" content="https://storylib.io/" />
+    <meta property="og:site_name" content="StoryLib" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- TODO: add og:image / twitter:image (1200x630) once a social card asset exists -->
+
+    <!-- Structured data for rich results -->
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"SoftwareApplication","name":"StoryLib","applicationCategory":"BookApplication","operatingSystem":"Web","description":"The smart ebook library: track, rate, and discover ebooks with AI recommendations.","url":"https://storylib.io/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <!-- Real files, not an inline data: URI. MCP clients and link unfurlers fetch
+         /favicon.ico or /favicon.svg from the origin to show an icon; an inline
+         one is invisible to them and they fall back to a generic placeholder. -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
