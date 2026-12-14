@@ -141,7 +141,7 @@ export async function resolveToken(env, authorization) {
 
   // The bound library must still exist and still belong to the token's account.
   const pres = await fetch(
-    `${env.supabaseUrl}/rest/v1/profiles?id=eq.${tok.profile_id}&select=id,name,age_group,account_id`,
+    `${env.supabaseUrl}/rest/v1/profiles?id=eq.${tok.profile_id}&select=id,name,age_group,account_id,kind`,
     { headers: svcHeaders(env) }
   );
   const [profile] = pres.ok ? await pres.json() : [];
