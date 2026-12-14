@@ -950,7 +950,11 @@ export default function App({ session, onSignOut }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pt-5">
+      {/* From sm up, the Up Next drawer's handle is fixed to the left edge
+          (about 1.5rem wide) and sat over the first 10px of the library.
+          Whenever there is a handle, make the left gutter clear it. Not tied
+          to the tab, so switching tabs doesn't make the page jump sideways. */}
+      <main className={`mx-auto max-w-6xl px-4 pt-5 ${upNext.length || nowReading.length ? "sm:pl-10" : ""}`}>
         {/* heading + stats */}
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
