@@ -12,9 +12,6 @@ in `docs/parity-checklist.md`. Released to production: R0–R8 (storylib.io live
 on production 2026-12-14, still noindex until #73).
 
 ### Waiting on Em
-- [ ] **Paste the branded auth email templates** into Supabase (F-06): five
-      copy-pastes, steps in `docs/HANDOFF-storylib.md` → "Auth email
-      templates". After the F-06 PR merges.
 - [ ] **Sign in to storylib.io with a fresh Google account** (F-07, part of
       R8-05). Ready now; about two minutes.
 - [ ] **Decide when StoryLib launches publicly**: merge #73 (removes noindex),
@@ -24,7 +21,7 @@ on production 2026-12-14, still noindex until #73).
 - [ ] *(Optional, only if needed)* A role contact email for Open Library (F-11).
 
 ### Agent, in order
-1. Merge the F-06 templates PR (`storylib/f06-email-templates`) when green.
+1. Merge #75 (F-06 templates kept for later, docs) when green.
 2. **On or after 2026-12-28:** merge #72 (R9-02, drop the `profiles.kind`
    default) and apply its migration to production.
 3. R9-03: finish the Definition of Done table in the parity checklist.
@@ -51,6 +48,10 @@ on production 2026-12-14, still noindex until #73).
 - Loved count kept: a loved series counts every volume.
 - Amazon Associates (F-05) skipped: the account closed on 2026-12-11. The
   affiliate tag stays in Admin settings (Em's choice).
+- Branded auth emails (F-06) skipped: Supabase only allows editing templates
+  with custom SMTP. Both apps send the existing brand-neutral emails (D-14
+  fallback). The branching templates stay in `supabase/templates/branching/`
+  in case custom SMTP is ever set up.
 - Preview-deployment sign-in: not wanted (previews share the production
   database).
 

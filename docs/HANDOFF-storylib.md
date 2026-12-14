@@ -15,7 +15,7 @@ and who owns it is in `to-do.md` section 0; **why** is in
 | R7 MCP | #70 | in production |
 | R8 hosts (storylib.io) | #71 | in production; storylib.io serves production (2026-12-14) |
 | Em's decisions (RA-1, Kindle guide, this file, to-do) | #74 | in production |
-| F-06 branching auth email templates | `storylib/f06-email-templates` | PR open; then Em pastes them (below) |
+| F-06 branching auth email templates | #75 | built and verified; **not applied** (Em skipped, see below) |
 | R9-01 launch (remove noindex) | #73 | draft on master; **Em decides when** |
 | R9-02 drop `profiles.kind` default | #72 | draft on master; **not before 2026-12-28** |
 
@@ -61,15 +61,16 @@ branch and the Vercel CLI isn't logged in, so domain edits are Em's (dashboard).
   10/10 on 2026-12-14. Caveats it handles: the mail transport adds CRLF line
   ends and a final CRLF to every email; the local stack sends Supabase's
   built-in templates for its first few seconds, so it warms up first.
-- There is no Supabase access token on this machine, so Em pastes them:
-  Supabase dashboard → project Library → Authentication → Emails → for each of
-  Confirm signup, Invite user, Magic link, Change email address, Reset
-  password: replace the message body with the whole of
-  `supabase/templates/branching/<confirmation|invite|magic_link|email_change|recovery>.html`
-  and save. Subjects stay as they are.
-- After the paste: F-07 includes an email sign-up on storylib.io (StoryLib
-  email) and a reset for an AudioLib account (AudioLib email, unchanged).
-  Fallback if the hosted mailer misbehaves: paste the `audiolib/` files back.
+- **Not applied (Em, 2026-12-14).** The hosted project uses Supabase's
+  built-in mailer (sender "Supabase Auth"). Supabase now locks templates unless
+  custom SMTP is set up; the custom templates saved earlier still send (a June
+  2026 sign-up email carried them). Em chose the D-14 fallback: both apps send
+  the existing brand-neutral emails. Custom SMTP would also change AudioLib's
+  sender and footer, so it needs Em's decision first.
+- If custom SMTP is set up later: in Supabase → Authentication → Emails, for
+  Confirm signup, Invite user, Magic link, Change email address and Reset
+  password, first check the body still equals the `audiolib/` file, then
+  replace it with the matching `branching/` file. Subjects stay as they are.
 
 ## Environment
 

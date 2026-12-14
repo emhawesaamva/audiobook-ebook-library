@@ -229,7 +229,7 @@ ebook library, which is what makes them StoryLib checks.
 | DIFF-09 | Ebook catalogue (Google Books + Audible series) | R4 | | `test:test/metadata-core.test.js › ebook search`; `test:test/metadata-core.test.js › search attaches series by title and author` | done |
 | DIFF-10 | Book icons | R6 | R2 | `test:test/kinds.test.js › DIFF-10 icons` | done |
 | DIFF-11 | Reading vocabulary | R6 | R2 | `leak` | done |
-| DIFF-12 | Google consent screen names AudioLib; reset and email-change emails follow the sign-up brand | R8 | | `manual:R8 Google sign-in and password reset on storylib.io` | |
+| DIFF-12 | Google consent screen names AudioLib; auth emails are the shared brand-neutral ones (D-14 fallback, Em 2026-12-14: Supabase needs custom SMTP to edit templates) | R8 | | `manual:R8 Google sign-in and password reset on storylib.io` | |
 | DIFF-13 | Libby search and availability for ebook formats | R4 | | `test:test/metadata-core.test.js › ebook format list pinned`; `test:test/bookUtils.test.js › P-50 libbySearchUrl` | done |
 
 ## Definition of done (plan G.1, R9-03) — status 2026-12-14
