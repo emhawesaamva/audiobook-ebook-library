@@ -4,7 +4,7 @@
 // Cleans up its test users afterwards (cascade removes all their data).
 //
 // Usage: node scripts/test-integration.js
-import { authAdmin, findUserByEmail, loadEnv, assertNotProduction } from "./common.js";
+import { authAdmin, findUserByEmail, loadEnv, assertNotProduction, rest as serviceRest } from "./common.js";
 
 const { url: BASE } = loadEnv();
 assertNotProduction("test-integration.js");
@@ -258,6 +258,62 @@ const afterCascade = await mcp({ jsonrpc: "2.0", id: 1, method: "tools/list", pa
 check("a token whose library is gone is refused", afterCascade.status === 401, `status ${afterCascade.status}`);
 
 mcpServer.close();
+
+// 12. StoryLib schema (plan R5): additive columns, names unique per kind,
+// feedback brand, and the same mechanisms on an ebook library.
+{
+  const before = await a.rest(`profiles?id=eq.${profileId}&select=kind`);
+  check("an existing library is an audiobook library", before.data?.[0]?.kind === "audiobook");
+  const pageless = await a.rest(`books?id=eq.${bookId}&select=page_count`);
+  check("an existing book has no page count", pageless.data?.[0]?.page_count === null);
+
+  // share pages read profiles as anon, kind included
+  const anonKind = await fetch(`${BASE}/rest/v1/profiles?id=eq.${profileId}&select=kind`, { headers: { apikey: ANON } }).then((r) => r.json());
+  check("anon can read profiles.kind (share pages)", anonKind?.[0]?.kind === "audiobook", JSON.stringify(anonKind).slice(0, 120));
+
+  // P-112: library name unique per kind
+  const mk = (kind) => a.rest("profiles", { method: "POST", body: { name: "My Library", ...(kind ? { kind } : {}) } });
+  const audio1 = await mk();
+  const ebook1 = await mk("ebook");
+  const ebook2 = await mk("ebook");
+  check("library name unique per kind", audio1.status === 201 && ebook1.status === 201 && ebook2.status === 409,
+    `statuses ${audio1.status}, ${ebook1.status}, ${ebook2.status}`);
+  check("the duplicate keeps the constraint name the app and MCP map", /duplicate/.test(ebook2.data?.message ?? "") &&
+    /profiles_account_id_name_key/.test(ebook2.data?.message ?? ""), ebook2.data?.message);
+  const badKind = await a.rest("profiles", { method: "POST", body: { name: "Vinyl", kind: "vinyl" } });
+  check("an unknown kind is refused", badKind.status >= 400, `status ${badKind.status}`);
+
+  // P-33: feedback brand. Users may insert feedback but not read it, so the
+  // insert asks for nothing back (as ContactModal's does; asking for the row
+  // would be refused) and the check reads it back with the service key.
+  const tag = `r5-${Date.now()}`;
+  const send = (body) => a.rest("feedback", { method: "POST", body, headers: { Prefer: "return=minimal" } });
+  const fbAudio = await send({ email: TEST_A, message: `${tag} audiolib` });
+  const fbStory = await send({ email: TEST_A, message: `${tag} storylib`, brand: "storylib" });
+  const fb = await serviceRest(`feedback?message=like.${encodeURIComponent(tag)}*&select=message,brand&order=message`);
+  check("feedback brand", fbAudio.status === 201 && fbStory.status === 201 && fb.length === 2 && fb[0].brand === null && fb[1].brand === "storylib",
+    `statuses ${fbAudio.status}, ${fbStory.status}; ${JSON.stringify(fb)}`);
+  const badBrand = await send({ email: TEST_A, message: `${tag} x`, brand: "evil" });
+  check("an unknown feedback brand is refused by the check constraint", badBrand.status === 400 && /feedback_brand_check/.test(badBrand.data?.message ?? ""),
+    `status ${badBrand.status} ${badBrand.data?.message ?? ""}`);
+  await serviceRest(`feedback?message=like.${encodeURIComponent(tag)}*`, { method: "DELETE" });
+
+  // R5-04: the round trip again, on an ebook library
+  const ebookId = ebook1.data?.[0]?.id;
+  const eb = await a.rest("books", { method: "POST", body: { profile_id: ebookId, title: "Ebook Test", author: "Tester", status: "read", rating: 4, page_count: 320 } });
+  check("ebook: book insert with page_count", eb.status === 201 && eb.data?.[0]?.page_count === 320);
+  const ebBookId = eb.data?.[0]?.id;
+  const ebUpd = await a.rest(`books?id=eq.${ebBookId}`, { method: "PATCH", body: { status: "dnf", dnf_reason: "test" } });
+  check("ebook: book update", ebUpd.status === 200 && ebUpd.data?.[0]?.status === "dnf");
+  const zeroPages = await a.rest("books", { method: "POST", body: { profile_id: ebookId, title: "No Pages", page_count: 0 } });
+  check("ebook: page_count must be positive", zeroPages.status >= 400, `status ${zeroPages.status}`);
+  check("ebook: rejected insert", (await a.rest("rejected_recommendations", { method: "POST", body: { profile_id: ebookId, title: "Bad Ebook" } })).status === 201);
+  check("ebook: pages goal insert", (await a.rest("reading_goals", { method: "POST", body: { profile_id: ebookId, year: 2026, goal_type: "pages", target: 5000 } })).status === 201);
+  check("ebook: book_reads insert", (await a.rest("book_reads", { method: "POST", body: { book_id: ebBookId, date_finished: "2026-02-01" } })).status === 201);
+  check("ebook: snapshot insert", (await a.rest("library_snapshots", { method: "POST", body: { profile_id: ebookId, data: [] } })).status === 201);
+  const crossEbook = await b.rest(`books?profile_id=eq.${ebookId}&select=id`);
+  check("ebook: B sees none of A's ebooks", (crossEbook.data ?? []).length === 0);
+}
 
 // ---- cleanup ----
 await deleteIfExists(TEST_A);

@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { Dialog, Spinner, btnPrimary, btnSecondary, inputCls, labelCls } from "./shared.jsx";
 import * as db from "../lib/db.js";
+import { useBrand } from "../kinds/BrandContext.jsx";
 
 export default function ContactModal({ email, onClose, onToast }) {
+  const brand = useBrand();
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
 
@@ -12,7 +14,7 @@ export default function ContactModal({ email, onClose, onToast }) {
     if (!message.trim()) return;
     setSending(true);
     try {
-      await db.createFeedback(email, message.trim());
+      await db.createFeedback(email, message.trim(), brand.id);
       onToast?.({ text: "Thanks — your message was sent." });
       onClose();
     } catch (e) {
