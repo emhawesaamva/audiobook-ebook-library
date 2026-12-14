@@ -476,6 +476,14 @@ ones (or gated to `UI_TEST_BRAND=storylib`), never inserted between them.
 while it is under way, the tag moves to that merge commit, in a PR that says so
 and that Em approves. Nothing in this plan may move it.
 
+*Re-baselined 2026-12-14:* `ebooks-baseline` moved from `2efc6dc` (R0) to
+`95927b7`, the merge of #55, after the 2026-12-13 bug-triage fixes #52–#57.
+Two of them change AudioLib on purpose. #54 moves the library's left edge
+clear of the Up Next tab (pixels only, 25 steps). #55 makes the header count
+books rather than entries ("N finished", 13 steps). Every other invariance
+difference on those PRs was checked and is nil. Em delegated the approval
+("You take care of it").
+
 **R0-03 Contract snapshots.** Add `test/invariance.test.js`, which snapshots into
 `test/fixtures/audiobook/`:
 - the MCP `initialize` result, `tools/list`, `prompts/list` and instructions
