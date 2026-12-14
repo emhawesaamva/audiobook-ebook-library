@@ -127,7 +127,7 @@ export default function BookForm({
     setSeriesPanel(null);
     // Only spread non-empty values so a sparse result never clears fields.
     const patch = Object.fromEntries(
-      Object.entries(resultToBook(r)).filter(([, v]) => v != null && v !== "")
+      Object.entries(resultToBook(r, config)).filter(([, v]) => v != null && v !== "")
     );
     setF((p) => ({ ...p, ...patch }));
   };
@@ -175,7 +175,7 @@ export default function BookForm({
             cover_url: volumes[0]?.cover_url ?? f.cover_url,
           },
           volumes.map((v) => ({
-            ...resultToBook(v),
+            ...resultToBook(v, config),
             genre: f.genre, subgenre: f.subgenre, status: "wanttoread",
           }))
         );
@@ -351,7 +351,7 @@ export default function BookForm({
           </div>
 
           {!f.is_series && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className={secondary ? "grid grid-cols-2 gap-3" : "grid gap-3"}>
               <Field label="Status">
                 <select value={f.status ?? "wanttoread"} onChange={(e) => s("status", e.target.value)} className={selectCls} style={selectArrowStyle}>
                   {Object.entries(statusLabels(t)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}

@@ -28,6 +28,8 @@ export default {
   effort: {
     column: "duration_minutes",
     of: (book) => book.duration_minutes,
+    // The list view's length column (the same as short for audiobooks).
+    listShort: (book) => fmtDuration(book.duration_minutes),
     // "10h 5m" on cards, list rows, the series panel and Up Next; null if unknown.
     short: (book) => fmtDuration(book.duration_minutes),
     // "10h" beside a catalogue volume in the add form.
@@ -100,6 +102,7 @@ export default {
     source: "audible",
     refreshPaceMs: 180,
     importPaceMs: 0,
+    refreshExtra: [],
   },
 
   // Import formats this kind refuses, with the message shown (R4-03, D-11).
@@ -123,6 +126,8 @@ export default {
     refuseMessage: null,
     // The store guide's documentation link (ImportGuides).
     storeGuideUrl: "https://joonaspaakko.gitbook.io/audible-library-extractor/gallery/csv-export",
+    // AudioLib reads the first 10,000 characters of a paste without comment.
+    pasteLimitNote: null,
   },
 
   // Every AI prompt sentence (R2-03). ai.js and the MCP server assemble them.

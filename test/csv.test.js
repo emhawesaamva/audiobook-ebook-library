@@ -156,3 +156,14 @@ test("exported constants are well-formed", () => {
   assert.ok(VALID_STATUSES.includes("read") && VALID_STATUSES.includes("dnf"));
   assert.ok(MAPPABLE_FIELDS.includes("title") && MAPPABLE_FIELDS.includes("read_count"));
 });
+
+test("P-76 booksToCSV(ebook)", async () => {
+  const { booksToCSV: toCSV } = await import("../src/lib/csv.js");
+  const { kindConfig } = await import("../src/kinds/index.js");
+  const book = { title: "Dune", author: "Frank Herbert", page_count: 688, narrator: "Scott Brick", duration_minutes: 1260, status: "read", is_series: false };
+  const header = toCSV([book], kindConfig("ebook")).split("\r\n")[0].split(",");
+  assert.ok(header.includes("page_count"));
+  assert.ok(!header.includes("narrator") && !header.includes("duration_minutes"));
+  const audio = toCSV([book]).split("\r\n")[0].split(",");
+  assert.ok(audio.includes("narrator") && audio.includes("duration_minutes") && !audio.includes("page_count"));
+});

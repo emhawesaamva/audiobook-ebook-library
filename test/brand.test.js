@@ -1,7 +1,7 @@
 // Brand resolution and brand values (plan R1-02, R1-03).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveBrandId, brandConfig, recommendationFields, allowsOverride } from "../src/brand/index.js";
+import { resolveBrandId, brandConfig, recommendationFields, allowsOverride, pageTitle } from "../src/brand/index.js";
 import { SERVER_INFO } from "../api/_lib/mcp-core.js";
 
 function memoryStorage() {
@@ -49,7 +49,7 @@ test("allowsOverride does not accept look-alike hosts", () => {
   assert.equal(allowsOverride("localhost.evil.com"), false);
 });
 
-test("recommendationFields: the app's own picks are credited to AudioLib", () => {
+test("P-60 recommendationFields", () => {
   assert.deepEqual(recommendationFields(brandConfig("audiolib")), { recommended_by: "AudioLib" });
   assert.deepEqual(recommendationFields(brandConfig("storylib")), { recommended_by: "StoryLib" });
 });
@@ -130,4 +130,9 @@ test("D-16 share pages: production hosts redirect only to a live brand; other ho
   assert.deepEqual(shareDecision({ hostname: "library-git-x-emhost.vercel.app", pathname: p, hostBrand: audiolib, kind: "ebook" }), { render: storylib });
   assert.deepEqual(shareDecision({ hostname: "localhost", pathname: p, hostBrand: storylib, kind: "audiobook" }), { render: audiolib });
   void liveStory;
+});
+
+test("P-09 document title", () => {
+  assert.equal(pageTitle("Sam's Shelf", brandConfig("audiolib")), "Sam's Shelf · AudioLib.io");
+  assert.equal(pageTitle("Sam's Shelf", brandConfig("storylib")), "Sam's Shelf · StoryLib.io");
 });

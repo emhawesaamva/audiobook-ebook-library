@@ -62,3 +62,30 @@ test("resultToBook maps a public rating average onto goodreads_rating, when pres
   const without = resultToBook({});
   assert.equal("goodreads_rating" in without, false);
 });
+
+test("P-36 resultToBook(ebook)", async () => {
+  const { kindConfig } = await import("../src/kinds/index.js");
+  const r = { title: "Dune", author: "Frank Herbert", page_count: 688, cover_url: "c", year: 1965, asin: null, isbn: "9780441013593",
+    description: "d", series: { position: 1 }, genre: "Science Fiction", public_rating: { average: 4.3 } };
+  const b = resultToBook(r, kindConfig("ebook"));
+  assert.deepEqual(Object.keys(b).slice(0, 4), ["title", "author", "page_count", "cover_url"]);
+  assert.equal(b.page_count, 688);
+  assert.equal(b.isbn, "9780441013593");
+  assert.equal(b.goodreads_rating, 4.3);
+  assert.equal("narrator" in b || "duration_minutes" in b, false);
+  // The audiobook shape is unchanged.
+  assert.deepEqual(Object.keys(resultToBook(r)).slice(0, 4), ["title", "author", "narrator", "duration_minutes"]);
+});
+
+test("P-84 refresh fields (ebook)", async () => {
+  const { kindConfig } = await import("../src/kinds/index.js");
+  const { fieldList } = await import("../src/kinds/fields.js");
+  const EBOOK = kindConfig("ebook"), AUDIO = kindConfig("audiobook");
+  const fills = (c) => [...fieldList(c, "refresh"), ...c.metadata.refreshExtra];
+  assert.deepEqual(fills(EBOOK).sort(), ["asin", "cover_url", "goodreads_rating", "isbn", "page_count", "year"].sort());
+  assert.ok(!fills(EBOOK).includes("narrator"));
+  assert.deepEqual(fills(AUDIO), ["narrator", "duration_minutes", "year", "cover_url", "asin", "goodreads_rating"]);
+  // Paced to Google Books' quota (100 a minute; each lookup makes three calls).
+  assert.ok(EBOOK.metadata.refreshPaceMs >= 600);
+  assert.match(EBOOK.strings["settings.refreshHelp"], /^Searches the ebook catalogue .* page counts/);
+});

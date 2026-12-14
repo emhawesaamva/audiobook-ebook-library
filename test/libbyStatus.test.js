@@ -159,3 +159,11 @@ test("suggestedHoldWeeks suggests nothing when the estimate is missing", () => {
   assert.equal(suggestedHoldWeeks({ owned: true, available: false }), null);
   assert.equal(suggestedHoldWeeks({ owned: true, available: false, waitDays: "not a number" }), null);
 });
+
+test("P-25 libbyBadge", async () => {
+  const { kindT } = await import("../src/kinds/index.js");
+  const absent = waiting({ libby_state: "absent", libby_checked_at: new Date().toISOString() });
+  assert.equal(libbyBadge(absent, kindT("audiobook")).base, "Audible only");
+  assert.equal(libbyBadge(absent, kindT("ebook")).base, "Kindle only");
+  assert.equal(libbyBadge(waiting({ libby_state: "available", libby_checked_at: new Date().toISOString() }), kindT("ebook")).base, "Libby");
+});

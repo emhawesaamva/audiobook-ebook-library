@@ -45,3 +45,15 @@ test("an empty file returns a readable error", async () => {
   assert.equal(r.aiUsed, false);
   assert.ok(r.errors[0]);
 });
+
+test("P-89 paste default status and truncation", async () => {
+  const { kindConfig } = await import("../src/kinds/index.js");
+  const { statusLabels } = await import("../src/lib/bookUtils.js");
+  const { kindT } = await import("../src/kinds/index.js");
+  const { PASTE_LIMIT } = await import("../src/lib/ai.js");
+  assert.equal(statusLabels(kindT("audiobook")).wanttoread, "Want to Listen");
+  assert.equal(statusLabels(kindT("ebook")).wanttoread, "Want to Read");
+  assert.equal(PASTE_LIMIT, 10000);
+  assert.equal(kindConfig("audiobook").import.pasteLimitNote, null, "AudioLib stays silent");
+  assert.equal(kindConfig("ebook").import.pasteLimitNote, "Only the first part was read — paste the rest separately.");
+});

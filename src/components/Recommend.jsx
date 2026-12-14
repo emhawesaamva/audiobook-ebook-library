@@ -164,7 +164,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     try {
       const { results } = await searchBooks(`${r.title} ${r.author}`, 3, config.kind);
       const hit = results.find((x) => x.title.toLowerCase().includes(r.title.toLowerCase().slice(0, 20)));
-      if (hit) enriched = resultToBook(hit);
+      if (hit) enriched = resultToBook(hit, config);
     } catch { /* metadata is best-effort */ }
     try {
       await onAdd({

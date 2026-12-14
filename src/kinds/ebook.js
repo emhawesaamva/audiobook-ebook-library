@@ -22,6 +22,8 @@ export default {
     column: "page_count",
     of: (book) => book.page_count,
     short: (book) => (book.page_count ? pages(book.page_count) : null),
+    // The list view's length column: "320 p" (P-23).
+    listShort: (book) => (book.page_count ? `${book.page_count} p` : null),
     rough: (book) => (book.page_count ? `${book.page_count} p` : null),
     total: (sum) => sum,
     // The big number on a stat card, and the same with its unit ("… total").
@@ -74,6 +76,9 @@ export default {
     source: "google_books",
     refreshPaceMs: 700,
     importPaceMs: 700,
+    // Refresh metadata also fills these, beyond the registry's "refresh" list
+    // (P-84: ebooks have an ISBN where audiobooks have an ASIN).
+    refreshExtra: ["isbn"],
   },
 
   // The landing page mockup's cover art, from the ebook catalogue (R6-03),
@@ -108,6 +113,9 @@ export default {
     refuseFormats: ["audible", "audible-csv"],
     refuseMessage: "This looks like an Audible library export. StoryLib holds ebooks — import audiobooks into AudioLib at audiolib.io.",
     storeGuideUrl: null,
+    // Paste a list reads the first 10,000 characters; StoryLib says when it
+    // stopped there (P-89), since a Kindle page is long.
+    pasteLimitNote: "Only the first part was read — paste the rest separately.",
   },
 
   // Every AI prompt sentence (R2-03). ai.js and the MCP server assemble them.
@@ -124,7 +132,7 @@ export default {
     // owned: titles already on the shelf (never recommend them); picks: how
     // many to give when the request doesn't say.
     recommenderSystem({ profileName, audience, loved, lovedAuthors, lovedGenres, reading, owned = [], picks }) {
-      return `You are an ebook recommendation engine for ${profileName}. They read ebooks on Kindle.
+      return `You are an ebook recommendation engine for ${profileName}. They read ebooks on Kindle and Libby.
 
 ${audience}
 
@@ -133,7 +141,7 @@ LOVED AUTHORS: ${lovedAuthors.join(", ") || "not yet established"}
 ENJOYED GENRES: ${lovedGenres.join(", ") || "not yet established — default to adult fiction"}
 READING NOW: ${reading || "nothing"}
 ${owned.length ? `\nALREADY OWNED — never recommend any of these: ${owned.join(" · ")}\n` : ""}
-Only recommend real, well-known books you are confident exist. Give ${picks} recommendations unless the request asks for a different number.
+Only recommend real, well-known books available as ebooks that you are confident exist. Give ${picks} recommendations unless the request asks for a different number.
 
 Return JSON only, no markdown:
 {"headline":"one short, punchy, enthusiastic sentence reacting to what they asked for — make them excited to scroll; no emoji","recommendations":[{"title":"","author":"","year":"","why":"one direct line","similarity":"most like: [title]","genre":"Science Fiction","subgenre":""}],"note":""}`;

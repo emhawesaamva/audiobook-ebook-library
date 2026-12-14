@@ -111,7 +111,7 @@ export default function Stats({ books, goals, onSetGoal, readOnly = false, title
         <StatCard value={`${stats.avg}★`} label="Average rating" />
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-3">
+      <div className={`grid gap-3 ${secondary ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
         <TopList title="Top authors" items={stats.topAuthors} />
         {secondary && <TopList title={t("stats.topSecondaryCreators")} items={stats.topNarrators} />}
         <TopList title="Top genres" items={stats.topGenres} />

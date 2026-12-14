@@ -20,7 +20,7 @@ import AudiblePromo from "./components/AudiblePromo.jsx";
 import OnboardingWizard from "./components/OnboardingWizard.jsx";
 import ContactModal from "./components/ContactModal.jsx";
 import { useBrand } from "./kinds/BrandContext.jsx";
-import { recommendationFields } from "./brand/index.js";
+import { recommendationFields, pageTitle } from "./brand/index.js";
 import { crowdRating, sortGroupLabel, compareEntries } from "./lib/sorting.js";
 import { fieldWithRole } from "./kinds/fields.js";
 import { Toast, Spinner, btnPrimary, btnSecondary, inputCls, selectCls, selectArrowStyle, labelCls } from "./components/shared.jsx";
@@ -74,7 +74,7 @@ function CreateFirstLibrary({ onCreate }) {
 
 // Shown when the initial load fails — deliberately distinct from the
 // empty-library onboarding, which claims the account has nothing in it.
-function LoadFailed({ message, onRetry }) {
+export function LoadFailed({ message, onRetry }) {
   return (
     <div className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-xl border border-zinc-300/90 bg-white p-6 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
@@ -260,7 +260,7 @@ export default function App({ session, onSignOut }) {
   }, []);
 
   useEffect(() => {
-    if (activeProfile) document.title = `${activeProfile.name} · ${brand.titleSuffix}`;
+    if (activeProfile) document.title = pageTitle(activeProfile.name, brand);
   }, [activeProfile, brand]);
 
   // ---- auto-recommend: keep 2 "recommended" books per library ----
@@ -306,7 +306,7 @@ export default function App({ session, onSignOut }) {
           let enriched = {};
           try {
             const { results } = await metaSearch(`${rec.title} ${rec.author}`, 2, config.kind);
-            if (results[0]) enriched = resultToBook(results[0]);
+            if (results[0]) enriched = resultToBook(results[0], config);
           } catch { /* best-effort */ }
 
           const row = await db.createBook({
@@ -554,7 +554,7 @@ export default function App({ session, onSignOut }) {
       let enriched = {};
       try {
         const { results } = await metaSearch(`${book.title} ${book.author ?? ""}`, 3, config.kind);
-        if (results[0]) enriched = resultToBook(results[0]);
+        if (results[0]) enriched = resultToBook(results[0], config);
       } catch { /* metadata is best-effort */ }
       await db.createBook({
         profile_id: activeId,
@@ -1293,7 +1293,7 @@ export default function App({ session, onSignOut }) {
 // two pieces of text: React would render three text nodes where there was one,
 // and Chrome shapes text slightly differently across node boundaries, which the
 // invariance job sees as moved glyphs.
-function RecExplainerCard({ view }) {
+export function RecExplainerCard({ view }) {
   const brand = useBrand();
   const accent = "border-dashed border-accent-300 bg-accent-50/60 text-zinc-600 dark:border-accent-700/40 dark:bg-accent-700/5 dark:text-zinc-300";
   if (view === "list") {
@@ -1328,7 +1328,7 @@ function RecExplainerCard({ view }) {
 //
 // Placed FIRST rather than last (unlike RecExplainerCard) because it is an
 // announcement, not a footnote on the books above it.
-function McpPromoCard({ view, onOpen, onDismiss }) {
+export function McpPromoCard({ view, onOpen, onDismiss }) {
   const { t } = useKind();
   const accent = "border-dashed border-accent-300 bg-accent-50/60 text-zinc-600 dark:border-accent-700/40 dark:bg-accent-700/5 dark:text-zinc-300";
   const dismiss = (

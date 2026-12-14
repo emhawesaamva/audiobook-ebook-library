@@ -38,6 +38,11 @@ export function resolveBrandId({ hostname = "", search = "", session = null, met
   return known(metaBrand) ?? known(envDefault) ?? DEFAULT_BRAND;
 }
 
+// The browser tab's title for a library (P-09).
+export function pageTitle(libraryName, brand) {
+  return `${libraryName} · ${brand.titleSuffix}`;
+}
+
 // The brand whose kind a library has.
 export function brandForKind(kind) {
   return Object.values(BRANDS).find((b) => b.defaultKind === kind) ?? BRANDS[DEFAULT_BRAND];

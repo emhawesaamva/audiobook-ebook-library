@@ -4,11 +4,12 @@
 // where rows are { title, author, status }.
 import { useState } from "react";
 import { Dialog, btnPrimary, btnSecondary, inputCls, selectCls, selectArrowStyle, Spinner, StatusChip } from "./shared.jsx";
-import { identifyBookList } from "../lib/ai.js";
+import { identifyBookList, PASTE_LIMIT } from "../lib/ai.js";
 import { ClipboardList } from "lucide-react";
 import { useKind } from "../kinds/KindContext.jsx";
 
 export default function PasteImport({ onConfirm, onToast }) {
+  const { config } = useKind();
   const [paste, setPaste] = useState(null); // null | {step:"input",text} | {step:"review",items,note,text}
   const [identifying, setIdentifying] = useState(false);
 
@@ -16,7 +17,9 @@ export default function PasteImport({ onConfirm, onToast }) {
     if (!paste?.text?.trim()) return;
     setIdentifying(true);
     try {
-      const { books: found, note } = await identifyBookList(paste.text);
+      const { books: found, note: aiNote } = await identifyBookList(paste.text, config);
+      const cut = config.import.pasteLimitNote && paste.text.length > PASTE_LIMIT ? config.import.pasteLimitNote : null;
+      const note = [cut, aiNote].filter(Boolean).join(" ");
       if (!found.length) onToast?.({ text: note || "No books found in that text", isError: true });
       else setPaste({ step: "review", text: paste.text, note, items: found.map((b) => ({ ...b, checked: true })) });
     } catch (e) {

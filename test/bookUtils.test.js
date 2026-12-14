@@ -332,3 +332,13 @@ test("both read the kind's effort, not the column", () => {
   assert.equal(effortWithRereads({ status: "read", page_count: 320, duration_minutes: 9 }, null, pages), 320);
   assert.equal(effortFinished({ status: "read", page_count: 320, duration_minutes: 9 }, null, pages), 320);
 });
+
+test("P-50 libbySearchUrl", () => {
+  const book = { title: "Piranesi", author: "Susanna Clarke" };
+  assert.equal(libbySearchUrl(book, "lapl", kindConfig("audiobook").libby.searchSegment),
+    "https://libbyapp.com/search/lapl/search/scope-auto/audiobooks/query-Piranesi%20Susanna%20Clarke/language-en/page-1");
+  // Spike item 4: Libby silently ignores "ebooks"; "books" is the ebook segment.
+  assert.equal(libbySearchUrl(book, "lapl", kindConfig("ebook").libby.searchSegment),
+    "https://libbyapp.com/search/lapl/search/scope-auto/books/query-Piranesi%20Susanna%20Clarke/language-en/page-1");
+  assert.equal(libbySearchUrl(book, null), "https://www.overdrive.com/search?q=Piranesi%20Susanna%20Clarke");
+});

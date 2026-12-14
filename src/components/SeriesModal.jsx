@@ -88,7 +88,7 @@ export default function SeriesModal({ series, recommenders = [], allTags = [], l
 
   const addMissing = async () => {
     await onAddVolumes(missing.map((v) => ({
-      ...resultToBook(v),
+      ...resultToBook(v, config),
       genre: series.genre, subgenre: series.subgenre, status: "wanttoread",
     })));
     onToast?.({ text: `Added ${missing.length} volume${missing.length === 1 ? "" : "s"}` });

@@ -209,3 +209,32 @@ test("formatToSource maps detected formats to stable slugs", () => {
   assert.equal(formatToSource("ai-mapped"), "other");
   assert.equal(formatToSource(null), "other");
 });
+
+test("P-83 mergeBook(ebook)", async () => {
+  const { kindConfig } = await import("../src/kinds/index.js");
+  const EBOOK = kindConfig("ebook");
+  const { patch } = mergeBook({ title: "Dune", status: "read" }, { title: "Dune", status: "read", page_count: 688, narrator: "Scott Brick" }, EBOOK);
+  assert.equal(patch.page_count, 688, "fills the ebook's own field");
+  assert.equal("narrator" in patch, false, "and not the audiobook's");
+});
+
+test("P-109 ebook series ids", async () => {
+  // Ebook search results carry Audible's series id (R4-02); an import groups
+  // volumes by it exactly as audiobooks do.
+  const { kindConfig } = await import("../src/kinds/index.js");
+  const EBOOK = kindConfig("ebook");
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ source: "google_books", results: [
+      { title: "All Systems Red", author: "Martha Wells", page_count: 96, asin: null, series: { asin: "B07CJMTVQC", title: "Murderbot Diaries", position: 1 } },
+    ] }) });
+    const created = [];
+    await runImport([{ title: "All Systems Red", author: "Martha Wells", status: "read" }], {
+      books: [], enrich: true, config: { ...EBOOK, metadata: { ...EBOOK.metadata, importPaceMs: 0 } },
+      onImportBooks: async (rows) => { created.push(...rows); return { seriesCount: 1 }; }, onUpdateBooks: async () => {},
+    });
+    assert.deepEqual(created[0]._series, { asin: "B07CJMTVQC", title: "Murderbot Diaries", position: 1 });
+    assert.equal(created[0].page_count, 96);
+    assert.equal(created[0].asin, null);
+  } finally { globalThis.fetch = realFetch; }
+});

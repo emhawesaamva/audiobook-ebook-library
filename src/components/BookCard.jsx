@@ -326,7 +326,7 @@ export function BookListRow({ book, libbyKey, affiliateTag, onEdit, onDelete, on
       </div>
       {secondary && <div className="hidden w-40 truncate text-xs text-zinc-500 dark:text-zinc-400 md:block">{book[secondary.key]}</div>}
       <div className="hidden w-16 text-right text-xs text-zinc-500 dark:text-zinc-400 sm:block">
-        {book.is_series ? "" : config.effort.short(book) ?? ""}
+        {book.is_series ? "" : config.effort.listShort(book) ?? ""}
       </div>
       <div className="hidden shrink-0 sm:block"><LibbyChip book={book} /></div>
       <div className="hidden shrink-0 text-right sm:block">{rating > 0 && <Stars rating={rating} size="text-xs" />}</div>

@@ -137,12 +137,15 @@ export function autoRecommendQuery(args, config = kindConfig(DEFAULT_KIND)) {
 
 // Turn arbitrary pasted text (notes-app lists, numbered lists, random junk)
 // into a structured book list for the paste importer.
+// Paste a list reads this many characters (P-89).
+export const PASTE_LIMIT = 10000;
+
 export async function identifyBookList(text, config = kindConfig(DEFAULT_KIND)) {
   const d = await claudeFetch({
     model: "claude-haiku-4-5-20251001",
     max_tokens: 4000,
     system: config.prompts.identifyListSystem,
-    messages: [{ role: "user", content: text.slice(0, 10000) }],
+    messages: [{ role: "user", content: text.slice(0, PASTE_LIMIT) }],
   });
   if (d.error) throw new Error(d.error.message);
   const allText = (d.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("\n");
