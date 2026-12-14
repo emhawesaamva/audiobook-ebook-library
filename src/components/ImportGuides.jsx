@@ -2,6 +2,7 @@
 // wizard so the import instructions stay in one place.
 import { useState } from "react";
 import { pillToggle } from "./shared.jsx";
+import { useKind } from "../kinds/KindContext.jsx";
 
 const SOURCES = [
   { id: "audible", label: "Audible" },
@@ -15,6 +16,7 @@ const panel = "mt-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs dar
 const list = "list-decimal space-y-1 pl-4 text-zinc-600 dark:text-zinc-300";
 
 export default function ImportGuides() {
+  const { t, tRich } = useKind();
   const [open, setOpen] = useState(null); // "audible" | "goodreads" | "libby" | "storygraph" | null
   return (
     <>
@@ -33,9 +35,9 @@ export default function ImportGuides() {
       {open === "audible" && (
         <div className={panel}>
           <ol className={list}>
-            <li>Install the free <strong>Audible Library Extractor</strong> extension for Chrome or Edge.</li>
-            <li>Log in to audible.com and navigate to your library.</li>
-            <li>Click the <strong>Audible Library Extractor</strong> button below the search input.</li>
+            <li>{tRich("guides.audible.step1")}</li>
+            <li>{t("guides.audible.step2")}</li>
+            <li>{tRich("guides.audible.step3")}</li>
             <li>Choose what to extract, then click the blue button to start.</li>
             <li>When finished, open the gallery menu (top right) → <strong>Extension tools → Export CSV → Raw data</strong>.</li>
             <li>Return here, click Import, and select that file.</li>
@@ -68,7 +70,7 @@ export default function ImportGuides() {
             <li>Choose <strong>Spreadsheet</strong> to download a CSV file.</li>
             <li>Return here, click Import, and select that file.</li>
           </ol>
-          <p className="mt-2 text-zinc-500 dark:text-zinc-400">Only audiobook activity is imported — ebooks and magazines are skipped automatically.</p>
+          <p className="mt-2 text-zinc-500 dark:text-zinc-400">{t("guides.libby.note")}</p>
           <a href="https://help.libbyapp.com/en-us/6207.htm" target="_blank" rel="noopener noreferrer" className={link}>
             Documentation →
           </a>

@@ -1,6 +1,7 @@
 // Libby availability caching: which books need a lookup, and how an OverDrive
 // response becomes the three states we store. See the migration comment for why
 // there are three and not four.
+import { kindT } from "../kinds/index.js";
 import { hasHold } from "./bookUtils.js";
 
 export const LIBBY_STATES = ["available", "wait", "absent"];
@@ -78,7 +79,7 @@ export function booksNeedingLibbyCheck(books, { now = Date.now(), limit = Infini
 // below the `sm` breakpoint it moves into the card's action menu instead.
 // Days rather than weeks under a fortnight, because "3 days" and "13 days" are
 // different decisions; beyond that weeks read better.
-export function libbyBadge(book) {
+export function libbyBadge(book, t = kindT()) {
   // Same gate as the lookup itself: borrowing is only a live question for books
   // you are still deciding on. Once one is being listened to, finished or
   // abandoned, whatever we last cached about it says nothing worth showing —
@@ -103,7 +104,7 @@ export function libbyBadge(book) {
     case "absent":
       // The library doesn't carry it (and OverDrive search cannot tell us
       // whether anyone does), so the actionable read is: buy it instead.
-      return { tone: "absent", base: "Audible only", wait: null };
+      return { tone: "absent", base: t("libby.absent"), wait: null };
     default:
       return null;
   }

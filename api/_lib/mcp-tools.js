@@ -12,15 +12,22 @@
 // change adds a browser-only import to one of them this function breaks at
 // build time with no warning — test/mcp-core.test.js imports the same chain
 // under plain Node and is the tripwire.
+import { kindConfig } from "../../src/kinds/index.js";
+import { fieldList, mcpProperties, copyFields } from "../../src/kinds/fields.js";
 import { searchBooks, seriesVolumes, libbyAvailability } from "./metadata-core.js";
 import { McpScopeError, assertUuid } from "./mcp-scope.js";
 import {
-  cleanBookFields, withStatusEffects, getStatus, calcSeriesRating, titleKey, sameTitle,
-  audibleSearchUrl, libbySearchUrl, holdWeeksLeft, listenedMinutes, fmtDuration,
+  cleanFields, withStatusEffects, getStatus, calcSeriesRating, titleKey, sameTitle,
+  audibleSearchUrl, libbySearchUrl, holdWeeksLeft, effortWithRereads, fmtDuration,
   audienceInstruction, ADULT_AUDIENCE_GUIDANCE,
 } from "../../src/lib/bookUtils.js";
 import { computeStats, listeningYears } from "../../src/lib/stats.js";
 import { toLibbyState } from "../../src/lib/libbyStatus.js";
+
+// Writes are shaped for the audiobook kind until R7 reads the bound library's
+// kind (plan R3-02).
+const BOOK_CONFIG = kindConfig("audiobook");
+const cleanBook = (fields) => cleanFields(fields, BOOK_CONFIG);
 
 const STATUSES = ["read", "reading", "wanttoread", "recommended", "dnf"];
 const SOURCES = ["audible", "goodreads", "libby", "storygraph", "other"];
@@ -59,10 +66,8 @@ function nest(rows) {
     );
 }
 
-const SUMMARY_FIELDS = [
-  "id", "title", "author", "narrator", "status", "rating", "loved", "genre",
-  "series_position", "parent_id", "is_series", "queue_position", "duration_minutes",
-];
+// The compact book shape tools return, from the field registry ("summary").
+const SUMMARY_FIELDS = fieldList(BOOK_CONFIG, "summary");
 
 function summarise(b) {
   const out = {};
@@ -261,28 +266,8 @@ export function renderTasteBlock(p) {
 // Everything a caller may set on a book. profile_id and parent_id are absent on
 // purpose: the scope stamps the first, and the second is derived from series_id
 // after an ownership check.
-const BOOK_PROPS = {
-  title: { type: "string" },
-  author: { type: "string" }, narrator: { type: "string" },
-  genre: { type: "string" }, subgenre: { type: "string" },
-  description: { type: "string" }, notes: { type: "string" },
-  cover_url: { type: "string" }, isbn: { type: "string" }, asin: { type: "string" },
-  goodreads_url: { type: "string" }, goodreads_rating: { type: "number" },
-  recommended_by: { type: "string", description: "Who suggested it — a person's name, or an assistant's." },
-  status: { type: "string", enum: STATUSES },
-  rating: { type: "number", minimum: 0, maximum: 5, description: "0-5 in half-star steps." },
-  loved: { type: "boolean" },
-  year: { type: "integer" },
-  duration_minutes: { type: "integer", minimum: 1 },
-  progress_percent: { type: "integer", minimum: 0, maximum: 100 },
-  dnf_reason: { type: "string" },
-  series_position: { type: "number" },
-  tags: { type: "array", items: { type: "string" } },
-  source: { type: "string", enum: SOURCES },
-  date_started: { type: "string", description: "YYYY-MM-DD" },
-  date_finished: { type: "string", description: "YYYY-MM-DD" },
-  queue_position: { type: ["integer", "null"], description: "Up Next order; null removes it from the queue." },
-};
+// The add_books / update_books properties, from the field registry (TEST-04b).
+const BOOK_PROPS = mcpProperties(BOOK_CONFIG, { STATUSES, SOURCES });
 
 async function shapeBook(scope, input, { seriesId, todayStr, enrich, prev } = {}) {
   let fields = { ...input };
@@ -300,7 +285,7 @@ async function shapeBook(scope, input, { seriesId, todayStr, enrich, prev } = {}
     fields.is_series = false;
   }
 
-  const cleaned = cleanBookFields(withStatusEffects(fields, prev, todayStr));
+  const cleaned = cleanBook(withStatusEffects(fields, prev, todayStr));
   if (!cleaned.title && !prev) throw new McpScopeError("Every book needs a title");
   return cleaned;
 }
@@ -313,14 +298,11 @@ async function enrichFromCatalog(fields) {
     const { source, results } = await searchBooks(`${fields.title} ${fields.author ?? ""}`.trim(), 5);
     if (source !== "audible" || !results?.length) return {};
     const match = results.find((r) => sameTitle(r.title, fields.title)) ?? results[0];
-    return {
-      author: match.author, narrator: match.narrator, year: match.year,
-      duration_minutes: match.duration_minutes, cover_url: match.cover_url,
-      asin: match.asin, genre: match.genre, subgenre: match.subgenre,
+    return copyFields(BOOK_CONFIG, "catalogMcp", match, {
       goodreads_rating: match.public_rating?.average ?? null,
       description: trimDescription(match.description),
       source: "audible",
-    };
+    });
   } catch {
     return {}; // enrichment is a convenience; never fail a write over it
   }
@@ -769,7 +751,7 @@ export const TOOLS = [
       const updated = [];
       for (const u of args.updates.slice(0, MAX_BULK)) {
         const prev = await scope.getBook(u.book_id);
-        const patch = cleanBookFields(withStatusEffects(u.patch ?? {}, prev, todayStr));
+        const patch = cleanBook(withStatusEffects(u.patch ?? {}, prev, todayStr));
         updated.push(await scope.patchBook(u.book_id, patch));
       }
       return { updated: updated.length, books: updated.map(summarise) };
@@ -820,7 +802,7 @@ export const TOOLS = [
         shapedVolumes.push({ ...shaped, is_series: false, series_position: shaped.series_position ?? i + 1 });
       }
       const [header] = await scope.insertBooks([
-        cleanBookFields({
+        cleanBook({
           title: args.title, author: args.author, genre: args.genre, subgenre: args.subgenre,
           cover_url: args.cover_url, loved: args.loved, tags: args.tags, is_series: true,
         }),
@@ -897,9 +879,7 @@ export const TOOLS = [
             moved.push(summarise(patched));
           }
         }
-        incoming = fresh.map((v) => ({
-          title: v.title, author: v.author, narrator: v.narrator, year: v.year,
-          duration_minutes: v.duration_minutes, cover_url: v.cover_url, asin: v.asin,
+        incoming = fresh.map((v) => copyFields(BOOK_CONFIG, "seriesCopy", v, {
           description: trimDescription(v.description), series_position: v.position,
           genre: header.genre, subgenre: header.subgenre,
           goodreads_rating: v.public_rating?.average ?? null,
@@ -1053,7 +1033,7 @@ export const TOOLS = [
       }
       return {
         book: summarise(updated), reread_count: updated.reread_count, dated_entry_logged: logged,
-        listened_minutes: listenedMinutes(updated),
+        listened_minutes: effortWithRereads(updated),
         ...(updated.status !== "read" && {
           note: `listened_minutes counts finished books only. This one is '${updated.status}', so it shows 0 until it is marked finished.`,
         }),

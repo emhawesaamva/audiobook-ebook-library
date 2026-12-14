@@ -2,19 +2,16 @@
 // (Audible catalog via our proxy) that prefills every field including narrator,
 // runtime, cover, and series. When a result belongs to a series, one click
 // fetches all volumes for a bulk "add entire series".
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Dialog, Stars, Cover, Spinner, btnPrimary, btnSecondary, inputCls, selectCls, selectArrowStyle, labelCls } from "./shared.jsx";
 import { searchBooks, seriesVolumes, resultToBook } from "../lib/metadata.js";
 import { GENRE_GROUPS, STATUS_LABEL } from "../lib/bookUtils.js";
 import { Heart } from "lucide-react";
+import { useKind } from "../kinds/KindContext.jsx";
+import { emptyForm, fieldWithRole } from "../kinds/fields.js";
 
-const EMPTY = {
-  title: "", author: "", narrator: "", genre: "Science Fiction", subgenre: "",
-  status: "wanttoread", rating: null, loved: false, notes: "", year: null,
-  duration_minutes: null, cover_url: null, asin: null, isbn: null, description: null,
-  date_started: null, date_finished: null, dnf_reason: "", recommended_by: "",
-  tags: [], is_series: false,
-};
+// The form's empty state comes from the field registry ("form"; see
+// src/kinds/fields.js emptyForm).
 
 function Field({ label, children }) {
   return <div><label className={labelCls}>{label}</label>{children}</div>;
@@ -85,6 +82,9 @@ function TagInput({ value, onChange, suggestions = [] }) {
 export default function BookForm({
   book, isSub = false, seriesList = [], recommenders = [], allTags = [], onSave, onSaveSeries, onClose, onToast,
 }) {
+  const { t, config } = useKind();
+  const secondary = fieldWithRole(config, "secondaryCreator");
+  const EMPTY = useMemo(() => emptyForm(config), [config]);
   const isNew = !book?.id;
   const [f, setF] = useState(book ? { ...EMPTY, ...book } : { ...EMPTY });
   const [targetSeriesId, setTargetSeriesId] = useState("");
@@ -204,7 +204,7 @@ export default function BookForm({
       {/* ---- metadata search (new standalone books only) ---- */}
       {isNew && !seriesPanel && !f.is_series && (
         <div className="relative mb-4">
-          <label className={labelCls}>Search Audible</label>
+          <label className={labelCls}>{t("form.searchStore")}</label>
           <div className="relative">
             <input
               ref={searchRef}
@@ -236,7 +236,7 @@ export default function BookForm({
                       )}
                     </span>
                     <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">
-                      {r.author}{r.narrator ? ` · ${r.narrator}` : ""}{r.year ? ` · ${r.year}` : ""}
+                      {r.author}{secondary && r[secondary.key] ? ` · ${r[secondary.key]}` : ""}{r.year ? ` · ${r.year}` : ""}
                       {r.series ? ` · ${r.series.title}${r.series.position ? ` #${r.series.position}` : ""}` : ""}
                     </span>
                   </span>
@@ -303,7 +303,7 @@ export default function BookForm({
                     <span className="mr-1.5 text-xs text-zinc-500 dark:text-zinc-400">#{v.position}</span>{v.title}
                   </span>
                   <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">
-                    {v.narrator ? `${v.narrator}` : ""}{v.duration_minutes ? ` · ${Math.round(v.duration_minutes / 60)}h` : ""}
+                    {secondary && v[secondary.key] ? `${v[secondary.key]}` : ""}{config.effort.rough(v) ? ` · ${config.effort.rough(v)}` : ""}
                   </span>
                 </span>
               </label>
@@ -320,7 +320,7 @@ export default function BookForm({
             </Field>
           </div>
           <p className="mb-3 text-xs text-zinc-500 dark:text-zinc-400">
-            {seriesPanel.checked.size} of {seriesPanel.volumes.length} volumes selected — added as a series, all marked Want to Listen.
+            {t("form.seriesSelected", { checked: seriesPanel.checked.size, total: seriesPanel.volumes.length })}
           </p>
         </div>
       ) : (
@@ -356,9 +356,11 @@ export default function BookForm({
                   {Object.entries(STATUS_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </Field>
-              <Field label="Narrator">
-                <input value={f.narrator ?? ""} onChange={(e) => s("narrator", e.target.value)} className={inputCls} />
-              </Field>
+              {secondary && (
+                <Field label={secondary.label}>
+                  <input value={f[secondary.key] ?? ""} onChange={(e) => s(secondary.key, e.target.value)} className={inputCls} />
+                </Field>
+              )}
             </div>
           )}
 

@@ -8,14 +8,18 @@ import { BookCardGrid, BookCoverTile, BookListRow } from "./BookCard.jsx";
 import Stats from "./Stats.jsx";
 import { Stars, StatusChip, Cover, selectArrowStyle } from "./shared.jsx";
 import {
-  getStatus, calcSeriesRating, fmtDuration,
-  audibleSearchUrl, goodreadsSearchUrl, flattenBooks,
+  getStatus, calcSeriesRating,
+  goodreadsSearchUrl, flattenBooks,
 } from "../lib/bookUtils.js";
 import { createBook, listProfiles, getAppSettings } from "../lib/db.js";
 import {
   Library, X, Check, Grid3x3, LayoutGrid, List,
-  Headphones, BookOpen, Plus, BarChart3,
+  BookOpen, Plus, BarChart3,
 } from "lucide-react";
+import { useBrand } from "../kinds/BrandContext.jsx";
+import { useKind } from "../kinds/KindContext.jsx";
+import { fieldWithRole } from "../kinds/fields.js";
+import { copyFields } from "../kinds/fields.js";
 
 const anonClient = createClient(
   import.meta.env.VITE_SUPABASE_URL,
@@ -59,19 +63,19 @@ const FILTERS = [
   ["all", "All"],
   ["read", "Read"],
   ["reading", "Reading"],
-  ["wanttoread", "Want to Listen"],
-  ["crowd", "Crowd 4.5+"],
+  ["wanttoread"], // no label here: the kind's status name is filled in at render
+  ["crowd", null], // "Crowd 4.5+": the kind's crowd filter threshold, filled in at render
   ["loved", "Loved"],
 ];
 
-function applyFilter(books, filter, sort) {
+function applyFilter(books, filter, sort, config) {
   // Always hide recommended books on the public shared view.
   let list = books.filter((b) => getStatus(b) !== "recommended");
   if (filter === "loved") {
     list = list.filter((b) => b.loved || b.books?.some((c) => c.loved));
   } else if (filter === "crowd") {
     list = list.filter((b) =>
-      (b.is_series ? b.books ?? [] : [b]).some((c) => Number(c.goodreads_rating) >= 4.5)
+      (b.is_series ? b.books ?? [] : [b]).some((c) => Number(c.goodreads_rating) >= config.crowd.absolute.filter)
     );
   } else if (filter !== "all") {
     list = list.filter((b) => getStatus(b) === filter);
@@ -83,6 +87,8 @@ function applyFilter(books, filter, sort) {
 }
 
 function BookViewModal({ book, affiliateTag, onClose, onAdd }) {
+  const { t, config, icons: { storeLink: StoreIcon } } = useKind();
+  const secondary = fieldWithRole(config, "secondaryCreator");
   const status = getStatus(book);
   const rating = calcSeriesRating(book);
   return (
@@ -96,12 +102,12 @@ function BookViewModal({ book, affiliateTag, onClose, onAdd }) {
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-semibold leading-snug">{book.title}</h2>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">{book.author}</p>
-            {book.narrator && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Narrated by {book.narrator}</p>}
+            {secondary && book[secondary.key] && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t("book.narratedBy", { name: book[secondary.key] })}</p>}
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <StatusChip status={status} />
               {rating > 0 && <Stars rating={rating} size="text-sm" />}
-              {book.duration_minutes && (
-                <span className="text-xs text-zinc-500 dark:text-zinc-400">{fmtDuration(book.duration_minutes)}</span>
+              {config.effort.of(book) && (
+                <span className="text-xs text-zinc-500 dark:text-zinc-400">{config.effort.short(book)}</span>
               )}
             </div>
           </div>
@@ -114,9 +120,9 @@ function BookViewModal({ book, affiliateTag, onClose, onAdd }) {
               <Plus className="h-3.5 w-3.5" /> Add to my library
             </button>
           )}
-          <a href={audibleSearchUrl(book, affiliateTag)} target="_blank" rel="noopener noreferrer"
+          <a href={config.links.store(book, affiliateTag)} target="_blank" rel="noopener noreferrer"
             className="flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-2 text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800">
-            <Headphones className="h-3.5 w-3.5" /> Audible
+            <StoreIcon className="h-3.5 w-3.5" /> {t("links.storeMenu")}
           </a>
           <a href={goodreadsSearchUrl(book)} target="_blank" rel="noopener noreferrer"
             className="flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-2 text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800">
@@ -172,7 +178,7 @@ function AddToLibraryDialog({ book, profiles, onConfirm, onClose }) {
           {profiles.map((p) => (
             <label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-zinc-200 px-3 py-2.5 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800">
               <input type="radio" name="profile" value={p.id} checked={picked === p.id}
-                onChange={() => setPicked(p.id)} className="accent-amber-500" />
+                onChange={() => setPicked(p.id)} className="accent-accent-500" />
               <span className="flex-1 text-sm font-medium">{p.name}</span>
               {picked === p.id && <Check className="h-4 w-4 text-accent-600" />}
             </label>
@@ -194,6 +200,8 @@ function AddToLibraryDialog({ book, profiles, onConfirm, onClose }) {
 }
 
 export default function PublicProfile({ profileId }) {
+  const brand = useBrand();
+  const { t, config, icons: { brand: BrandIcon } } = useKind();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -250,7 +258,7 @@ export default function PublicProfile({ profileId }) {
     listProfiles(viewerSession.user.id).then(setViewerProfiles).catch(console.warn);
   }, [viewerSession]);
 
-  const filtered = useMemo(() => applyFilter(books, filter, sort), [books, filter, sort]);
+  const filtered = useMemo(() => applyFilter(books, filter, sort, config), [books, filter, sort, config]);
 
   const PAGE_SIZE = 40;
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -272,17 +280,8 @@ export default function PublicProfile({ profileId }) {
     try {
       await createBook({
         profile_id: targetProfileId,
-        title: book.title,
-        author: book.author,
-        narrator: book.narrator,
-        genre: book.genre,
-        subgenre: book.subgenre,
-        cover_url: book.cover_url,
-        duration_minutes: book.duration_minutes,
-        year: book.year,
-        asin: book.asin,
-        goodreads_rating: book.goodreads_rating,
-        goodreads_url: book.goodreads_url,
+        // What the shelf's book carries over: the registry's "shareCopy" fields.
+        ...copyFields(config, "shareCopy", book),
         status: "recommended",
         recommended_by: profile?.name ?? "Shared library",
       });
@@ -347,9 +346,9 @@ export default function PublicProfile({ profileId }) {
         <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3 sm:gap-3">
           <a href="/" className="flex shrink-0 items-center gap-1.5 font-bold text-zinc-900 hover:opacity-80 dark:text-zinc-100">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-500 shadow-sm">
-              <Headphones className="h-4 w-4 text-zinc-900" />
+              <BrandIcon className="h-4 w-4 text-zinc-900" />
             </span>
-            <span className="hidden sm:inline">AudioLib<span className="text-accent-600">.io</span></span>
+            <span className="hidden sm:inline">{brand.name}<span className="text-accent-600">{brand.tld}</span></span>
           </a>
           <div className="hidden h-4 w-px bg-zinc-200 dark:bg-zinc-700 sm:block" />
           <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -396,7 +395,7 @@ export default function PublicProfile({ profileId }) {
             {/* Toolbar */}
             <div className="mb-4 flex flex-wrap items-center gap-2">
               <div className="flex flex-wrap gap-1.5">
-                {FILTERS.map(([id, label]) => (
+                {FILTERS.map(([id, label]) => [id, label === null ? `Crowd ${config.crowd.absolute.filter}+` : label]).map(([id, label = t(`status.${id}`)]) => (
                   <button key={id} onClick={() => setFilter(id)}
                     className={`rounded-full px-3 py-1 text-xs font-medium transition cursor-pointer ${
                       filter === id
@@ -460,13 +459,13 @@ export default function PublicProfile({ profileId }) {
         )}
 
         {tab === "stats" && (
-          <Stats books={books} goals={[]} onSetGoal={() => {}} readOnly title="My year in audiobooks" possessive="My" />
+          <Stats books={books} goals={[]} onSetGoal={() => {}} readOnly title={t("stats.titleMy")} possessive="My" />
         )}
       </main>
 
       {affiliateTag && (
         <footer className="mt-8 pb-6 text-center text-xs text-zinc-400 dark:text-zinc-600 px-4">
-          As an Amazon Associate, AudioLib.io earns from qualifying purchases.
+          {brand.affiliateDisclosure}
         </footer>
       )}
 

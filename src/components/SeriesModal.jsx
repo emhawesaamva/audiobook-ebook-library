@@ -4,12 +4,15 @@ import { useState } from "react";
 import { Dialog, Stars, StatusChip, Cover, Spinner, btnSecondary, ConfirmRow } from "./shared.jsx";
 import BookForm from "./BookForm.jsx";
 import { ActionMenu, LibbyChip } from "./BookCard.jsx";
-import { calcSeriesRating, fmtDuration } from "../lib/bookUtils.js";
+import { calcSeriesRating } from "../lib/bookUtils.js";
 import { Heart } from "lucide-react";
 import { searchBooks, seriesVolumes, resultToBook } from "../lib/metadata.js";
+import { useKind } from "../kinds/KindContext.jsx";
+import { fieldWithRole } from "../kinds/fields.js";
 
 // Crowd-rating sparkline across the volumes: does the series hold up?
 function SeriesQualityCurve({ books }) {
+  const { config } = useKind();
   const rated = books
     .filter((b) => Number(b.goodreads_rating) > 0)
     .sort((a, b) => (a.series_position ?? 0) - (b.series_position ?? 0));
@@ -24,7 +27,7 @@ function SeriesQualityCurve({ books }) {
   const points = vals.map((v, i) => `${x(i)},${y(v)}`).join(" ");
   const dipIdx = vals.indexOf(min);
   const dipBook = rated[dipIdx];
-  const flat = max - min < 0.3;
+  const flat = max - min < config.crowd.relative.flat;
 
   return (
     <div className="mb-3 rounded-lg border border-zinc-300/90 p-3 dark:border-zinc-800">
@@ -37,10 +40,10 @@ function SeriesQualityCurve({ books }) {
         </span>
       </div>
       <svg viewBox={`0 0 ${W} ${H + 14}`} className="w-full">
-        <polyline points={points} fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        <polyline points={points} fill="none" stroke="var(--color-accent-500)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         {vals.map((v, i) => (
           <g key={i}>
-            <circle cx={x(i)} cy={y(v)} r="3" fill="#f59e0b" />
+            <circle cx={x(i)} cy={y(v)} r="3" fill="var(--color-accent-500)" />
             <text x={x(i)} y={y(v) - 6} textAnchor="middle" className="fill-zinc-500 dark:fill-zinc-400" fontSize="9">{v}</text>
             <text x={x(i)} y={H + 10} textAnchor="middle" className="fill-zinc-400 dark:fill-zinc-500" fontSize="9">
               #{rated[i].series_position ?? i + 1}
@@ -53,6 +56,8 @@ function SeriesQualityCurve({ books }) {
 }
 
 export default function SeriesModal({ series, recommenders = [], allTags = [], libbyKey, affiliateTag, onLibbyHold, onClose, onSaveSub, onDeleteSub, onEditHeader, onDeleteSeries, onAddVolumes, onToast }) {
+  const { t, config } = useKind();
+  const secondary = fieldWithRole(config, "secondaryCreator");
   const [subForm, setSubForm] = useState(null);
   const [fetching, setFetching] = useState(false);
   const [missing, setMissing] = useState(null); // volumes not yet in the series
@@ -68,7 +73,7 @@ export default function SeriesModal({ series, recommenders = [], allTags = [], l
       let seriesAsin = null;
       const { results } = await searchBooks(series.title, 5);
       seriesAsin = results.find((r) => r.series)?.series?.asin ?? null;
-      if (!seriesAsin) throw new Error("Series not found on Audible");
+      if (!seriesAsin) throw new Error(t("series.notFound"));
       const { volumes } = await seriesVolumes(seriesAsin);
       const have = new Set(subBooks.map((b) => b.title.toLowerCase()));
       const haveAsins = new Set(subBooks.map((b) => b.asin).filter(Boolean));
@@ -140,7 +145,7 @@ export default function SeriesModal({ series, recommenders = [], allTags = [], l
               ))}
             </ul>
             <div className="flex gap-2">
-              <button onClick={addMissing} className={`${btnSecondary} !py-1 !px-2.5 text-xs`}>Add all as Want to Listen</button>
+              <button onClick={addMissing} className={`${btnSecondary} !py-1 !px-2.5 text-xs`}>{t("series.addAllWant")}</button>
               <button onClick={() => setMissing(null)} className="text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-600 cursor-pointer">Dismiss</button>
             </div>
           </div>
@@ -163,7 +168,7 @@ export default function SeriesModal({ series, recommenders = [], allTags = [], l
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold">{b.title}{b.loved && <Heart className="ml-1 inline h-3.5 w-3.5 fill-accent-500 text-accent-500" />}</div>
                   <div className="truncate text-xs text-zinc-500 dark:text-zinc-400">
-                    {b.narrator ? b.narrator : b.author}{b.duration_minutes ? ` · ${fmtDuration(b.duration_minutes)}` : ""}{b.year ? ` · ${b.year}` : ""}
+                    {(secondary && b[secondary.key]) ? b[secondary.key] : b.author}{config.effort.short(b) ? ` · ${config.effort.short(b)}` : ""}{b.year ? ` · ${b.year}` : ""}
                   </div>
                 </div>
                 {Number(b.rating) > 0 && <Stars rating={b.rating} size="text-xs" />}

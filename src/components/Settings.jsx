@@ -14,6 +14,8 @@ import { Upload, Download, RefreshCw } from "lucide-react";
 import { searchBooks, resultToBook } from "../lib/metadata.js";
 import { updateBook } from "../lib/db.js";
 import { runImport, diffImport, formatToSource } from "../lib/importBooks.js";
+import { useKind } from "../kinds/KindContext.jsx";
+import { fieldList } from "../kinds/fields.js";
 
 const AGE_GROUPS = [
   { value: "adult", label: "Adult" },
@@ -27,6 +29,7 @@ export default function Settings({
   onSelectProfile, onRenameProfile, onAgeGroupChange, onDeleteProfile, onImportBooks, onUpdateBooks,
   onLibbyKeyChange, onRefreshDone, onClose, onSignOut, onToast,
 }) {
+  const { t, tRich, config } = useKind();
   const [name, setName] = useState(profile.name);
   const [confirming, setConfirming] = useState(false);
   const [libby, setLibby] = useState(libbyKey ?? "");
@@ -78,13 +81,9 @@ export default function Settings({
           });
           if (match) {
             const meta = resultToBook(match);
+            // Fill what's missing, never overwrite: the registry's "refresh" fields.
             const patch = {};
-            if (!book.narrator && meta.narrator) patch.narrator = meta.narrator;
-            if (!book.duration_minutes && meta.duration_minutes) patch.duration_minutes = meta.duration_minutes;
-            if (!book.year && meta.year) patch.year = meta.year;
-            if (!book.cover_url && meta.cover_url) patch.cover_url = meta.cover_url;
-            if (!book.asin && meta.asin) patch.asin = meta.asin;
-            if (!book.goodreads_rating && meta.goodreads_rating) patch.goodreads_rating = meta.goodreads_rating;
+            for (const k of fieldList(config, "refresh")) if (!book[k] && meta[k]) patch[k] = meta[k];
             if (Object.keys(patch).length) {
               await updateBook(book.id, patch);
               filled++;
@@ -275,10 +274,10 @@ export default function Settings({
             onChange={(e) => onAudibleSubscriberChange?.(e.target.checked)}
             className="accent-accent-500"
           />
-          I'm an Audible subscriber
+          {t("settings.storeSubscriber")}
         </label>
         <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-          Hides “grab it free on Audible” prompts across the site.
+          {t("settings.storeSubscriberHelp")}
         </p>
       </div>
 
@@ -309,13 +308,10 @@ export default function Settings({
             </div>
             <label className="mt-2 flex w-fit cursor-pointer items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
               <input type="checkbox" checked={enrich} onChange={(e) => setEnrich(e.target.checked)} className="accent-accent-500" />
-              Enrich imports with covers, narrators & durations (slower)
+              {t("import.enrichLabel")}
             </label>
             <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-              Accepts Audible Library Extractor (CSV or JSON), Goodreads, StoryGraph, or Libby exports — format is detected
-              automatically. Any other book CSV is mapped with AI (you'll confirm before it imports). Re-import a fresh
-              export any time to <strong>update</strong> your library — new books are added and changes (finished, rated,
-              in progress) are picked up, with a preview of what's new and changed before anything is applied.
+              {tRich("settings.importHelp")}
             </p>
             <ImportGuides />
           </>
@@ -349,9 +345,7 @@ export default function Settings({
               <RefreshCw className="h-4 w-4" /> Refresh this library
             </button>
             <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-              Searches Audible for every book in <strong>{profile.name}</strong> and fills in any missing covers,
-              narrators, durations, publication years, and public crowd ratings. Existing values are never overwritten.
-              Takes about {Math.ceil(books.flatMap(b => b.is_series ? (b.books ?? []) : [b]).length * 0.2 / 60)} min for this library.
+              {tRich("settings.refreshHelp", { name: profile.name, minutes: Math.ceil(books.flatMap(b => b.is_series ? (b.books ?? []) : [b]).length * 0.2 / 60) })}
             </p>
           </>
         )}
@@ -394,7 +388,7 @@ export default function Settings({
       {triage && (
         <Dialog title="Where to start" onClose={() => setTriage(null)}>
           <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-300">
-            {triage.imported} books imported. Of the ones you haven't listened to yet, the crowd loves these most:
+            {t("settings.triageIntro", { n: triage.imported })}
           </p>
           <div className="mb-4 space-y-2">
             {triage.top.map((b, i) => (

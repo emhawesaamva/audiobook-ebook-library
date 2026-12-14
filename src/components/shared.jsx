@@ -40,7 +40,7 @@ export function Stars({ rating, onChange, size = "text-base" }) {
 // ---- status chip ----
 const CHIP_STYLES = {
   read: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
-  reading: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-400",
+  reading: "bg-info-100 text-info-700 dark:bg-info-950 dark:text-info-400",
   wanttoread: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-400",
   recommended: "bg-accent-100 text-accent-700 dark:bg-accent-700/20 dark:text-accent-400",
   dnf: "bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400",
