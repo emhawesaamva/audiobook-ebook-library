@@ -12,6 +12,9 @@ export default {
   defaultKind: "ebook",
   // storylib.io goes live in R8, which sets this to true (D-16).
   live: false,
+  // D-13: Google's consent screen names AudioLib, so say up front that the
+  // account is shared.
+  signInNote: "StoryLib and AudioLib share one account — sign in with the same email or Google account you use on AudioLib.",
   mcpUrl: "https://storylib.io/api/mcp",
   mcp: {
     name: "storylib",

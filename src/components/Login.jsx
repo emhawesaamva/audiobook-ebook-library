@@ -44,7 +44,11 @@ export default function Login({ onBack }) {
         const { error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) throw err;
       } else if (mode === "signup") {
-        const { data, error: err } = await supabase.auth.signUp({ email, password });
+        // D-14: StoryLib tags the account so auth emails can be branded; an
+        // AudioLib sign-up sends exactly what it always has.
+        const { data, error: err } = await supabase.auth.signUp(
+          brand.id === "audiolib" ? { email, password } : { email, password, options: { data: { signup_brand: brand.id } } },
+        );
         if (err) throw err;
         if (!data.session) setNotice("Check your email for a confirmation link, then sign in.");
       } else {
@@ -68,6 +72,7 @@ export default function Login({ onBack }) {
           <h1 className="text-2xl font-bold">{brand.name}<span className="text-accent-600">{brand.tld}</span></h1>
           <p className="mt-1 text-sm font-medium text-zinc-600 dark:text-zinc-300">{t("login.tagline")}</p>
           <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">{t("login.subtitle")}</p>
+          {brand.signInNote && <p className="mt-3 rounded-lg bg-accent-50 px-3 py-2 text-xs text-zinc-600 dark:bg-accent-700/10 dark:text-zinc-300">{brand.signInNote}</p>}
         </div>
 
         <div className="rounded-xl border border-zinc-300/90 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
