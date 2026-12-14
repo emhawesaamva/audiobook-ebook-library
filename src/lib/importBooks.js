@@ -85,7 +85,7 @@ export function mergeBook(existing, incoming, config = kindConfig(DEFAULT_KIND))
 //               in the diff UI (it isn't a content change the user cares about).
 // Self-healing: when `source` is known, any matched book missing a source gets it —
 // folded into its update patch if it's already changing, else added to `restamp`.
-export function diffImport(parsed, existingBooks = [], { source = null } = {}) {
+export function diffImport(parsed, existingBooks = [], { source = null, config = kindConfig(DEFAULT_KIND) } = {}) {
   const flat = flattenBooks(existingBooks);
   const byKey = new Map();
   for (const b of flat) {
@@ -103,7 +103,7 @@ export function diffImport(parsed, existingBooks = [], { source = null } = {}) {
     const match = byKey.get(titleKey(b.title));
     if (!match) { create.push(b); continue; }
     matchedIds.add(match.id);
-    const { patch, changes } = mergeBook(match, b);
+    const { patch, changes } = mergeBook(match, b, config);
     const needsSource = source && isEmpty(match.source);
     if (changes.length) {
       if (needsSource) patch.source = source; // ride along on the same write, silently
@@ -134,7 +134,7 @@ async function enrichNewBooks(fresh, { enrich = false, source = null, onProgress
     let series = null;
     if (enrich) {
       try {
-        const { results } = await searchBooks(`${b.title} ${b.author ?? ""}`, 3);
+        const { results } = await searchBooks(`${b.title} ${b.author ?? ""}`, 3, config.kind);
         const probe = b.title.toLowerCase().slice(0, 15);
         const hit = results.find((r) => r.title?.toLowerCase().includes(probe)) ?? results[0];
         if (hit) {
@@ -159,6 +159,11 @@ async function enrichNewBooks(fresh, { enrich = false, source = null, onProgress
     });
     done++;
     onProgress?.({ total: fresh.length, done });
+    // Stay inside the catalogue's rate limit (R4-03). Audiobooks: no pause,
+    // as before.
+    if (enrich && config.metadata.importPaceMs > 0 && done < fresh.length) {
+      await new Promise((r) => setTimeout(r, config.metadata.importPaceMs));
+    }
   }
   return toCreate;
 }
@@ -168,9 +173,9 @@ async function enrichNewBooks(fresh, { enrich = false, source = null, onProgress
 // returning { seriesCount }; `onUpdateBooks(updates)` applies the field patches.
 export async function runImport(parsed, {
   books = [], enrich = false, source = null,
-  onImportBooks, onUpdateBooks, onProgress,
+  onImportBooks, onUpdateBooks, onProgress, config = kindConfig(DEFAULT_KIND),
 } = {}) {
-  const diff = diffImport(parsed, books, { source });
+  const diff = diffImport(parsed, books, { source, config });
 
   // Patch existing books first (visible field changes + silent source backfills),
   // then enrich + create the genuinely new ones.
@@ -178,7 +183,7 @@ export async function runImport(parsed, {
   if (patches.length) await onUpdateBooks?.(patches);
 
   let seriesCount = 0;
-  const toCreate = await enrichNewBooks(diff.create, { enrich, source, onProgress });
+  const toCreate = await enrichNewBooks(diff.create, { enrich, source, onProgress, config });
   if (toCreate.length) ({ seriesCount } = await onImportBooks(toCreate));
 
   const top = toCreate

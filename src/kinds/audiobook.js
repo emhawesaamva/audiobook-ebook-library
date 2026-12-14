@@ -82,6 +82,27 @@ export default {
   libby: {
     // The Libby search path segment that limits results to this format. R2-05.
     searchSegment: "audiobooks",
+    // Libby's JSON timeline marks each loan's format in cover.format; an import
+    // keeps this kind's and skips the rest (R4-03; confirmed by F-13).
+    timelineFormat: "audiobook",
+    // Libby's CSV says nothing about format, so a kind that can't tell its own
+    // loans from the others' sends CSV imports through the preview (R4-03).
+    csvNeedsReview: false,
+  },
+
+  // The catalogue (R4). `source` is what the metadata API reports for this
+  // kind's results; Refresh metadata and import enrichment pace their lookups
+  // to stay inside its rate limits (refresh: today's 180 ms; imports: none).
+  metadata: {
+    source: "audible",
+    refreshPaceMs: 180,
+    importPaceMs: 0,
+  },
+
+  // Import formats this kind refuses, with the message shown (R4-03, D-11).
+  import: {
+    refuseFormats: [],
+    refuseMessage: null,
   },
 
   // Every AI prompt sentence (R2-03). ai.js and the MCP server assemble them.
