@@ -24,6 +24,8 @@
     "migrate": "node scripts/migrate-legacy.js",
     "verify-migration": "node scripts/verify-migration.js",
     "export:auth-templates": "node scripts/export-auth-templates.mjs",
+    "build:auth-templates": "node scripts/build-auth-templates.mjs",
+    "verify:auth-templates": "node scripts/verify-auth-templates-local.mjs",
     "test:components": "vitest run",
     "test:theme": "node scripts/ui-test/theme-check.mjs"
   },

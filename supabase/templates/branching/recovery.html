@@ -1,0 +1,13 @@
+{{ if eq .Data.signup_brand "storylib" }}<h2>Reset your StoryLib password</h2>
+
+<p>We received a request to reset your StoryLib password. Follow the link below to choose a new one.</p>
+<p><a href="{{ .ConfirmationURL }}">Reset password</a></p>
+
+<p>If you didn't request this, you can safely ignore this email.</p>
+
+<p>StoryLib · storylib.io</p>{{ else }}<h2>Reset your password</h2>
+
+<p>We received a request to reset your password. Follow the link below to choose a new one.</p>
+<p><a href="{{ .ConfirmationURL }}">Reset password</a></p>
+
+<p>If you didn't request this, you can safely ignore this email.</p>{{ end }}

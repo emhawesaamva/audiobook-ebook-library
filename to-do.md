@@ -8,33 +8,29 @@ Last reviewed: 2026-12-14.
 
 How the work is run (merging, smoke checks, R8 steps, environment): `docs/HANDOFF-storylib.md`.
 The plan is `PLAN-ebooks-addition.md`; parity and Definition of Done status are
-in `docs/parity-checklist.md`. Released to production: R0–R7.
+in `docs/parity-checklist.md`. Released to production: R0–R8 (storylib.io live
+on production 2026-12-14, still noindex until #73).
 
 ### Waiting on Em
-- [ ] **Paste the branded auth email templates** into Supabase → Auth → Email
-      templates (F-06). Blocked on the agent preparing them (below).
-- [ ] **Sign in to storylib.io with a fresh Google account** (F-07, part of
-      R8-05). After R8 is in production; about two minutes.
 - [ ] **Decide when StoryLib launches publicly**: merge #73 (removes noindex),
       then submit `storylib.io/sitemap.xml` in Google Search Console (F-08).
-- [ ] *(Optional)* Allow the agent to use a plus-address of Em's Gmail for
-      the F-07 email sign-up and password-reset checks; otherwise Em does them.
 - [ ] *(Optional, only if needed)* A role contact email for Open Library (F-11).
 
 ### Agent, in order
-1. Merge R8 (#71) when CI is green. Move storylib.io in Vercel from the
-   `storylib/r8-hosts` branch to production, then run
-   `node scripts/verify-hosts.mjs` on both hosts and check `storylib.io/api/mcp`.
-2. Merge #74 (these decisions), then re-record the AudioLib route baseline
-   against production (`node scripts/verify-hosts.mjs --record`).
-3. Prepare the branching auth email templates (D-14): StoryLib-branded when
-   `signup_brand` is `storylib`, AudioLib's byte-identical otherwise.
-4. **On or after 2026-12-28:** merge #72 (R9-02, drop the `profiles.kind`
+1. Merge #75 (F-06 templates kept for later, docs) when green.
+2. **On or after 2026-12-28:** merge #72 (R9-02, drop the `profiles.kind`
    default) and apply its migration to production.
-5. R9-03: finish the Definition of Done table in the parity checklist.
-6. Then section 2's items (AudioLib changes held back until R9).
+3. R9-03: finish the Definition of Done table in the parity checklist.
+4. Then section 2's items (AudioLib changes held back until R9).
 
 ### Done
+- R8 merged; storylib.io moved to production by Em; both hosts pass
+  `verify-hosts.mjs`, storylib.io `/api/mcp` → 401 realm storylib.io (2026-12-14).
+- #74 merged; audiolib.io matches the updated route baseline 13/13.
+- Branching auth email templates built and verified 10/10 on a local stack.
+- F-07 passed (2026-12-14): Em signed in to storylib.io with a fresh Google
+  account. Account created (provider google, not admin), first library is
+  kind ebook, two books added with page counts and covers, no runtime errors.
 - Google Books key (F-09), Libby export check (F-13), auth email export
   (F-06 step 0), Kindle paste test (F-12, rejected).
 - storylib.io DNS at DreamHost, Vercel domains, Supabase redirect URL, Google
@@ -51,6 +47,10 @@ in `docs/parity-checklist.md`. Released to production: R0–R7.
 - Loved count kept: a loved series counts every volume.
 - Amazon Associates (F-05) skipped: the account closed on 2026-12-11. The
   affiliate tag stays in Admin settings (Em's choice).
+- Branded auth emails (F-06) skipped: Supabase only allows editing templates
+  with custom SMTP. Both apps send the existing brand-neutral emails (D-14
+  fallback). The branching templates stay in `supabase/templates/branching/`
+  in case custom SMTP is ever set up.
 - Preview-deployment sign-in: not wanted (previews share the production
   database).
 
