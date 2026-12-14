@@ -10,18 +10,22 @@ From `PLAN-ebooks-addition.md` (Part F and Part G, pass 6). Releases R0–R3 can
 start without any of these; R4 can't finish without the Google Books key, the
 Kindle test and the Libby check.
 
-- [ ] **Google Books API key** → Vercel env `GOOGLE_BOOKS_API_KEY` (F-09). You
-      chose Google Books alone as StoryLib's catalogue (2026-12-07); the rerun
-      with this key checks it meets every target.
+- [x] **Google Books API key** (F-09). Done 2026-12-13: project "Audiobook
+      Library", restricted to the Books API (1,000/day, 100/min), set in Vercel
+      as `GOOGLE_BOOKS_API_KEY` for Production and Preview. Takes effect on the
+      next deploy.
 - [ ] **Contact email for Open Library** (F-11). Only needed if Google Books
       misses a target and Open Library has to fill that field. A role address,
       not a personal one.
-- [ ] **Kindle paste test** (F-12). Copy one page of Amazon's *Manage Your Content
-      and Devices* book list into StoryLib's Paste a list on a preview, and note
-      the URL, steps and how many of 20 titles came through.
-- [ ] **Libby export check** (F-13). Export a real Libby timeline as JSON and as
-      a spreadsheet, and note what the ebook entries say about format (the
-      `cover.format` value, and any CSV column that shows it).
+- [x] **Kindle paste test** (F-12). Done 2026-12-13, and **rejected**: Amazon's
+      *Content & Devices* list shows 25 books a page with no export, one page
+      copies as ~5,800 characters with the menus, and a 316-book library would
+      take 13 rounds. Of the 25 books on the page, 24 were library loans, which
+      Libby's JSON import already covers. **Open decision:** how StoryLib handles
+      *purchased* Kindle books (see "Purchased Kindle books" below).
+- [x] **Libby export check** (F-13). Done 2026-12-13: JSON `cover.format` is
+      `"ebook"`/`"audiobook"`; the CSV has no format signal. Recorded in
+      `docs/ebook-sources-spike.md`, item 5.
 - [x] **Export today's auth emails** into `supabase/templates/audiolib/`
       (F-06 step 0). Done in R0 (#51).
 - [ ] **Confirm or reverse two calls** made for you:
@@ -68,6 +72,20 @@ checked against the code and, where possible, reproduced on the local stack.
 - Deleting a book from the site UI
 - Import screens
 - Changing a library's age group
+
+### Preview deployments can't be signed into (found 2026-12-13)
+Google sign-in on a Vercel preview redirects to audiolib.io, and previews have
+no test account, so nothing that needs a signed-in user can be tried on a
+preview. Previews use the production database, so testing there must not use
+a real library. Fix: add `https://library-git-*-emhost.vercel.app/**` to
+Supabase → Auth → URL configuration → Redirect URLs (Google sign-in then
+returns to the preview), and/or a dedicated test account (email + password).
+
+### Purchased Kindle books (decision needed, replaces the D-11 paste guide)
+Options: Amazon's "Request your data" (Kindle files include the purchased
+titles; slow to arrive but a CSV the generic importer can map), Goodreads
+(if Kindle purchases are synced there, its CSV import already works), or
+leave purchases out for now (Libby covers library loans).
 
 ***
 
