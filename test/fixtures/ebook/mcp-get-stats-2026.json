@@ -1,0 +1,40 @@
+{
+  "year": 2026,
+  "years_with_activity": [
+    2026
+  ],
+  "finished_ever": 2,
+  "finished_this_year": 2,
+  "pages_ever": 432,
+  "pages_this_year": 432,
+  "average_rating": "4.5",
+  "top_authors": [
+    [
+      "Susanna Clarke",
+      1
+    ],
+    [
+      "Martha Wells",
+      1
+    ]
+  ],
+  "top_genres": [
+    [
+      "Fantasy",
+      1
+    ]
+  ],
+  "rating_distribution": {
+    "4": 1,
+    "5": 1
+  },
+  "longest": {
+    "title": "Piranesi",
+    "pages": 272
+  },
+  "dnf_count": 1,
+  "rereads": 1,
+  "crowd": null,
+  "hidden_gems": [],
+  "contrarian_authors": []
+}

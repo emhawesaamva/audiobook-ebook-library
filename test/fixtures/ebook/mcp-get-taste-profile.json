@@ -1,0 +1,96 @@
+{
+  "prompt_block": "=== Reader profile: \"Sam's Shelf\" (adult library, 6 books) ===\n\nAUDIENCE RULE — must be honoured:\nIMPORTANT: Recommend adult fiction ebooks only. Interpret all queries in the context of adult literature — never recommend children's books, picture books, or middle-grade fiction unless explicitly requested.\n\nFAVOURITES — loved or rated 5★ (1): Piranesi — Susanna Clarke (5★)\nFAVOURITE AUTHORS: Susanna Clarke\nENJOYED GENRES: Fantasy\nREADING NOW: The Martian — Andy Weir (40%)\nRECENTLY FINISHED: All Systems Red (4★) · Piranesi (5★)\nRATED LOW — avoid this register: Dune (2★)\nABANDONED: Dune — \"Slow\"\n\nALREADY OWNED — do not recommend any of these (6):\nPiranesi · The Martian · Dune · The Murderbot Diaries · All Systems Red · Artificial Condition\n\nHOW TO USE THIS\nGround every pick in a specific loved title or author above, and say which.\nNever recommend anything on the owned list.\nThen: verify every pick with search_catalog, and call check_availability on the\nsurvivors before presenting anything. Present each pick with its Kindle link\nand, where the library stocks it, its Libby link and current wait.\nDo not write recommendations back — present them in the conversation.",
+  "data": {
+    "profile_name": "Sam's Shelf",
+    "age_group": "adult",
+    "guidance": "IMPORTANT: Recommend adult fiction ebooks only. Interpret all queries in the context of adult literature — never recommend children's books, picture books, or middle-grade fiction unless explicitly requested.",
+    "favourites": [
+      {
+        "title": "Piranesi",
+        "author": "Susanna Clarke",
+        "rating": 5,
+        "genre": "Fantasy"
+      }
+    ],
+    "favourite_authors": [
+      "Susanna Clarke"
+    ],
+    "favourite_genres": [
+      "Fantasy"
+    ],
+    "reading_now": [
+      {
+        "title": "The Martian",
+        "author": "Andy Weir",
+        "progress_percent": 40
+      }
+    ],
+    "recently_finished": [
+      {
+        "title": "All Systems Red",
+        "author": "Martha Wells",
+        "rating": 4,
+        "date_finished": "2026-03-01"
+      },
+      {
+        "title": "Piranesi",
+        "author": "Susanna Clarke",
+        "rating": 5,
+        "date_finished": "2026-02-01"
+      }
+    ],
+    "top_authors": [
+      [
+        "Susanna Clarke",
+        1
+      ],
+      [
+        "Martha Wells",
+        1
+      ]
+    ],
+    "top_genres": [
+      [
+        "Fantasy",
+        1
+      ]
+    ],
+    "disliked": [
+      {
+        "title": "Dune",
+        "rating": 2
+      }
+    ],
+    "abandoned": [
+      {
+        "title": "Dune",
+        "dnf_reason": "Slow"
+      }
+    ],
+    "exclude_titles": [
+      "Piranesi",
+      "The Martian",
+      "Dune",
+      "The Murderbot Diaries",
+      "All Systems Red",
+      "Artificial Condition"
+    ],
+    "exclude_keys": [
+      "piranesi",
+      "martian",
+      "dune",
+      "murderbot diaries",
+      "all systems red",
+      "artificial condition"
+    ],
+    "counts": {
+      "total": 6,
+      "entries": 4,
+      "favourites": 1,
+      "finished": 2,
+      "pages_read": 432
+    },
+    "truncated": false
+  },
+  "next_step": "Reason from this yourself, then verify each pick with search_catalog before presenting it."
+}

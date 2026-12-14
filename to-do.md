@@ -69,9 +69,9 @@ checked against the code and, where possible, reproduced on the local stack.
 | 15–17 | Duplicate Old Man's War, queue starting at 2, holds on finished/DNF | Em's data, left alone. The queue gap is cosmetic: removal doesn't renumber, and order is unaffected |
 
 ### Not yet covered by e2e (from the triage)
-- Deleting a book from the site UI
-- Import screens
-- Changing a library's age group
+All three are covered now (R6): `book-delete-ui`, `library-age-group`, and the
+import steps (`paste-import-stubbed`, `import-ai-mapped-with-series`,
+`update-reimport-shows-diff-and-applies`, `import-goodreads-ebook`).
 
 ### Preview deployments can't be signed into (found 2026-12-13)
 Google sign-in on a Vercel preview redirects to audiolib.io, and previews have
@@ -106,11 +106,24 @@ time credit is intentionally exhausted.
 
 ## 2. Smaller items
 
+- **Found during R9-04 (2026-12-14), not fixed — each changes AudioLib, so after R9:**
+  - `McpTokens.jsx` tells people "Claude should list 20 tools"; the server has 21.
+  - `identifyBook` in `src/lib/ai.js` (and both kinds' `identifyBookSystem`
+    prompt) has no callers since paste import moved to `identifyBookList`.
+  - AudioLib's series numbers come from Audible's `sort` value, not the book's
+    number in the series, so they can be off (e.g. novellas, omnibuses).
+  - `/v1/messages` (the AI proxy) is unauthenticated, as `/api/metadata` is —
+    anyone who finds it can spend the Anthropic budget. Require a Supabase
+    session or rate-limit by IP.
+  - The Admin tab counts libraries and books with single unpaged queries; past
+    PostgREST's 1000-row cap the numbers will quietly stop growing.
+  - AudioLib's Libby import guide says ebooks are skipped, but Libby's CSV export
+    has no format column, so they can't be filtered out (pre-existing).
+
 - **Bundle size.** The production build emits a >500KB chunk warning. Code-splitting
   the Admin tab and the import pipeline would be the obvious first cut.
 
-- **E2E does not cover** the availability badges (the test account has no library
-  code configured, so no lookup fires), the drawer's hover/pin behaviour, or the
+- **E2E does not cover** the drawer's hover/pin behaviour, or the
   Admin tab (needs an admin-flagged account). OAuth and email-confirmation flows
   are deliberately out of scope — see the header comment in `coverage.mjs`.
 

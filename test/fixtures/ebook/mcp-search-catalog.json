@@ -1,0 +1,30 @@
+{
+  "source": "google_books",
+  "results": [
+    {
+      "genre": "Fantasy",
+      "subgenre": null,
+      "public_rating": {
+        "average": 4.1,
+        "count": 300,
+        "polarizing": false
+      },
+      "asin": null,
+      "google_id": "gbPiranesi",
+      "title": "Jonathan Strange & Mr Norrell",
+      "subtitle": null,
+      "author": "Susanna Clarke",
+      "page_count": 1024,
+      "cover_url": null,
+      "year": 2004,
+      "isbn": "9781582346038",
+      "language": null,
+      "series": null,
+      "description": "A novel of magic.",
+      "kindle_url": "https://www.amazon.com/s?k=Jonathan+Strange+%26+Mr+Norrell+Susanna+Clarke&i=digital-text&tag=storylib-20",
+      "libby_url": "https://libbyapp.com/search/lapl/search/scope-auto/books/query-Jonathan%20Strange%20%26%20Mr%20Norrell%20Susanna%20Clarke/language-en/page-1",
+      "in_library": false
+    }
+  ],
+  "next_step": "Call check_availability on the ones you intend to present, then show each with its links."
+}

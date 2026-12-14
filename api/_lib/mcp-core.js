@@ -20,17 +20,24 @@ import {
   ListToolsRequestSchema, CallToolRequestSchema,
   ListPromptsRequestSchema, GetPromptRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import { makeScope, McpScopeError, pgMessage } from "./mcp-scope.js";
-import { TOOLS, TOOLS_BY_NAME, PROMPTS, SERVER_INSTRUCTIONS } from "./mcp-tools.js";
-import { brandConfig } from "../../src/brand/index.js";
+import { makeScope, McpScopeError, pgMessage, userAgent } from "./mcp-scope.js";
+import { mcpSurface } from "./mcp-tools.js";
+import { brandConfig, brandForKind } from "../../src/brand/index.js";
+import { kindConfig } from "../../src/kinds/index.js";
 
 // title, websiteUrl and icons are what a client shows in its connector list.
 // Without icons it falls back to fetching a favicon from the origin, and
 // without that to a generic placeholder — hence the real files in public/
 // rather than the inline data: URI index.html used to carry.
-// The identity comes from the brand (src/brand/audiolib.js). R7 picks the
-// brand from the request host; until then the MCP server is AudioLib's.
+// The identity comes from the brand (src/brand/*.js), picked from the request
+// host (R7-01): storylib.io is StoryLib, anything else AudioLib.
 export const SERVER_INFO = brandConfig("audiolib").mcp;
+
+export function brandFromHost(host) {
+  const h = String(host ?? "").toLowerCase().split(":")[0].replace(/^www\./, "");
+  return brandConfig(h === "storylib.io" ? "storylib" : "audiolib");
+}
+const domainOf = (brand) => new URL(brand.mcp.websiteUrl).host;
 
 // alib_ + 43 base64url chars = 32 random bytes.
 const TOKEN_RE = /^alib_[A-Za-z0-9_-]{43}$/;
@@ -64,7 +71,7 @@ function svcHeaders(env) {
     apikey: env.secretKey,
     Authorization: `Bearer ${env.secretKey}`,
     "Content-Type": "application/json",
-    "User-Agent": "audiolib.io/1.0 (+https://audiolib.io)",
+    ...userAgent(env.brand),
   };
 }
 
@@ -171,10 +178,13 @@ export async function resolveToken(env, authorization) {
 
 // Exported for test/invariance.test.js, which drives it over an in-memory
 // transport to snapshot the initialize result and the tool and prompt lists.
-export function buildServer(scope) {
-  const server = new Server(SERVER_INFO, {
+// The brand and the library's kind come from the scope; a scope without them
+// is AudioLib's audiobook server.
+export function buildServer(scope, brand = brandConfig("audiolib")) {
+  const { tools: TOOLS, toolsByName: TOOLS_BY_NAME, prompts: PROMPTS, instructions } = mcpSurface(scope.config);
+  const server = new Server(brand.mcp, {
     capabilities: { tools: {}, prompts: {} },
-    instructions: SERVER_INSTRUCTIONS,
+    instructions,
   });
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
@@ -245,12 +255,13 @@ function setCors(res) {
 // A plain Bearer challenge with NO resource_metadata parameter is the signal
 // for "send me a token"; resource_metadata is what would send a client off to
 // do OAuth discovery instead, and there is nothing there to discover.
-function setAuthChallenge(res, { invalid } = {}) {
+function setAuthChallenge(res, { invalid, brand = brandConfig("audiolib"), description } = {}) {
+  const realm = domainOf(brand);
   res.setHeader(
     "WWW-Authenticate",
     invalid
-      ? 'Bearer realm="audiolib.io", error="invalid_token", error_description="The access token is invalid, revoked, or expired. Create a new one in Settings."'
-      : 'Bearer realm="audiolib.io"'
+      ? `Bearer realm="${realm}", error="invalid_token", error_description="${description ?? "The access token is invalid, revoked, or expired. Create a new one in Settings."}"`
+      : `Bearer realm="${realm}"`
   );
 }
 
@@ -278,7 +289,8 @@ export async function handleMcpRequest(req, res, { supabaseUrl, secretKey } = {}
     return sendJson(res, 405, { error: "Use POST — this endpoint speaks MCP over HTTP, not SSE" });
   }
 
-  const env = { supabaseUrl, secretKey };
+  const brand = brandFromHost(req.headers?.host);
+  const env = { supabaseUrl, secretKey, brand };
   // Authenticate before parsing a body, reading anything, or touching an
   // upstream. /api/metadata and /v1/messages next door are unauthenticated;
   // this one must not be.
@@ -287,8 +299,17 @@ export async function handleMcpRequest(req, res, { supabaseUrl, secretKey } = {}
   if (auth.error) {
     if (auth.rateLimited) return sendJson(res, 429, { error: auth.error });
     // "Present a token" when none arrived; "that token is no good" when one did.
-    setAuthChallenge(res, { invalid: !!extractToken(header) });
+    setAuthChallenge(res, { invalid: !!extractToken(header), brand });
     return sendJson(res, 401, { error: auth.error });
+  }
+
+  // R7-03: a token works only on its own library kind's host.
+  const kind = auth.profile.kind ?? "audiobook";
+  if (kind !== brand.defaultKind) {
+    const home = brandForKind(kind);
+    const message = `This token belongs to a ${home.name} library — connect it at ${home.mcpUrl}`;
+    setAuthChallenge(res, { invalid: true, brand, description: message });
+    return sendJson(res, 401, { error: message });
   }
 
   let body;
@@ -303,10 +324,11 @@ export async function handleMcpRequest(req, res, { supabaseUrl, secretKey } = {}
     profileId: auth.token.profile_id,
     tokenId: auth.token.id,
     canWrite: !!auth.token.can_write,
+    kind: kindConfig(kind).kind,
   });
   scope.stampUsage(auth.usage);
 
-  const server = buildServer(scope);
+  const server = buildServer(scope, brand);
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

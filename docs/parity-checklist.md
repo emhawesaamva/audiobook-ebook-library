@@ -190,12 +190,12 @@ AudioLib's side of every row is proven by INV-1 (the `invariance` CI job and
 |---|---|---|---|---|---|
 | P-97 | `/api/metadata` search / series / libby (`kind=ebook`) | R4 | | `test:test/metadata-core.test.js › ebook search`; `test:test/metadata-core.test.js › ebook series`; `test:test/metadata-core.test.js › ebook availability`; `test:test/metadata-core.test.js › unknown kind is rejected` | |
 | P-98 | `/v1/messages` AI proxy, Gemini fallback | R6 | | `test:test/messages-core.test.js` | done |
-| P-99 | MCP identity (`initialize`) | R7 | | `test:test/mcp-core.test.js › P-99 storylib identity` | |
-| P-100 | MCP server instructions | R7 | | `test:test/mcp-core.test.js › P-100 ebook instructions` | |
-| P-101 | MCP tool (21) and prompt names | R7 | | `test:test/mcp-core.test.js › P-101 tool and prompt names` | |
-| P-102 | MCP tool descriptions, schemas, outputs | R7 | | `test:test/mcp-core.test.js › P-102 ebook tools list`; `test:test/invariance.test.js › R0-03 MCP initialize result, tools/list and prompts/list` | |
-| P-103 | MCP catalogue enrichment on add | R7 | | `test:test/mcp-core.test.js › P-103 ebook enrichment` | |
-| P-104 | Token/library kind mismatch | R7 | | `test:test/mcp-core.test.js › P-104 kind mismatch` | |
+| P-99 | MCP identity (`initialize`) | R7 | | `test:test/mcp-ebook.test.js › P-99 storylib identity` | done |
+| P-100 | MCP server instructions | R7 | | `test:test/mcp-ebook.test.js › P-100 ebook instructions` | done |
+| P-101 | MCP tool (21) and prompt names | R7 | | `test:test/mcp-ebook.test.js › P-101 tool and prompt names` | done |
+| P-102 | MCP tool descriptions, schemas, outputs | R7 | | `test:test/mcp-ebook.test.js › P-102 ebook tools list`; `test:test/invariance.test.js › R0-03 MCP initialize result, tools/list and prompts/list` | done |
+| P-103 | MCP catalogue enrichment on add | R7 | | `test:test/mcp-ebook.test.js › P-103 ebook enrichment` | done |
+| P-104 | Token/library kind mismatch | R7 | | `test:test/mcp-ebook.test.js › P-104 kind mismatch` | done |
 
 ## C.11 Mechanisms with no visible surface
 
