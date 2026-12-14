@@ -28,11 +28,14 @@ Kindle test and the Libby check.
       `docs/ebook-sources-spike.md`, item 5.
 - [x] **Export today's auth emails** into `supabase/templates/audiolib/`
       (F-06 step 0). Done in R0 (#51).
-- [ ] **Confirm or reverse two calls** made for you:
-      - RA-1: unknown pages on audiolib.io stay "not found" after StoryLib launches.
-      - RA-2: StoryLib's Admin keeps the shared settings (sign-ups, affiliate tag,
-        model) with copy saying they apply to both apps. The alternative is to
-        hide them on StoryLib.
+- [x] **Decisions, 2026-12-14 (Em):**
+      - RA-1 reversed: audiolib.io now serves the app for /signin, /login and
+        unknown paths, matching StoryLib (route baseline updated).
+      - RA-2 kept: StoryLib's Admin shows the shared settings with a note.
+      - Purchased Kindle books: added by hand, or through the Goodreads import
+        if they're on Goodreads (the guide says so). No Amazon-data importer.
+      - Loved count kept: a loved series counts every volume.
+      - Amazon Associates (F-05) skipped: the account was closed on 2026-12-11.
 - [ ] **Optional:** an independent review of the plan as revised in PR #44.
 - [ ] **R5 migration to production** (PR #63, draft until this is done):
       confirm the `profiles` constraint name on production, run
@@ -72,12 +75,6 @@ checked against the code and, where possible, reproduced on the local stack.
 All three are covered now (R6): `book-delete-ui`, `library-age-group`, and the
 import steps (`paste-import-stubbed`, `import-ai-mapped-with-series`,
 `update-reimport-shows-diff-and-applies`, `import-goodreads-ebook`).
-
-### Purchased Kindle books (decision needed, replaces the D-11 paste guide)
-Options: Amazon's "Request your data" (Kindle files include the purchased
-titles; slow to arrive but a CSV the generic importer can map), Goodreads
-(if Kindle purchases are synced there, its CSV import already works), or
-leave purchases out for now (Libby covers library loans).
 
 ***
 

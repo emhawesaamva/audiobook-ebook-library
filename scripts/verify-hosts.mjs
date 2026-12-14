@@ -53,15 +53,13 @@ export const ROUTES = [
 const APP_ROUTES = ["/", "/signin", "/login", `/share/${SHARE_ID}`];
 const isHtml200 = (r) => r?.status === 200 && /^text\/html/.test(r.content_type ?? "");
 export const CHECKS = {
-  // P-01: AudioLib serves / and /share/:id on a direct load; /signin, /login
-  // and unknown paths are 404 there (reachable in-app only, INV-1(i)).
-  // storylib.io serves the app for every one of the app's paths.
+  // P-01: both hosts serve the app for every app path and for unknown paths.
+  // (AudioLib answered 404 for /signin, /login and unknown paths until Em's
+  // RA-1 decision on 2026-12-14 to match StoryLib.)
   "P-01 routes": (routes, brand = "audiolib") => {
     const at = (path) => routes.find((r) => r.path === path && (r.method ?? "HEAD") === "HEAD");
     const problems = [];
-    const expect = brand === "storylib"
-      ? Object.fromEntries(APP_ROUTES.map((p) => [p, "app"]))
-      : { "/": "app", [`/share/${SHARE_ID}`]: "app", "/signin": 404, "/login": 404, "/no-such-page-xyz": 404 };
+    const expect = Object.fromEntries([...APP_ROUTES, "/no-such-page-xyz"].map((p) => [p, "app"]));
     for (const [path, want] of Object.entries(expect)) {
       const r = at(path);
       const ok = want === "app" ? isHtml200(r) : r?.status === want;
