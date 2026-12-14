@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import * as db from "./lib/db.js";
 import { fetchRecommendations, autoRecommendQuery } from "./lib/ai.js";
 import { searchBooks as metaSearch, resultToBook, libbyAvailability } from "./lib/metadata.js";
-import { getStatus, calcSeriesRating, flattenBooks, sameTitle, hasHold, today, withStatusEffects } from "./lib/bookUtils.js";
+import { getStatus, calcSeriesRating, flattenBooks, sameTitle, hasHold, today, withStatusEffects, libraryCounts } from "./lib/bookUtils.js";
 import { booksNeedingLibbyCheck, toLibbyState } from "./lib/libbyStatus.js";
 import { BookCardGrid, BookCoverTile, BookListRow } from "./components/BookCard.jsx";
 import BookForm from "./components/BookForm.jsx";
@@ -766,15 +766,7 @@ export default function App({ session, onSignOut }) {
     return rows;
   }, [page, sortBy]);
 
-  const stats = useMemo(() => {
-    const read = books.filter((b) => getStatus(b) === "read");
-    return {
-      read: read.length,
-      loved: books.filter((b) => b.loved).length,
-      reading: books.filter((b) => getStatus(b) === "reading").length,
-      want: books.filter((b) => getStatus(b) === "wanttoread").length,
-    };
-  }, [books]);
+  const stats = useMemo(() => libraryCounts(books), [books]);
 
   // ---- render helpers ----
   const openSeries = (id) => setSeriesOpen(id);

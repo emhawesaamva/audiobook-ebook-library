@@ -86,6 +86,19 @@ export function flattenBooks(books) {
   return books.flatMap((b) => (b.is_series ? (b.books ?? []) : [b]));
 }
 
+// The library header's numbers. Books, not entries: every volume of a series
+// counts, so the header agrees with Stats and the MCP's get_library (it used to
+// count a series once, by its derived status — 132 "finished" against Stats'
+// 249). A volume counts as loved if it or its whole series is marked loved.
+// Takes the nested entry list the app holds (series carry .books).
+export function libraryCounts(entries) {
+  const books = entries.flatMap((e) =>
+    e.is_series ? (e.books ?? []).map((v) => (e.loved && !v.loved ? { ...v, loved: true } : v)) : [e]
+  );
+  const by = (s) => books.filter((b) => b.status === s).length;
+  return { read: by("read"), reading: by("reading"), want: by("wanttoread"), loved: books.filter((b) => b.loved).length };
+}
+
 // Normalized key for "is this the same book?" title comparisons: lowercase,
 // subtitle (after a colon) dropped, punctuation stripped, leading article gone.
 export function titleKey(t) {
