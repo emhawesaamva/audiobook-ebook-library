@@ -187,7 +187,7 @@ function LukewarmNote({ book }) {
   const r = Number(book.goodreads_rating);
   if (book.status !== "wanttoread" || !(r > 0) || r >= config.crowd.absolute.lukewarm) return null;
   return (
-    <div className="mt-1 text-xs text-amber-700/80 dark:text-amber-500/80">
+    <div data-lukewarm-note="" className="mt-1 text-xs text-amber-700/80 dark:text-amber-500/80">
       the crowd is lukewarm on this one · {r}★
     </div>
   );

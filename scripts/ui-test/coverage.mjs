@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { authAdmin, findUserByEmail, assertNotProduction, rest } from "../common.js";
 import { captureContextOptions, captureLaunchOptions, setupCapture, captureStep } from "./capture.mjs";
+import { checkStoryLibPage, report as reportBrandChecks } from "./brand-checks.mjs";
 
 assertNotProduction("the E2E coverage suite");
 
@@ -34,6 +35,12 @@ const BASE = process.env.UI_TEST_BASE || "http://localhost:5173";
 const BRAND = process.env.UI_TEST_BRAND || "audiolib";
 const FIRST_URL = process.env.UI_TEST_BRAND ? `${BASE}/?app=${encodeURIComponent(BRAND)}` : BASE;
 const BRAND_NAME = { audiolib: "AudioLib", storylib: "StoryLib" }[BRAND] ?? BRAND;
+// Copy the app shows comes from the active kind's strings (plan R6-06), so
+// both brands' runs look for their own words.
+const { brandConfig } = await import("../../src/brand/index.js");
+const { kindConfig } = await import("../../src/kinds/index.js");
+const KIND = kindConfig(brandConfig(BRAND).defaultKind);
+const S = KIND.strings;
 const EMAIL = "coverage-test@library-integration.test";
 const PASSWORD = "coverage-test-1234";
 const STUB = process.env.USE_REAL_AI !== "1";
@@ -51,6 +58,7 @@ async function step(name, fn) {
     results.push({ name, status: "PASS" });
     console.log("  PASS");
     await captureStep(page, name);
+    if (BRAND === "storylib") await checkStoryLibPage(page, name);
   } catch (e) {
     results.push({ name, status: "FAIL", detail: e.message.split("\n")[0] });
     console.log(`  FAIL: ${e.message.split("\n")[0]}`);
@@ -158,7 +166,7 @@ ctx.on("page", (p) => p.close().catch(() => {}));
 // first add and overlays everything. Auto-dismiss it (permanently, via "Already
 // a subscriber") whenever it appears so it never blocks a later action.
 await page.addLocatorHandler(
-  page.getByRole("button", { name: "Already a subscriber" }),
+  page.getByRole("button", { name: S["promo.subscriber"] }),
   async (btn) => { await btn.click(); }
 );
 
@@ -318,9 +326,9 @@ try {
   });
 
   await step("search-box", async () => {
-    await page.getByPlaceholder("Search title, author, narrator…").fill("hail");
+    await page.getByPlaceholder(S["library.searchPlaceholder"]).fill("hail");
     await page.getByText("Project Hail Mary").first().waitFor({ state: "visible" });
-    await page.getByPlaceholder("Search title, author, narrator…").fill("");
+    await page.getByPlaceholder(S["library.searchPlaceholder"]).fill("");
   });
 
   await step("sort-and-rating-filter", async () => {
@@ -797,7 +805,7 @@ try {
     const user = await findUserByEmail(EMAIL);
     const libs = await rest("profiles?select=id,name", {
       method: "POST", headers: { Prefer: "return=representation" },
-      body: ["Switch A", "Switch B", "Switch C"].map((name, i) => ({ account_id: user.id, name, sort_order: 90 + i })),
+      body: ["Switch A", "Switch B", "Switch C"].map((name, i) => ({ account_id: user.id, name, sort_order: 90 + i, ...(KIND.kind !== "audiobook" ? { kind: KIND.kind } : {}) })),
     });
     const id = Object.fromEntries(libs.map((l) => [l.name, l.id]));
     const marker = { "Switch A": "Marker Alpha Book", "Switch B": "Marker Bravo Book", "Switch C": "Marker Charlie Book" };
@@ -833,7 +841,7 @@ try {
         if (await page.getByText(marker[lib]).count()) throw new Error(`${lib}'s book showed while Switch C was selected`);
       }
       if (!(await page.getByText(marker["Switch C"]).first().isVisible())) throw new Error("Switch C's book is gone");
-      if (await page.title() !== "Switch C · AudioLib.io") throw new Error(`title is "${await page.title()}"`);
+      if (await page.title() !== `Switch C · ${brandConfig(BRAND).titleSuffix}`) throw new Error(`title is "${await page.title()}"`);
     } finally {
       await page.unroute(held, hold);
     }
@@ -892,6 +900,11 @@ if (consoleErrors.length) { console.log(`\nConsole/page errors (${consoleErrors.
 // check for a run that tested nothing — the gate passed unconditionally for
 // months while the test database was paused. Success now requires that steps
 // actually ran and that nothing threw out of the suite body.
+const brandClean = BRAND === "storylib" ? reportBrandChecks() : true;
+if (!brandClean) {
+  console.log("\nFAILED: StoryLib pages leak AudioLib wording or colour (see above).");
+  process.exit(1);
+}
 if (fatal) {
   console.log(`\nFAILED: suite aborted — ${fatal.message}`);
   process.exit(1);

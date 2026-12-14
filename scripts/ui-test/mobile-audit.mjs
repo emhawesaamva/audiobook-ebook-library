@@ -24,9 +24,14 @@ const MOBILE_CSV_PATH = path.join(FIXTURES, 'mobile-unknown.csv');
 writeFileSync(MOBILE_CSV_PATH, MOBILE_CSV);
 
 const BASE = process.env.UI_TEST_BASE || 'http://localhost:5173';
+import { checkStoryLibPage, report as reportBrandChecks } from './brand-checks.mjs';
 // UI_TEST_BRAND=storylib runs the audit as StoryLib (plan R1-04): the first
 // navigation carries ?app=<brand>, which the app remembers for the tab.
 const FIRST_QUERY = process.env.UI_TEST_BRAND ? `?app=${encodeURIComponent(process.env.UI_TEST_BRAND)}` : '';
+// The active kind's strings, so each brand's run looks for its own words (R6-06).
+const { brandConfig } = await import('../../src/brand/index.js');
+const { kindConfig } = await import('../../src/kinds/index.js');
+const S = kindConfig(brandConfig(process.env.UI_TEST_BRAND || 'audiolib').defaultKind).strings;
 const EMAIL = 'mobile-test@library-integration.test';
 const PASSWORD = 'mobile-test-1234';
 const T = 30000;
@@ -54,10 +59,15 @@ const SEARCH_RESULTS = [
 ];
 
 const json = (obj) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(obj) });
+// The same adversarial results in the ebook shape (R6-06): no ASIN, narrator
+// or runtime; a page count instead.
+const EBOOK_RESULTS = SEARCH_RESULTS.map((r) => ({
+  ...r, asin: null, narrator: null, duration_minutes: null, page_count: Math.round((r.duration_minutes ?? 600) / 2),
+}));
 function stubMetadata(url) {
   if (url.includes('libby=')) return json({ available: false, holds: 1342, estimatedWaitDays: 280 });
   if (url.includes('series=')) return json({ series: null, volumes: [] });
-  return json({ results: SEARCH_RESULTS });
+  return json({ results: url.includes('kind=ebook') ? EBOOK_RESULTS : SEARCH_RESULTS });
 }
 const aiMsg = (text) => json({ id: 'msg_stub', type: 'message', role: 'assistant', model: 'claude-haiku-4-5-20251001', content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } });
 function stubClaude(postData) {
@@ -166,7 +176,7 @@ if (STUB) {
   console.log('  [setup] live AI forced via GEMINI');
 }
 // Auto-dismiss the one-time "This book is on Audible" promo whenever it appears.
-await page.addLocatorHandler(page.getByRole('button', { name: 'Already a subscriber' }), async (b) => { await b.click(); });
+await page.addLocatorHandler(page.getByRole('button', { name: S['promo.subscriber'] }), async (b) => { await b.click(); });
 
 async function shot(name, opts = {}) {
   const file = path.join(SHOTS, `${name}.png`);
@@ -187,6 +197,7 @@ async function step(name, fn) {
     results.push({ step: name, status: 'PASS' });
     console.log('  PASS');
     await captureStep(page, name);
+    if (process.env.UI_TEST_BRAND === 'storylib') await checkStoryLibPage(page, name);
   } catch (e) {
     const msg = e.message.split('\n').slice(0, 3).join(' | ');
     results.push({ step: name, status: 'FAIL', detail: msg });
@@ -775,4 +786,5 @@ console.log(`\nConsole errors: ${consoleErrors.length}`);
 for (const c of consoleErrors) console.log(`  [${c.step}] ${c.text}`);
 console.log(`\nScreenshots (${shots.length}):`);
 for (const s of shots) console.log(`  ${s}`);
+if (process.env.UI_TEST_BRAND === 'storylib' && !reportBrandChecks()) process.exit(1);
 process.exit(0);
