@@ -12,12 +12,8 @@ in `docs/parity-checklist.md`. Released to production: R0–R8 (storylib.io live
 on production 2026-12-14, still noindex until #73).
 
 ### Waiting on Em
-- [ ] **Sign in to storylib.io with a fresh Google account** (F-07, part of
-      R8-05). Ready now; about two minutes.
 - [ ] **Decide when StoryLib launches publicly**: merge #73 (removes noindex),
       then submit `storylib.io/sitemap.xml` in Google Search Console (F-08).
-- [ ] *(Optional)* Allow the agent to use a plus-address of Em's Gmail for
-      the F-07 email sign-up and password-reset checks; otherwise Em does them.
 - [ ] *(Optional, only if needed)* A role contact email for Open Library (F-11).
 
 ### Agent, in order
@@ -32,6 +28,9 @@ on production 2026-12-14, still noindex until #73).
   `verify-hosts.mjs`, storylib.io `/api/mcp` → 401 realm storylib.io (2026-12-14).
 - #74 merged; audiolib.io matches the updated route baseline 13/13.
 - Branching auth email templates built and verified 10/10 on a local stack.
+- F-07 passed (2026-12-14): Em signed in to storylib.io with a fresh Google
+  account. Account created (provider google, not admin), first library is
+  kind ebook, two books added with page counts and covers, no runtime errors.
 - Google Books key (F-09), Libby export check (F-13), auth email export
   (F-06 step 0), Kindle paste test (F-12, rejected).
 - storylib.io DNS at DreamHost, Vercel domains, Supabase redirect URL, Google

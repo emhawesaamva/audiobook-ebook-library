@@ -229,7 +229,7 @@ ebook library, which is what makes them StoryLib checks.
 | DIFF-09 | Ebook catalogue (Google Books + Audible series) | R4 | | `test:test/metadata-core.test.js › ebook search`; `test:test/metadata-core.test.js › search attaches series by title and author` | done |
 | DIFF-10 | Book icons | R6 | R2 | `test:test/kinds.test.js › DIFF-10 icons` | done |
 | DIFF-11 | Reading vocabulary | R6 | R2 | `leak` | done |
-| DIFF-12 | Google consent screen names AudioLib; auth emails are the shared brand-neutral ones (D-14 fallback, Em 2026-12-14: Supabase needs custom SMTP to edit templates) | R8 | | `manual:R8 Google sign-in and password reset on storylib.io` | |
+| DIFF-12 | Google consent screen names AudioLib; auth emails are the shared brand-neutral ones (D-14 fallback, Em 2026-12-14: Supabase needs custom SMTP to edit templates) | R8 | | `manual:R8 Google sign-in on storylib.io` (F-07, passed 2026-12-14; emails unchanged, so no reset check) | done |
 | DIFF-13 | Libby search and availability for ebook formats | R4 | | `test:test/metadata-core.test.js › ebook format list pinned`; `test:test/bookUtils.test.js › P-50 libbySearchUrl` | done |
 
 ## Definition of done (plan G.1, R9-03) — status 2026-12-14
@@ -237,11 +237,11 @@ ebook library, which is what makes them StoryLib checks.
 | ID | Status | Evidence |
 |---|---|---|
 | DOD-1 | done | All 113 P-rows done; `test/parity.test.js` green |
-| DOD-2 | done on branches | `npm test`, StoryLib e2e and mobile green on #69–#71; re-check on master after each merge |
-| DOD-3 | done on branches | leak check in the StoryLib e2e run; R7 ebook MCP snapshots (`test/mcp-ebook.test.js`) |
-| DOD-4 | done on branches | colour check in the StoryLib e2e run |
-| DOD-5 | in progress | invariance green through R5; R6 rerun pending (the first run timed out, not a difference); `verify-hosts.mjs` on audiolib.io 13/13 and host files match |
-| DOD-6 | in progress | E.0 smoke recorded on #64, #67, #63. Vercel only looks back 7 days, so the "7 days before R0" window (R0 merged 2026-12-08) was not retrievable in full; 2026-12-07 → 2026-12-14 shows **no runtime errors** on the project, and that is the baseline to compare against after R9 |
-| DOD-7 | waiting on Em | needs storylib.io live (F-02…F-06) and a signed-in production walk-through |
-| DOD-8 | done except DIFF-12 | DIFF-01…11 and 13 have passing checks; DIFF-12 is the manual R8 sign-in/reset check on storylib.io |
+| DOD-2 | done | `npm test`, StoryLib e2e and mobile green on master (#74's run, 2026-12-14) |
+| DOD-3 | done | leak check in the StoryLib e2e run; R7 ebook MCP snapshots (`test/mcp-ebook.test.js`) |
+| DOD-4 | done | colour check in the StoryLib e2e run |
+| DOD-5 | done | invariance green on master (#74, 2026-12-14); `verify-hosts.mjs` on audiolib.io 13/13 against the baseline as changed by Em's RA-1 decision; auth emails unchanged (F-06 not applied) |
+| DOD-6 | in progress | E.0 smoke recorded on #64, #67, #63. Vercel only looks back 7 days, so the "7 days before R0" window (R0 merged 2026-12-08) was not retrievable in full; 2026-12-07 → 2026-12-14 shows **no runtime errors** on the project, and that is the baseline to compare against after R9. Smoke recorded after R6, R7, R8 and #74 (all clean) |
+| DOD-7 | done | storylib.io live on production 2026-12-14; Em's fresh-Google-account walk-through (F-07): sign-in, ebook library created, two books added; no runtime errors |
+| DOD-8 | done | DIFF-01…11 and 13 have passing checks; DIFF-12 passed the manual F-07 sign-in |
 | DOD-9 | in progress | `verify-ebooks-migration.mjs` passed before R5 went to production; R9-02 (#72) ready, not before 2026-12-28 |
