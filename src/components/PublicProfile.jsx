@@ -201,7 +201,7 @@ function AddToLibraryDialog({ book, profiles, onConfirm, onClose }) {
 
 export default function PublicProfile({ profileId }) {
   const brand = useBrand();
-  const { t, config, icons: { brand: BrandIcon } } = useKind();
+  const { t, tRich, config, icons: { brand: BrandIcon } } = useKind();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -210,6 +210,7 @@ export default function PublicProfile({ profileId }) {
   // Viewer's own auth state (used for "add to my library" flow only)
   const [viewerSession, setViewerSession] = useState(undefined);
   const [viewerProfiles, setViewerProfiles] = useState([]);
+  const [needLibrary, setNeedLibrary] = useState(false);
 
   const [affiliateTag, setAffiliateTag] = useState(null);
   const [tab, setTab] = useState("library");
@@ -255,7 +256,10 @@ export default function PublicProfile({ profileId }) {
 
   useEffect(() => {
     if (!viewerSession) { setViewerProfiles([]); return; }
-    listProfiles(viewerSession.user.id).then(setViewerProfiles).catch(console.warn);
+    // Only the viewer's libraries of this library's kind can take its books (D-16).
+    listProfiles(viewerSession.user.id)
+      .then((ps) => setViewerProfiles(ps.filter((p) => (p.kind ?? "audiobook") === config.kind)))
+      .catch(console.warn);
   }, [viewerSession]);
 
   const filtered = useMemo(() => applyFilter(books, filter, sort, config), [books, filter, sort, config]);
@@ -284,7 +288,7 @@ export default function PublicProfile({ profileId }) {
         ...copyFields(config, "shareCopy", book),
         status: "recommended",
         recommended_by: profile?.name ?? "Shared library",
-      });
+      }, config);
       setAddingBook(null);
       setAddSuccess(true);
       setTimeout(() => setAddSuccess(false), 2500);
@@ -297,7 +301,12 @@ export default function PublicProfile({ profileId }) {
   function handleAdd(book) {
     if (viewerSession === undefined) return;
     if (!viewerSession) { window.location.href = "/"; return; }
-    if (viewerProfiles.length === 0) return;
+    if (viewerProfiles.length === 0) {
+      // D-16: StoryLib says what to do; AudioLib's own case stays as it was
+      // (nothing happens).
+      if (config.kind !== "audiobook") setNeedLibrary(true);
+      return;
+    }
     if (viewerProfiles.length === 1) {
       doAdd(book, viewerProfiles[0].id);
     } else {
@@ -341,6 +350,12 @@ export default function PublicProfile({ profileId }) {
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
+      {needLibrary && (
+        <div role="status" className="fixed inset-x-0 bottom-4 z-50 mx-auto w-fit max-w-[90vw] rounded-lg bg-zinc-900 px-4 py-2.5 text-sm text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900">
+          {tRich("share.needLibrary", null, { a: (x) => <a href="/" className="font-semibold underline">{x}</a> })}
+          <button onClick={() => setNeedLibrary(false)} aria-label="Dismiss" className="ml-3 opacity-70 hover:opacity-100">×</button>
+        </div>
+      )}
       {/* Header (page tabs moved in; second toolbar removed) */}
       <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
         <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3 sm:gap-3">

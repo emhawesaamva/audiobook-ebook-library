@@ -1,6 +1,7 @@
 // Small shared UI primitives: stars, chips, dialogs, toasts, covers, buttons.
 import { useState, useEffect } from "react";
-import { placeholderHue, STATUS_SHORT } from "../lib/bookUtils.js";
+import { placeholderHue, statusShort } from "../lib/bookUtils.js";
+import { useKind } from "../kinds/KindContext.jsx";
 
 // ---- half-star rating widget ----
 export function Stars({ rating, onChange, size = "text-base" }) {
@@ -47,10 +48,11 @@ const CHIP_STYLES = {
 };
 
 export function StatusChip({ status, className = "" }) {
+  const { t } = useKind();
   if (!status) return null;
   return (
     <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase ${CHIP_STYLES[status] ?? CHIP_STYLES.dnf} ${className}`}>
-      {STATUS_SHORT[status] ?? status}
+      {statusShort(t)[status] ?? status}
     </span>
   );
 }

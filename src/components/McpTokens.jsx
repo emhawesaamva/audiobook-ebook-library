@@ -51,7 +51,8 @@ function CopyButton({ value, label = "Copy" }) {
 }
 
 export default function McpTokens({ profile, onToast }) {
-  const MCP_URL = useBrand().mcpUrl;
+  const brand = useBrand();
+  const MCP_URL = brand.mcpUrl;
   const { tRich } = useKind();
   const [tokens, setTokens] = useState(null);
   const [name, setName] = useState("");
@@ -158,10 +159,10 @@ export default function McpTokens({ profile, onToast }) {
           <div className="mb-1 text-xs text-zinc-600 dark:text-zinc-400">Claude Code:</div>
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <code className="min-w-0 flex-1 break-all rounded bg-white px-2 py-1.5 font-mono text-[11px] dark:bg-zinc-900">
-              {`claude mcp add --transport http audiolib ${MCP_URL} --header "Authorization: Bearer ${fresh.token}"`}
+              {`claude mcp add --transport http ${brand.mcp.name} ${MCP_URL} --header "Authorization: Bearer ${fresh.token}"`}
             </code>
             <CopyButton
-              value={`claude mcp add --transport http audiolib ${MCP_URL} --header "Authorization: Bearer ${fresh.token}"`}
+              value={`claude mcp add --transport http ${brand.mcp.name} ${MCP_URL} --header "Authorization: Bearer ${fresh.token}"`}
             />
           </div>
           <button onClick={() => setFresh(null)} className={`${btnSecondary} !py-1.5 text-xs`}>Done</button>

@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { authAdmin, findUserByEmail, assertNotProduction, rest } from "../common.js";
 import { captureContextOptions, captureLaunchOptions, setupCapture, captureStep } from "./capture.mjs";
+import { checkStoryLibPage, report as reportBrandChecks } from "./brand-checks.mjs";
 
 assertNotProduction("the E2E coverage suite");
 
@@ -34,6 +35,12 @@ const BASE = process.env.UI_TEST_BASE || "http://localhost:5173";
 const BRAND = process.env.UI_TEST_BRAND || "audiolib";
 const FIRST_URL = process.env.UI_TEST_BRAND ? `${BASE}/?app=${encodeURIComponent(BRAND)}` : BASE;
 const BRAND_NAME = { audiolib: "AudioLib", storylib: "StoryLib" }[BRAND] ?? BRAND;
+// Copy the app shows comes from the active kind's strings (plan R6-06), so
+// both brands' runs look for their own words.
+const { brandConfig } = await import("../../src/brand/index.js");
+const { kindConfig } = await import("../../src/kinds/index.js");
+const KIND = kindConfig(brandConfig(BRAND).defaultKind);
+const S = KIND.strings;
 const EMAIL = "coverage-test@library-integration.test";
 const PASSWORD = "coverage-test-1234";
 const STUB = process.env.USE_REAL_AI !== "1";
@@ -51,9 +58,13 @@ async function step(name, fn) {
     results.push({ name, status: "PASS" });
     console.log("  PASS");
     await captureStep(page, name);
+    if (BRAND === "storylib") await checkStoryLibPage(page, name);
   } catch (e) {
     results.push({ name, status: "FAIL", detail: e.message.split("\n")[0] });
     console.log(`  FAIL: ${e.message.split("\n")[0]}`);
+    // The locator a timeout was waiting for is on a later line.
+    const waiting = e.message.split("\n").find((l) => /waiting for/.test(l));
+    if (waiting) console.log(`    ${waiting.trim()}`);
     await page.screenshot({ path: path.join(SHOTS, `FAIL-${name}.png`), fullPage: true }).catch(() => {});
     // Self-recover: a step that bailed mid-flow may have left a modal open, which
     // would cascade into every later step. Close any stray dialog before moving on.
@@ -158,7 +169,7 @@ ctx.on("page", (p) => p.close().catch(() => {}));
 // first add and overlays everything. Auto-dismiss it (permanently, via "Already
 // a subscriber") whenever it appears so it never blocks a later action.
 await page.addLocatorHandler(
-  page.getByRole("button", { name: "Already a subscriber" }),
+  page.getByRole("button", { name: S["promo.subscriber"] }),
   async (btn) => { await btn.click(); }
 );
 
@@ -318,9 +329,9 @@ try {
   });
 
   await step("search-box", async () => {
-    await page.getByPlaceholder("Search title, author, narrator…").fill("hail");
+    await page.getByPlaceholder(S["library.searchPlaceholder"]).fill("hail");
     await page.getByText("Project Hail Mary").first().waitFor({ state: "visible" });
-    await page.getByPlaceholder("Search title, author, narrator…").fill("");
+    await page.getByPlaceholder(S["library.searchPlaceholder"]).fill("");
   });
 
   await step("sort-and-rating-filter", async () => {
@@ -797,7 +808,7 @@ try {
     const user = await findUserByEmail(EMAIL);
     const libs = await rest("profiles?select=id,name", {
       method: "POST", headers: { Prefer: "return=representation" },
-      body: ["Switch A", "Switch B", "Switch C"].map((name, i) => ({ account_id: user.id, name, sort_order: 90 + i })),
+      body: ["Switch A", "Switch B", "Switch C"].map((name, i) => ({ account_id: user.id, name, sort_order: 90 + i, ...(KIND.kind !== "audiobook" ? { kind: KIND.kind } : {}) })),
     });
     const id = Object.fromEntries(libs.map((l) => [l.name, l.id]));
     const marker = { "Switch A": "Marker Alpha Book", "Switch B": "Marker Bravo Book", "Switch C": "Marker Charlie Book" };
@@ -833,7 +844,7 @@ try {
         if (await page.getByText(marker[lib]).count()) throw new Error(`${lib}'s book showed while Switch C was selected`);
       }
       if (!(await page.getByText(marker["Switch C"]).first().isVisible())) throw new Error("Switch C's book is gone");
-      if (await page.title() !== "Switch C · AudioLib.io") throw new Error(`title is "${await page.title()}"`);
+      if (await page.title() !== `Switch C · ${brandConfig(BRAND).titleSuffix}`) throw new Error(`title is "${await page.title()}"`);
     } finally {
       await page.unroute(held, hold);
     }
@@ -871,6 +882,374 @@ try {
     const brands = audio.filter((x) => x.startsWith("brand-"));
     if (brands.join() !== "brand-audiolib") throw new Error(`/ first paint brand classes: [${brands}]`);
   });
+
+  // ---------- R6-06: steps for the parity rows that lacked one ----------
+  // Appended (R0-02). They run for both brands; copy comes from S (the active
+  // kind's strings) and the kind's config.
+  const service = { rest };
+  const me = async () => (await findUserByEmail(EMAIL)).id;
+  const myLibraries = async () => service.rest(`profiles?account_id=eq.${await me()}&select=id,name,kind&order=sort_order,created_at`);
+  const kindLibraries = async () => (await myLibraries()).filter((l) => (l.kind ?? "audiobook") === KIND.kind);
+  const signInAgain = async () => {
+    if (await page.locator('button[aria-label="Settings"]').isVisible().catch(() => false)) return;
+    await page.goto(`${BASE}/signin`, { waitUntil: "domcontentloaded" });
+    await page.locator("input[type=email]").fill(EMAIL);
+    await page.locator("input[type=password]").fill(PASSWORD);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.locator('button[aria-label="Settings"]').waitFor({ state: "visible", timeout: 30000 });
+  };
+  const goLibrary = async () => {
+    await page.getByRole("button", { name: "Library", exact: true }).click().catch(() => {});
+    await page.waitForTimeout(300);
+  };
+  // One catalogue result in this kind's shape, for steps that search.
+  const catalogueResult = (title, extra = {}) => ({
+    title, author: "Stub Author", cover_url: null, year: 2020, isbn: "9780000000002", description: "A stubbed result.",
+    genre: "Fantasy", subgenre: null, public_rating: { average: 4.4, count: 1234, polarizing: false },
+    ...(KIND.kind === "ebook" ? { asin: null, page_count: 321, narrator: null, duration_minutes: null } : { asin: "B0STUB0001", narrator: "Stub Narrator", duration_minutes: 600 }),
+    ...extra,
+  });
+  const withMetadata = async (handler, fn) => {
+    const h = (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(handler(r.request().url())) });
+    await page.route("**/api/metadata**", h);
+    try { await fn(); } finally { await page.unroute("**/api/metadata**", h); }
+  };
+
+  await step("share-signed-out", async () => {
+    // Signed out after the sign-out step. On localhost the share page takes its
+    // brand from the library's kind (D-16), so no ?app= is needed.
+    const [lib] = await kindLibraries();
+    await page.goto(`${BASE}/share/${lib.id}`, { waitUntil: "domcontentloaded" });
+    await page.locator("[data-book-card]").first().waitFor({ state: "visible" });
+    if (!(await page.getByText(BRAND_NAME).first().isVisible())) throw new Error("share page brand not shown");
+  });
+
+  await step("library-switcher-kind", async () => {
+    // A library of the other kind exists on the account but is never listed.
+    const other = KIND.kind === "ebook" ? "audiobook" : "ebook";
+    await service.rest("profiles", { method: "POST", body: { account_id: await me(), name: "Other Kind Shelf", kind: other } });
+    await signInAgain();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator('button[aria-label="Settings"]').waitFor({ state: "visible" });
+    if (await page.getByText("Other Kind Shelf").count()) throw new Error("the other kind's library is listed");
+    const mine = await kindLibraries();
+    if (!(await page.getByText(mine[0].name).first().isVisible())) throw new Error("own library not listed");
+  });
+
+  await step("toolbar-size-and-contact", async () => {
+    const size = page.locator('button[aria-label="Larger view"], button[aria-label="Compact view"]').first();
+    const before = await size.getAttribute("aria-label");
+    await size.click();
+    await page.waitForTimeout(200);
+    if ((await size.getAttribute("aria-label")) === before) throw new Error("size toggle did nothing");
+    await size.click();
+    await page.locator('button[aria-label="Contact us"]').click();
+    await page.getByRole("dialog").or(page.locator("textarea")).first().waitFor({ state: "visible" });
+    await page.keyboard.press("Escape");
+  });
+
+  await step("goal-set", async () => {
+    await page.getByRole("button", { name: "Stats", exact: true }).click();
+    const unit = KIND.effort.unit;
+    const box = page.getByText(new RegExp(`Set a \\d{4} ${unit} goal`, "i")).locator("xpath=ancestor::div[1]/..");
+    await box.locator("input[type=number]").fill("123");
+    await box.getByRole("button", { name: "Set" }).click();
+    const label = S["stats.effortGoal"].replace("{year}", String(new Date().getFullYear()));
+    await page.getByText(label, { exact: false }).first().waitFor({ state: "visible" });
+    await goLibrary();
+  });
+
+  await step("up-next-crowd-nudge", async () => {
+    // A wanted book the crowd loves, and an empty queue.
+    const [lib] = await kindLibraries();
+    await service.rest(`books?profile_id=eq.${lib.id}&queue_position=not.is.null`, { method: "PATCH", body: { queue_position: null } });
+    await service.rest("books", { method: "POST", body: { profile_id: lib.id, title: "Crowd Favourite", author: "Popular Author", status: "wanttoread", goodreads_rating: 4.9 } });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByText("the crowd says start with").waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "Add to Up Next" }).click();
+    await page.getByText("the crowd says start with").waitFor({ state: "hidden" });
+  });
+
+  await step("add-book-search", async () => {
+    await withMetadata(() => ({ source: KIND.metadata.source, results: [catalogueResult("Searched Stub Book")] }), async () => {
+      await addBtn().click();
+      await page.getByPlaceholder("Title, author, or series…").fill("Searched Stub");
+      await page.getByText("Searched Stub Book").first().click();
+      const titleOk = await page.evaluate(() => [...document.querySelectorAll("input")].some((i) => i.value === "Searched Stub Book"));
+      if (!titleOk) throw new Error("picking a result didn't prefill the title");
+      await page.getByRole("button", { name: "Add", exact: true }).last().click();
+      await page.getByRole("button", { name: "Done", exact: true }).click().catch(() => {});
+    });
+    await page.getByText("Searched Stub Book").first().waitFor({ state: "visible" });
+    const [lib] = await kindLibraries();
+    const [row] = await service.rest(`books?profile_id=eq.${lib.id}&title=eq.Searched%20Stub%20Book&select=*`);
+    const lengthCol = KIND.effort.column;
+    if (!row || row[lengthCol] == null) throw new Error(`the result's ${lengthCol} wasn't saved`);
+  });
+
+  await step("add-entire-series", async () => {
+    const vols = [1, 2].map((n) => catalogueResult(`Stub Saga Volume ${n}`, { position: n, id: `VOL${n}`, ...(KIND.kind === "ebook" ? {} : { asin: `B0STUBVOL${n}` }) }));
+    await withMetadata((url) => (url.includes("series=")
+      ? { series: "Stub Saga", volumes: vols }
+      : { source: KIND.metadata.source, results: [catalogueResult("Stub Saga Volume 1", { series: { asin: "B0STUBSERIES", title: "Stub Saga", position: 1 } })] }), async () => {
+      await addBtn().click();
+      await page.getByPlaceholder("Title, author, or series…").fill("Stub Saga");
+      await page.getByText("Stub Saga Volume 1").first().click();
+      await page.getByRole("button", { name: "Add entire series" }).click();
+      await page.getByText("Stub Saga Volume 2").first().waitFor({ state: "visible" });
+      await page.getByRole("button", { name: /^Add/ }).last().click();
+      await page.getByRole("button", { name: "Done", exact: true }).click().catch(() => {});
+    });
+    await page.getByText("Stub Saga").first().waitFor({ state: "visible" });
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+  });
+
+  await step("series-create", async () => {
+    await page.keyboard.press("Escape");
+    await addBtn().click();
+    await page.getByRole("button", { name: /Create a new series manually/ }).click();
+    await fillField("Title", "Manual Stub Series");
+    await page.getByRole("button", { name: /^(Add|Create)/ }).last().click();
+    await page.getByRole("button", { name: "Done", exact: true }).click().catch(() => {});
+    await page.getByText("Manual Stub Series").first().waitFor({ state: "visible" });
+  });
+
+  await step("series-fetch-missing", async () => {
+    await withMetadata((url) => (url.includes("series=")
+      ? { series: "Manual Stub Series", volumes: [catalogueResult("Fetched Stub Volume", { position: 1, id: "FETCH1" })] }
+      : { source: KIND.metadata.source, results: [catalogueResult("Manual Stub Series", { series: { asin: "B0MANUAL", title: "Manual Stub Series", position: 1 } })] }), async () => {
+      // series-create opens the new series; start from the library either way.
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(300);
+      await page.getByText("Manual Stub Series").first().click();
+      await page.getByRole("button", { name: "Fetch missing volumes" }).click();
+      await page.getByText("Fetched Stub Volume").first().waitFor({ state: "visible" });
+      await page.getByRole("button", { name: S["series.addAllWant"] }).click();
+      await page.waitForTimeout(500);
+      await page.keyboard.press("Escape");
+    });
+  });
+
+  await step("recommend-libby-setup", async () => {
+    await page.getByRole("button", { name: "Recommend", exact: true }).click();
+    await page.getByPlaceholder(/./).first().fill("Something cosy");
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "LIBBY ↗" }).first().click();
+    await page.getByText(/library code|Libby/i).first().waitFor({ state: "visible" });
+    await page.keyboard.press("Escape");
+  });
+
+  await step("recommend-loved-authors", async () => {
+    const [lib] = await kindLibraries();
+    await service.rest("books", { method: "POST", body: { profile_id: lib.id, title: "Loved Stub", author: "Adored Author", status: "read", rating: 5, loved: true } });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Recommend", exact: true }).click();
+    await page.getByText("Loved authors").waitFor({ state: "visible" });
+    await page.getByText("Adored Author").first().waitFor({ state: "visible" });
+    await goLibrary();
+  });
+
+  await step("import-guides-open", async () => {
+    await openSettings();
+    await page.getByRole("button", { name: `How to export from ${KIND.links.storeName}` }).click();
+    const firstStep = S["guides.store.steps"].split("\n")[0].replace(/<[^>]+>/g, "");
+    await page.getByText(firstStep.slice(0, 40), { exact: false }).first().waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "How to export from Libby" }).click();
+    await page.getByText(S["guides.libby.note"].slice(0, 40), { exact: false }).first().waitFor({ state: "visible" });
+    await page.keyboard.press("Escape");
+  });
+
+  await step("refresh-metadata", async () => {
+    await withMetadata(() => ({ source: KIND.metadata.source, results: [catalogueResult("Crowd Favourite", { author: "Popular Author" })] }), async () => {
+      await openSettings();
+      await page.getByRole("button", { name: /Refresh this library/ }).click();
+      await page.getByText(/Filled|filled|Updated|updated|refreshed|Nothing to fill|up to date/i).first().waitFor({ state: "visible", timeout: 120000 });
+    });
+    await page.keyboard.press("Escape");
+  });
+
+  await step("audible-file-refused", async () => {
+    const file = path.join(FIXTURES, "audible-library.csv");
+    writeFileSync(file, "Title,Authors,Narrators,Length\nRefused Stub,Some Author,Some Narrator,10 hrs\n");
+    await openSettings();
+    await page.locator("input[type=file]").first().setInputFiles(file);
+    if (KIND.import.refuseFormats.includes("audible-csv")) {
+      await page.getByText(KIND.import.refuseMessage.slice(0, 40), { exact: false }).first().waitFor({ state: "visible" });
+    } else {
+      // AudioLib takes Audible files as before.
+      await page.getByText(/Refused Stub|imported|Import/i).first().waitFor({ state: "visible" });
+    }
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  });
+
+  await step("import-goodreads-ebook", async () => {
+    const file = path.join(FIXTURES, "goodreads-pages.csv");
+    writeFileSync(file, "Title,Author,My Rating,Exclusive Shelf,Number of Pages,Average Rating\nPaged Stub,Page Author,4,read,432,4.1\n");
+    await openSettings();
+    await page.locator("input[type=file]").first().setInputFiles(file);
+    await page.getByText("Paged Stub").first().waitFor({ state: "visible", timeout: 30000 }).catch(() => {});
+    await page.keyboard.press("Escape");
+    const [lib] = await kindLibraries();
+    let row;
+    for (let i = 0; i < 20 && !row; i++) {
+      [row] = await service.rest(`books?profile_id=eq.${lib.id}&title=eq.Paged%20Stub&select=*`);
+      if (!row) await page.waitForTimeout(500);
+    }
+    if (!row) throw new Error("Goodreads row not imported");
+    if (KIND.kind === "ebook" && row.page_count !== 432) throw new Error(`page_count ${row.page_count}`);
+    if (KIND.kind !== "ebook" && row.page_count != null) throw new Error("an audiobook import kept a page count");
+  });
+
+  await step("kindle-promo", async () => {
+    // The store promo (Audible for AudioLib, Kindle for StoryLib, D-06): not a
+    // subscriber, not shown today, then add a book.
+    const acct = await me();
+    const [us] = await service.rest(`user_settings?account_id=eq.${acct}&select=settings`);
+    await service.rest(`user_settings?account_id=eq.${acct}`, { method: "PATCH", body: { settings: { ...(us?.settings ?? {}), [KIND.prefs.storeSubscriber]: false } } });
+    await page.evaluate((k) => localStorage.removeItem(k), KIND.prefs.storePromoDay);
+    await page.removeLocatorHandler(page.getByRole("button", { name: S["promo.subscriber"] }));
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator('button[aria-label="Settings"]').waitFor({ state: "visible" });
+    await addBookManually("Promo Stub Book");
+    await page.getByText(S["promo.title"]).waitFor({ state: "visible" });
+    const href = await page.getByRole("link", { name: S["promo.cta"] }).getAttribute("href");
+    if (!href.startsWith(KIND.links.store({ title: "x" }).split("?")[0])) throw new Error(`promo links to ${href}`);
+    await page.getByRole("button", { name: S["promo.subscriber"] }).click();
+  });
+
+  await step("share-add-to-my-library", async () => {
+    const [lib] = await kindLibraries();
+    await page.goto(`${BASE}/share/${lib.id}`, { waitUntil: "domcontentloaded" });
+    await page.locator('[data-book-card="book"]').first().waitFor({ state: "visible" });
+    const count = async () => {
+      const ids = (await kindLibraries()).map((l) => l.id).join(",");
+      return (await service.rest(`books?profile_id=in.(${ids})&select=id`)).length;
+    };
+    const before = await count();
+    // The book's dialog carries "Add to my library".
+    await page.locator('[data-book-card="book"]').first().click();
+    await page.getByRole("button", { name: "Add to my library" }).first().click();
+    // With more than one library of this kind, the page asks which.
+    const pick = page.getByRole("button", { name: "Add to Library", exact: true });
+    if (await pick.waitFor({ state: "visible", timeout: 3000 }).then(() => true, () => false)) await pick.click();
+    for (let i = 0; i < 20; i++) {
+      if ((await count()) > before) return;
+      await page.waitForTimeout(300);
+    }
+    throw new Error("Add to my library added nothing");
+  });
+
+  await step("admin-tab", async () => {
+    await service.rest(`accounts?id=eq.${await me()}`, { method: "PATCH", body: { is_admin: true } });
+    await page.goto(FIRST_URL, { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Admin", exact: true }).click();
+    await page.getByText(S["admin.affiliateHelp"].slice(0, 40), { exact: false }).first().waitFor({ state: "visible" });
+    await service.rest(`accounts?id=eq.${await me()}`, { method: "PATCH", body: { is_admin: false } });
+    await goLibrary();
+  });
+
+  await step("library-delete", async () => {
+    await service.rest("profiles", { method: "POST", body: { account_id: await me(), name: "Doomed Shelf", ...(KIND.kind !== "audiobook" ? { kind: KIND.kind } : {}) } });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Doomed Shelf" }).click();
+    await openSettings();
+    await page.getByRole("button", { name: /Delete the library/ }).click();
+    // The confirm button reads "DELETE" (ConfirmRow's label).
+    await page.getByRole("button", { name: /^delete$/i }).click();
+    for (let i = 0; i < 20; i++) {
+      if (!(await myLibraries()).some((l) => l.name === "Doomed Shelf")) return;
+      await page.waitForTimeout(300);
+    }
+    throw new Error("library not deleted");
+  });
+
+  await step("password-recovery-dialog", async () => {
+    // A real recovery link from the local auth server; following it fires
+    // PASSWORD_RECOVERY and the app asks for a new password.
+    const link = await authAdmin("generate_link", { method: "POST", body: { type: "recovery", email: EMAIL, redirect_to: `${BASE}/` } });
+    const action = link.action_link ?? link.properties?.action_link;
+    if (!action) throw new Error("no recovery link");
+    // The local auth server redirects to its own site URL, not the dev
+    // server; keep the session fragment and land it on the app instead.
+    const r = await fetch(action, { redirect: "manual" });
+    const to = r.headers.get("location") ?? "";
+    const hash = to.slice(to.indexOf("#"));
+    if (!hash.includes("type=recovery")) throw new Error(`no recovery session in ${to.split("#")[0]}`);
+    // Leave the app first: from "/" a "/#…" goto only changes the fragment,
+    // and the email link always opens a fresh page.
+    await page.goto("about:blank");
+    await page.goto(`${BASE}/${hash}`, { waitUntil: "domcontentloaded" });
+    await page.getByText("Set a new password").waitFor({ state: "visible", timeout: 20000 });
+    await page.keyboard.press("Escape");
+  });
+
+  // ---------- backlog: flows the bug triage found uncovered (to-do.md) ----------
+  const freshPage = async () => {
+    await page.goto("about:blank");
+    await page.goto(FIRST_URL, { waitUntil: "domcontentloaded" });
+    // Signed in or not, wait until the page shows which before acting.
+    const settings = page.locator('button[aria-label="Settings"]');
+    await settings.or(page.getByRole("button", { name: "Sign in" }).first()).first().waitFor({ state: "visible", timeout: 30000 });
+    if (!(await settings.isVisible())) await signInAgain();
+    await settings.waitFor({ state: "visible" });
+  };
+
+  await step("book-delete-ui", async () => {
+    const [lib] = await kindLibraries();
+    await service.rest("books", { method: "POST", body: { profile_id: lib.id, title: "Deletable Stub", author: "Short Lived", status: "wanttoread" } });
+    await freshPage();
+    await page.getByText("Deletable Stub").first().click();
+    await page.getByRole("button", { name: "Delete", exact: true }).first().click();
+    await page.getByText('Delete "Deletable Stub"?').waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "Delete", exact: true }).last().click();
+    for (let i = 0; i < 20; i++) {
+      if (!(await service.rest(`books?profile_id=eq.${lib.id}&title=eq.Deletable%20Stub&select=id`)).length) {
+        await page.getByText("Deletable Stub").waitFor({ state: "hidden" });
+        return;
+      }
+      await page.waitForTimeout(300);
+    }
+    throw new Error("book not deleted");
+  });
+
+  await step("library-age-group", async () => {
+    const [lib] = await kindLibraries();
+    await freshPage();
+    await openSettings();
+    await page.getByRole("button", { name: "Teens", exact: true }).click();
+    for (let i = 0; i < 20; i++) {
+      const [row] = await service.rest(`profiles?id=eq.${lib.id}&select=age_group`);
+      if (row?.age_group === "teens") break;
+      if (i === 19) throw new Error(`age group is ${row?.age_group}`);
+      await page.waitForTimeout(300);
+    }
+    await page.getByRole("button", { name: "Adult", exact: true }).click();
+    await page.keyboard.press("Escape");
+  });
+
+  await step("libby-availability-badge", async () => {
+    // A library code and a wanted book never checked: the background refresh
+    // asks /api/metadata?libby=… (stubbed) and the card shows the wait.
+    const acct = await me();
+    const [us] = await service.rest(`user_settings?account_id=eq.${acct}&select=settings`);
+    await service.rest(`user_settings?account_id=eq.${acct}`, { method: "PATCH", body: { settings: { ...(us?.settings ?? {}), libby_key: "stublib" } } });
+    const [lib] = await kindLibraries();
+    await service.rest("books", { method: "POST", body: { profile_id: lib.id, title: "Waitlisted Stub", author: "Popular Writer", status: "wanttoread" } });
+    const seen = [];
+    await withMetadata((url) => {
+      if (url.includes("libby=")) { seen.push(url); return { owned: true, available: false, waitDays: 3, holds: 2, copies: 1 }; }
+      return { source: KIND.metadata.source, results: [] };
+    }, async () => {
+      await freshPage();
+      await page.getByText("~3d wait").first().waitFor({ state: "visible", timeout: 30000 });
+    });
+    if (!seen.some((u) => u.includes("libby=stublib"))) throw new Error("no availability lookup");
+    if (KIND.kind === "ebook" && !seen.some((u) => u.includes("kind=ebook"))) throw new Error("ebook lookup without kind=ebook");
+    const [row] = await service.rest(`books?profile_id=eq.${lib.id}&title=eq.Waitlisted%20Stub&select=libby_state,libby_wait_days`);
+    if (row?.libby_state !== "wait") throw new Error(`cached state ${row?.libby_state}`);
+  });
 } catch (e) {
   fatal = e;
   console.log(`\nFATAL: ${e.message}`);
@@ -892,6 +1271,11 @@ if (consoleErrors.length) { console.log(`\nConsole/page errors (${consoleErrors.
 // check for a run that tested nothing — the gate passed unconditionally for
 // months while the test database was paused. Success now requires that steps
 // actually ran and that nothing threw out of the suite body.
+const brandClean = BRAND === "storylib" ? reportBrandChecks() : true;
+if (!brandClean) {
+  console.log("\nFAILED: StoryLib pages leak AudioLib wording or colour (see above).");
+  process.exit(1);
+}
 if (fatal) {
   console.log(`\nFAILED: suite aborted — ${fatal.message}`);
   process.exit(1);

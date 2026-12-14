@@ -138,7 +138,7 @@ async function enrichNewBooks(fresh, { enrich = false, source = null, onProgress
         const probe = b.title.toLowerCase().slice(0, 15);
         const hit = results.find((r) => r.title?.toLowerCase().includes(probe)) ?? results[0];
         if (hit) {
-          const meta = resultToBook(hit);
+          const meta = resultToBook(hit, config);
           // The catalogue's values for the registry's "importEnrich" fields.
           // A year already in the file wins, and an empty genre or subgenre
           // from the catalogue is left out rather than written.

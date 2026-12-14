@@ -10,6 +10,8 @@
 //   node scripts/verify-hosts.mjs --record        (re)write the baseline
 //   node scripts/verify-hosts.mjs --host <url>    another host, e.g. a preview
 //   node scripts/verify-hosts.mjs --file <path>   another baseline file
+//   node scripts/verify-hosts.mjs --brand storylib  which brand's named checks
+//                                                   apply (default: from host)
 //
 // The baseline is docs/baselines/audiolib-routes.json, recorded once in R0
 // against production before any StoryLib change shipped. Re-record it only in a
@@ -42,6 +44,29 @@ export const ROUTES = [
   { path: "/api/metadata?q=dune" },
   { path: "/v1/messages", method: "GET" },
 ];
+
+// Named checks on a probe's results (docs/parity-checklist.md names them).
+// Each returns a list of problems; empty means it holds.
+const APP_ROUTES = ["/", "/signin", "/login", `/share/${SHARE_ID}`];
+const isHtml200 = (r) => r?.status === 200 && /^text\/html/.test(r.content_type ?? "");
+export const CHECKS = {
+  // P-01: AudioLib serves / and /share/:id on a direct load; /signin, /login
+  // and unknown paths are 404 there (reachable in-app only, INV-1(i)).
+  // storylib.io serves the app for every one of the app's paths.
+  "P-01 routes": (routes, brand = "audiolib") => {
+    const at = (path) => routes.find((r) => r.path === path && (r.method ?? "HEAD") === "HEAD");
+    const problems = [];
+    const expect = brand === "storylib"
+      ? Object.fromEntries(APP_ROUTES.map((p) => [p, "app"]))
+      : { "/": "app", [`/share/${SHARE_ID}`]: "app", "/signin": 404, "/login": 404, "/no-such-page-xyz": 404 };
+    for (const [path, want] of Object.entries(expect)) {
+      const r = at(path);
+      const ok = want === "app" ? isHtml200(r) : r?.status === want;
+      if (!ok) problems.push(`${path}: want ${want === "app" ? "200 text/html" : want}, got ${r ? r.status : "no answer"}`);
+    }
+    return problems;
+  },
+};
 
 function arg(name) {
   const i = process.argv.indexOf(name);
@@ -96,6 +121,13 @@ async function main() {
     return;
   }
 
+  const brand = arg("--brand") ?? (/storylib/.test(host) ? "storylib" : "audiolib");
+  for (const [name, check] of Object.entries(CHECKS)) {
+    const problems = check(results.filter((r) => !r.error), brand);
+    console.log(problems.length ? `FAIL ${name} (${brand}): ${problems.join("; ")}` : `ok   ${name} (${brand})`);
+    if (problems.length) failed = true;
+  }
+
   const baseline = JSON.parse(readFileSync(file, "utf8"));
   const expected = new Map(baseline.routes.map((r) => [`${r.method} ${r.path}`, r]));
   let diffs = 0;
@@ -114,7 +146,7 @@ async function main() {
     }
   }
   console.log(`\n${results.length - diffs}/${results.length} routes match ${file} on ${host}`);
-  process.exit(diffs ? 1 : 0);
+  process.exit(diffs || failed ? 1 : 0);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

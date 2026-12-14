@@ -91,7 +91,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     let cancelled = false;
     setLibbyStatus({});
     for (const r of res.recommendations) {
-      libbyAvailability(libbyKey, r.title, r.author)
+      libbyAvailability(libbyKey, r.title, r.author, config.kind)
         .then((status) => !cancelled && setLibbyStatus((m) => ({ ...m, [r.title]: status })))
         .catch(() => {});
     }
@@ -105,7 +105,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     let cancelled = false;
     for (const r of res.recommendations) {
       if (publicRatings[r.title]) continue;
-      searchBooks(`${r.title} ${r.author}`, 3)
+      searchBooks(`${r.title} ${r.author}`, 3, config.kind)
         .then(({ results }) => {
           if (cancelled) return;
           const hit = results.find((x) => sameTitle(x.title, r.title)) ?? results[0];
@@ -162,9 +162,9 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     setAdded((a) => ({ ...a, [r.title]: "adding" }));
     let enriched = {};
     try {
-      const { results } = await searchBooks(`${r.title} ${r.author}`, 3);
+      const { results } = await searchBooks(`${r.title} ${r.author}`, 3, config.kind);
       const hit = results.find((x) => x.title.toLowerCase().includes(r.title.toLowerCase().slice(0, 20)));
-      if (hit) enriched = resultToBook(hit);
+      if (hit) enriched = resultToBook(hit, config);
     } catch { /* metadata is best-effort */ }
     try {
       await onAdd({

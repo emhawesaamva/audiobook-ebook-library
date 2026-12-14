@@ -1,3 +1,4 @@
+import { kindConfig, DEFAULT_KIND } from "../kinds/index.js";
 // Browser client for the metadata proxy (api/metadata.js in prod,
 // Vite middleware in dev — same handler).
 //
@@ -28,12 +29,14 @@ export async function seriesVolumes(seriesAsin, kind = "audiobook") {
 
 // Map a metadata result onto book-form fields. Genre/subgenre only when the
 // source detected them, so spreads never clobber a user's choice with null.
-export function resultToBook(r) {
+// The kind's own fields (narrator and duration for audiobooks, page count for
+// ebooks) sit where narrator and duration always did (P-36).
+export function resultToBook(r, config = kindConfig(DEFAULT_KIND)) {
+  const own = Object.fromEntries(config.fields.map((f) => [f.key, r[f.key] ?? (f.type === "text" ? "" : null)]));
   const out = {
     title: r.title ?? "",
     author: r.author ?? "",
-    narrator: r.narrator ?? "",
-    duration_minutes: r.duration_minutes ?? null,
+    ...own,
     cover_url: r.cover_url ?? null,
     year: r.year ?? null,
     asin: r.asin ?? null,

@@ -80,12 +80,12 @@ export default function Settings({
             return true;
           });
           if (match) {
-            const meta = resultToBook(match);
+            const meta = resultToBook(match, config);
             // Fill what's missing, never overwrite: the registry's "refresh" fields.
             const patch = {};
-            for (const k of fieldList(config, "refresh")) if (!book[k] && meta[k]) patch[k] = meta[k];
+            for (const k of [...fieldList(config, "refresh"), ...config.metadata.refreshExtra]) if (!book[k] && meta[k]) patch[k] = meta[k];
             if (Object.keys(patch).length) {
-              await updateBook(book.id, patch);
+              await updateBook(book.id, patch, config);
               filled++;
             }
           }

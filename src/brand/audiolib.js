@@ -11,6 +11,12 @@ export default {
   recommenderName: "AudioLib",
   affiliateDisclosure: "As an Amazon Associate, AudioLib.io earns from qualifying purchases.",
   defaultKind: "audiobook",
+  // Served on its own domain. A share link for this brand's kind opened on the
+  // other brand's production domain redirects here only while this is true
+  // (D-16).
+  live: true,
+  // Shown under the sign-in form (D-13); AudioLib shows none.
+  signInNote: null,
   mcpUrl: "https://audiolib.io/api/mcp",
   // The MCP handshake's serverInfo. title, websiteUrl and icons are what a
   // client shows in its connector list.

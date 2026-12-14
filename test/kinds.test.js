@@ -61,7 +61,23 @@ test("t fills placeholders and leaves unknown ones visible", () => {
 
 test("kindConfig throws on an unknown kind", () => {
   assert.throws(() => kindConfig("vinyl"), /Unknown kind/);
-  assert.deepEqual(Object.keys(KINDS), ["audiobook"]);
+  assert.deepEqual(Object.keys(KINDS), ["audiobook", "ebook"]);
+});
+
+test("the ebook strings have exactly the audiobook keys, none empty (TEST-03 part 2)", () => {
+  const audio = kindConfig("audiobook").strings, ebook = kindConfig("ebook").strings;
+  assert.deepEqual(Object.keys(ebook).sort(), Object.keys(audio).sort());
+  for (const [k, v] of Object.entries(ebook)) assert.ok(typeof v === "string" && v.trim(), `empty: ${k}`);
+  // Placeholders match, so the same t() call works for both.
+  const holes = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
+  for (const k of Object.keys(audio)) assert.equal(holes(ebook[k]), holes(audio[k]), `placeholders differ: ${k}`);
+});
+
+test("both kinds have the same config shape", () => {
+  const shape = (o, path = "") => Object.entries(o).flatMap(([k, v]) =>
+    v && typeof v === "object" && !Array.isArray(v) && k !== "strings" && k !== "in" && k !== "schema" && k !== "landingCovers" ? shape(v, `${path}${k}.`) : [`${path}${k}`]);
+  const without = (c) => shape({ ...c, fields: [] }).filter((k) => !k.startsWith("fields")).sort();
+  assert.deepEqual(without(kindConfig("ebook")), without(kindConfig("audiobook")));
 });
 
 test("the audiobook config reproduces today's values", () => {
@@ -74,4 +90,63 @@ test("the audiobook config reproduces today's values", () => {
   assert.equal(audibleSearchUrl(book, "t-20"), "https://www.audible.com/search?keywords=Project+Hail+Mary+Andy+Weir&tag=t-20");
   assert.equal(kindConfig("audiobook").links.store(book, "t-20"), audibleSearchUrl(book, "t-20"));
   assert.equal(libbySearchUrl(book, "lapl"), "https://libbyapp.com/search/lapl/search/scope-auto/audiobooks/query-Project%20Hail%20Mary%20Andy%20Weir/language-en/page-1");
+});
+
+// ---- copy checks (parity rows owned by R6) ----
+const A = kindConfig("audiobook").strings, B = kindConfig("ebook").strings;
+const LEAK = /\b(listen|listened|listening|listener|listens|audiobooks?|narrat\w*|audible|AudioLib|hours?|runtime)\b/i;
+
+test("P-07 copy", () => {
+  assert.equal(A["library.countReading"], "<n>{n}</n> listening");
+  assert.equal(B["library.countReading"], "<n>{n}</n> reading");
+});
+
+test("P-10 copy", async () => {
+  const { brandConfig } = await import("../src/brand/index.js");
+  assert.equal(brandConfig("audiolib").affiliateDisclosure, "As an Amazon Associate, AudioLib.io earns from qualifying purchases.");
+  assert.equal(brandConfig("storylib").affiliateDisclosure, "As an Amazon Associate, StoryLib.io earns from qualifying purchases.");
+});
+
+test("P-64 copy", () => {
+  assert.equal(A["stats.titleYour"], "Your year in audiobooks");
+  assert.equal(B["stats.titleYour"], "Your year in ebooks");
+  assert.equal(B["stats.titleMy"], "My year in ebooks");
+});
+
+test("P-71 copy", () => {
+  assert.match(A["stats.crowdLocked"], /pull public Audible ratings/);
+  assert.match(B["stats.crowdLocked"], /pull public ratings for your library/);
+  assert.doesNotMatch(B["stats.crowdLocked"], LEAK);
+});
+
+test("P-77 copy", () => {
+  assert.match(A["settings.importHelp"], /^Accepts Audible Library Extractor \(CSV or JSON\), Goodreads, StoryGraph, or Libby/);
+  assert.match(B["settings.importHelp"], /^Accepts Goodreads, StoryGraph, or Libby/);
+});
+
+test("P-78 copy", () => {
+  assert.match(A["import.enrichLabel"], /covers, narrators & durations/);
+  assert.match(B["import.enrichLabel"], /covers, page counts & series/);
+});
+
+test("DIFF-05 store link", () => {
+  const book = { title: "Project Hail Mary", author: "Andy Weir" };
+  assert.equal(kindConfig("audiobook").links.store(book, "t-20"), "https://www.audible.com/search?keywords=Project+Hail+Mary+Andy+Weir&tag=t-20");
+  assert.equal(kindConfig("ebook").links.store(book, "t-20"), "https://www.amazon.com/s?k=Project+Hail+Mary+Andy+Weir&i=digital-text&tag=t-20");
+  assert.equal(kindConfig("ebook").links.store(book), "https://www.amazon.com/s?k=Project+Hail+Mary+Andy+Weir&i=digital-text");
+  assert.equal(B["links.storeButton"], "KINDLE ↗");
+});
+
+test("DIFF-10 icons", () => {
+  // icons.jsx is JSX-adjacent (lucide components), so read its mapping as text.
+  const src = readFileSync(path.join(ROOT, "src/kinds/icons.jsx"), "utf8");
+  const block = (kind) => src.slice(src.indexOf(`  ${kind}: {`), src.indexOf("},", src.indexOf(`  ${kind}: {`)));
+  assert.match(block("audiobook"), /brand: Headphones[\s\S]*queue: ListMusic[\s\S]*storeLink: Headphones/);
+  assert.match(block("ebook"), /brand: BookOpenText[\s\S]*drawer: BookOpenText[\s\S]*queue: ListOrdered[\s\S]*storeLink: Tablet/);
+});
+
+test("no ebook string uses audiobook vocabulary, except the allow-listed ones", () => {
+  const allowed = new Set(["admin.affiliateHelp", "share.needLibrary", "import.audibleNoBooks", "import.audibleNotCsv", "stats.topSecondaryCreators", "book.narratedBy"]);
+  const leaks = Object.entries(B).filter(([k, v]) => !allowed.has(k) && LEAK.test(v)).map(([k]) => k);
+  assert.deepEqual(leaks, []);
 });

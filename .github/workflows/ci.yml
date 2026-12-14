@@ -157,11 +157,145 @@ jobs:
   # page text or any differing pixel (scripts/ui-test/compare.mjs). While the
   # StoryLib work is under way this is what proves AudioLib is untouched; the
   # report and a diff image per differing screenshot are uploaded either way.
+  # The same suites run as StoryLib (plan R6-06). Separate jobs rather than a
+  # matrix on the jobs above: branch protection requires checks by name, and a
+  # matrix would rename "End-to-end (Playwright)" and "Mobile audit
+  # (Playwright)". Making these two required is Em's (F-01).
+  e2e-storylib:
+    name: End-to-end, StoryLib (Playwright)
+    runs-on: ubuntu-latest
+    env:
+      UI_TEST_BRAND: storylib
+    # Both suites finish in well under 10 minutes. Without a cap a hung setup
+    # step runs to the 6-hour default, which is how a flaky Chrome install
+    # sat for 28 minutes looking like a slow test rather than a stuck one.
+    timeout-minutes: 25
+    if: github.event_name == 'pull_request'
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Ensure Chrome for Playwright
+        # Both suites launch Chrome via channel:"chrome" -- the real browser, not
+        # bundled Chromium. ubuntu-latest already ships Google Chrome, which is
+        # exactly what that channel resolves to, so the usual install is a no-op
+        # that still reaches out to apt and Google's CDN -- and that reach-out has
+        # hung for tens of minutes more than once. Use what is there, install only
+        # when it genuinely is not, and bound it either way.
+        timeout-minutes: 8
+        run: |
+          if command -v google-chrome >/dev/null 2>&1; then
+            echo "using preinstalled $(google-chrome --version)"
+          else
+            echo "no system Chrome found — installing via Playwright"
+            npx playwright install --with-deps chrome
+          fi
+      # The suite runs against a local Supabase stack in Docker (preinstalled on
+      # GitHub runners) rather than a hosted project. A hosted test project can
+      # be paused by the free-tier idle policy, which is exactly what happened:
+      # the suite failed to connect, reported 0/0 steps, and exited 0 — a green
+      # check that tested nothing. Local means no pausing, no project cap, no
+      # shared state between runs, and no credentials in repo secrets.
+      - name: Start local Supabase
+        run: npx supabase start
+      # Applies supabase/migrations/* in filename order onto a clean database.
+      - name: Apply migrations
+        run: npx supabase db reset --no-seed
+      - name: Point .env at the local stack
+        run: npm run db:use-local
+      # Prints the real status/body for the admin-create → sign-in → insert path.
+      # A PostgREST 403 in a browser console carries no detail; this does.
+      - name: Diagnose local stack
+        run: node scripts/diagnose-local.mjs
+      - name: Start dev server and run E2E
+        run: |
+          npm run dev &
+          npx wait-on -t 60000 http://localhost:5173
+          npm run test:e2e
+          # Each brand's computed colours: accent, chips, sparkline (plan R1-01).
+      - name: Supabase logs on failure
+        if: failure()
+        run: npx supabase status || true
+
+  # Mobile-viewport layout audit (Playwright). Same local-Supabase setup as e2e,
+  # run as an independent job (not `needs: e2e`) so the two run in parallel and
+  # a slow/flaky one doesn't hold up the other.
+
+  mobile-storylib:
+    name: Mobile audit, StoryLib (Playwright)
+    runs-on: ubuntu-latest
+    env:
+      UI_TEST_BRAND: storylib
+    # Both suites finish in well under 10 minutes. Without a cap a hung setup
+    # step runs to the 6-hour default, which is how a flaky Chrome install
+    # sat for 28 minutes looking like a slow test rather than a stuck one.
+    timeout-minutes: 25
+    if: github.event_name == 'pull_request'
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Ensure Chrome for Playwright
+        # Both suites launch Chrome via channel:"chrome" -- the real browser, not
+        # bundled Chromium. ubuntu-latest already ships Google Chrome, which is
+        # exactly what that channel resolves to, so the usual install is a no-op
+        # that still reaches out to apt and Google's CDN -- and that reach-out has
+        # hung for tens of minutes more than once. Use what is there, install only
+        # when it genuinely is not, and bound it either way.
+        timeout-minutes: 8
+        run: |
+          if command -v google-chrome >/dev/null 2>&1; then
+            echo "using preinstalled $(google-chrome --version)"
+          else
+            echo "no system Chrome found — installing via Playwright"
+            npx playwright install --with-deps chrome
+          fi
+      - name: Start local Supabase
+        run: npx supabase start
+      - name: Apply migrations
+        run: npx supabase db reset --no-seed
+      - name: Point .env at the local stack
+        run: npm run db:use-local
+      - name: Start dev server and run mobile audit
+        run: |
+          npm run dev &
+          npx wait-on -t 60000 http://localhost:5173
+          npm run test:mobile
+      - name: Upload mobile screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-audit-shots-storylib
+          path: scripts/ui-test/mobile-shots/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Supabase logs on failure
+        if: failure()
+        run: npx supabase status || true
+
+  # AudioLib invariance (plan INV-1, R0-07). Runs both e2e suites in capture mode
+  # on the `ebooks-baseline` tag and on this PR, and fails on any difference in
+  # page text or any differing pixel (scripts/ui-test/compare.mjs). While the
+  # StoryLib work is under way this is what proves AudioLib is untouched; the
+  # report and a diff image per differing screenshot are uploaded either way.
+
   invariance:
     name: AudioLib invariance
     runs-on: ubuntu-latest
     # Four suite runs (two trees x two suites) plus an npm ci for the baseline.
-    timeout-minutes: 60
+    # Capture mode is slow (about a minute and a half per coverage step), and
+    # HEAD runs every step the baseline has plus the StoryLib-era ones, so this
+    # outgrew 60 minutes once R6's steps landed: the run was cancelled mid
+    # mobile-audit with no differences found.
+    timeout-minutes: 90
     if: github.event_name == 'pull_request'
     needs: test
     steps:

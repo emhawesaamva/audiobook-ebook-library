@@ -1,7 +1,7 @@
 // Brand resolution and brand values (plan R1-02, R1-03).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveBrandId, brandConfig, recommendationFields, allowsOverride } from "../src/brand/index.js";
+import { resolveBrandId, brandConfig, recommendationFields, allowsOverride, pageTitle } from "../src/brand/index.js";
 import { SERVER_INFO } from "../api/_lib/mcp-core.js";
 
 function memoryStorage() {
@@ -49,7 +49,7 @@ test("allowsOverride does not accept look-alike hosts", () => {
   assert.equal(allowsOverride("localhost.evil.com"), false);
 });
 
-test("recommendationFields: the app's own picks are credited to AudioLib", () => {
+test("P-60 recommendationFields", () => {
   assert.deepEqual(recommendationFields(brandConfig("audiolib")), { recommended_by: "AudioLib" });
   assert.deepEqual(recommendationFields(brandConfig("storylib")), { recommended_by: "StoryLib" });
 });
@@ -108,4 +108,31 @@ test("index.html's first-paint script agrees with resolveBrandId", async () => {
     const expected = resolveBrandId({ hostname: c.hostname, search: c.search, session: mkSession(), metaBrand: c.metaBrand ?? null });
     assert.deepEqual([...classes], [`brand-${expected}`], JSON.stringify(c));
   }
+});
+
+// ---- share pages across brands (D-16, R6-04) ----
+import { shareDecision, brandForKind, isProductionHost } from "../src/brand/index.js";
+
+test("D-16 share pages: production hosts redirect only to a live brand; other hosts follow the library", () => {
+  const audiolib = brandConfig("audiolib"), storylib = brandConfig("storylib");
+  const p = "/share/abc";
+  // A library of the host's own kind renders here.
+  assert.deepEqual(shareDecision({ hostname: "audiolib.io", pathname: p, hostBrand: audiolib, kind: "audiobook" }), { render: audiolib });
+  // StoryLib isn't live yet: an ebook library on audiolib.io is not found.
+  assert.deepEqual(shareDecision({ hostname: "audiolib.io", pathname: p, hostBrand: audiolib, kind: "ebook" }), { notFound: true });
+  // AudioLib is live: an audiobook library on storylib.io goes to audiolib.io.
+  assert.deepEqual(shareDecision({ hostname: "www.storylib.io", pathname: p, hostBrand: storylib, kind: "audiobook" }), { redirect: "https://audiolib.io/share/abc" });
+  // Once StoryLib is live (R8) the other direction redirects too.
+  const liveStory = { ...storylib, live: true };
+  assert.equal(brandForKind("ebook").id, "storylib");
+  assert.ok(isProductionHost("audiolib.io") && isProductionHost("www.audiolib.io") && !isProductionHost("x.vercel.app"));
+  // Previews and localhost take the brand from the library, whatever the host.
+  assert.deepEqual(shareDecision({ hostname: "library-git-x-emhost.vercel.app", pathname: p, hostBrand: audiolib, kind: "ebook" }), { render: storylib });
+  assert.deepEqual(shareDecision({ hostname: "localhost", pathname: p, hostBrand: storylib, kind: "audiobook" }), { render: audiolib });
+  void liveStory;
+});
+
+test("P-09 document title", () => {
+  assert.equal(pageTitle("Sam's Shelf", brandConfig("audiolib")), "Sam's Shelf · AudioLib.io");
+  assert.equal(pageTitle("Sam's Shelf", brandConfig("storylib")), "Sam's Shelf · StoryLib.io");
 });

@@ -38,6 +38,37 @@ export function resolveBrandId({ hostname = "", search = "", session = null, met
   return known(metaBrand) ?? known(envDefault) ?? DEFAULT_BRAND;
 }
 
+// The browser tab's title for a library (P-09).
+export function pageTitle(libraryName, brand) {
+  return `${libraryName} · ${brand.titleSuffix}`;
+}
+
+// The brand whose kind a library has.
+export function brandForKind(kind) {
+  return Object.values(BRANDS).find((b) => b.defaultKind === kind) ?? BRANDS[DEFAULT_BRAND];
+}
+
+// A production host is one of the brands' own domains (with or without www).
+export function isProductionHost(hostname = "") {
+  const h = hostname.replace(/^www\./, "");
+  return Object.values(BRANDS).some((b) => b.domain === h);
+}
+
+// Where a share page goes, given the host it was opened on and the shared
+// library's kind (D-16):
+//   - on a production host, a library of this host's kind renders here; one of
+//     the other brand's kind redirects to that brand's domain if that brand is
+//     live, and otherwise is "not found";
+//   - on any other host (localhost, previews) the page takes its brand from the
+//     library's kind, so preview share links render right without ?app=.
+export function shareDecision({ hostname, pathname, hostBrand, kind }) {
+  const owner = brandForKind(kind ?? hostBrand.defaultKind);
+  if (!isProductionHost(hostname)) return { render: owner };
+  if (owner.id === hostBrand.id) return { render: hostBrand };
+  if (owner.live) return { redirect: `https://${owner.domain}${pathname}` };
+  return { notFound: true };
+}
+
 // The fields every "the app recommended this" insert writes. All three paths
 // (auto-recommender, Recommend's Add, the crowd-pick nudge) go through here.
 export function recommendationFields(brand) {

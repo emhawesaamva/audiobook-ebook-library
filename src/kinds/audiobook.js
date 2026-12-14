@@ -28,13 +28,18 @@ export default {
   effort: {
     column: "duration_minutes",
     of: (book) => book.duration_minutes,
+    // The list view's length column (the same as short for audiobooks).
+    listShort: (book) => fmtDuration(book.duration_minutes),
     // "10h 5m" on cards, list rows, the series panel and Up Next; null if unknown.
     short: (book) => fmtDuration(book.duration_minutes),
     // "10h" beside a catalogue volume in the add form.
     rough: (book) => (book.duration_minutes ? `${Math.round(book.duration_minutes / 60)}h` : null),
     // A sum of minutes as the number shown in goals and stat cards (hours).
     total: (sum) => Math.round(sum / 60),
+    // The big number on a stat card, and the same with its unit ("… total").
+    totalValue: (sum) => `${Math.round(sum / 60)}h`,
     totalShort: (sum) => `${Math.round(sum / 60)}h`,
+    goalPlaceholder: "e.g. 200",
     goalType: "hours",
     unit: "hours",
     // The "Length" sort's section heading.
@@ -97,12 +102,32 @@ export default {
     source: "audible",
     refreshPaceMs: 180,
     importPaceMs: 0,
+    refreshExtra: [],
   },
 
   // Import formats this kind refuses, with the message shown (R4-03, D-11).
+  // The landing page mockup's cover art by title; empty keeps the Audible
+  // covers Landing.jsx was built with.
+  landingCovers: {},
+
+  // How a catalogue series volume is identified in lists: the catalogue's ASIN.
+  series: { volumeKey: "asin" },
+
+  // Per-brand preference names (D-06, D-15). user_settings keys, except
+  // storePromoDay, which is a localStorage key.
+  prefs: {
+    storeSubscriber: "audible_subscriber",
+    storePromoDay: "audible_promo_day",
+    mcpPromoDismissedAt: "mcp_promo_dismissed_at",
+  },
+
   import: {
     refuseFormats: [],
     refuseMessage: null,
+    // The store guide's documentation link (ImportGuides).
+    storeGuideUrl: "https://joonaspaakko.gitbook.io/audible-library-extractor/gallery/csv-export",
+    // AudioLib reads the first 10,000 characters of a paste without comment.
+    pasteLimitNote: null,
   },
 
   // Every AI prompt sentence (R2-03). ai.js and the MCP server assemble them.

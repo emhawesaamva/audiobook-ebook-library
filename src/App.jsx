@@ -1,7 +1,7 @@
 // App shell: top bar (libraries, search, view toggle, theme, settings),
 // tabs (Library / Stats / Recommend / Admin), and all data orchestration.
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import * as db from "./lib/db.js";
+import * as dbModule from "./lib/db.js";
 import { fetchRecommendations, autoRecommendQuery } from "./lib/ai.js";
 import { searchBooks as metaSearch, resultToBook, libbyAvailability } from "./lib/metadata.js";
 import { getStatus, calcSeriesRating, flattenBooks, sameTitle, hasHold, today, withStatusEffects, libraryCounts } from "./lib/bookUtils.js";
@@ -20,7 +20,7 @@ import AudiblePromo from "./components/AudiblePromo.jsx";
 import OnboardingWizard from "./components/OnboardingWizard.jsx";
 import ContactModal from "./components/ContactModal.jsx";
 import { useBrand } from "./kinds/BrandContext.jsx";
-import { recommendationFields } from "./brand/index.js";
+import { recommendationFields, pageTitle } from "./brand/index.js";
 import { crowdRating, sortGroupLabel, compareEntries } from "./lib/sorting.js";
 import { fieldWithRole } from "./kinds/fields.js";
 import { Toast, Spinner, btnPrimary, btnSecondary, inputCls, selectCls, selectArrowStyle, labelCls } from "./components/shared.jsx";
@@ -74,7 +74,7 @@ function CreateFirstLibrary({ onCreate }) {
 
 // Shown when the initial load fails — deliberately distinct from the
 // empty-library onboarding, which claims the account has nothing in it.
-function LoadFailed({ message, onRetry }) {
+export function LoadFailed({ message, onRetry }) {
   return (
     <div className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-xl border border-zinc-300/90 bg-white p-6 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
@@ -113,6 +113,8 @@ function GroupHeading({ label, grid = false }) {
 export default function App({ session, onSignOut }) {
   const brand = useBrand();
   const { t, tRich, config, icons: { brand: BrandIcon } } = useKind();
+  // Book writes clean to this kind's columns (StoryLib keeps page_count).
+  const db = useMemo(() => ({ ...dbModule, ...dbModule.booksFor(config) }), [config]);
   const secondary = fieldWithRole(config, "secondaryCreator");
   const uid = session.user.id;
 
@@ -161,9 +163,9 @@ export default function App({ session, onSignOut }) {
   // throttled to at most once per calendar day per device.
   const [audiblePromo, setAudiblePromo] = useState(null); // book | null
   const maybePromoteAudible = (book) => {
-    if (!book || prefs.audible_subscriber) return;
-    if (localStorage.getItem("audible_promo_day") === today()) return;
-    localStorage.setItem("audible_promo_day", today());
+    if (!book || prefs[config.prefs.storeSubscriber]) return;
+    if (localStorage.getItem(config.prefs.storePromoDay) === today()) return;
+    localStorage.setItem(config.prefs.storePromoDay, today());
     setAudiblePromo(book);
   };
   const [toast, setToastRaw] = useState(null);
@@ -260,7 +262,7 @@ export default function App({ session, onSignOut }) {
   }, []);
 
   useEffect(() => {
-    if (activeProfile) document.title = `${activeProfile.name} · ${brand.titleSuffix}`;
+    if (activeProfile) document.title = pageTitle(activeProfile.name, brand);
   }, [activeProfile, brand]);
 
   // ---- auto-recommend: keep 2 "recommended" books per library ----
@@ -305,8 +307,8 @@ export default function App({ session, onSignOut }) {
 
           let enriched = {};
           try {
-            const { results } = await metaSearch(`${rec.title} ${rec.author}`, 2);
-            if (results[0]) enriched = resultToBook(results[0]);
+            const { results } = await metaSearch(`${rec.title} ${rec.author}`, 2, config.kind);
+            if (results[0]) enriched = resultToBook(results[0], config);
           } catch { /* best-effort */ }
 
           const row = await db.createBook({
@@ -356,7 +358,7 @@ export default function App({ session, onSignOut }) {
           if (activeIdRef.current !== profileId) return;
           let patch;
           try {
-            patch = toLibbyState(await libbyAvailability(key, book.title, book.author));
+            patch = toLibbyState(await libbyAvailability(key, book.title, book.author, config.kind));
           } catch {
             continue; // transient; try again next visit rather than caching a lie
           }
@@ -553,8 +555,8 @@ export default function App({ session, onSignOut }) {
       // on a shelf you'll be staring at for the next several weeks.
       let enriched = {};
       try {
-        const { results } = await metaSearch(`${book.title} ${book.author ?? ""}`, 3);
-        if (results[0]) enriched = resultToBook(results[0]);
+        const { results } = await metaSearch(`${book.title} ${book.author ?? ""}`, 3, config.kind);
+        if (results[0]) enriched = resultToBook(results[0], config);
       } catch { /* metadata is best-effort */ }
       await db.createBook({
         profile_id: activeId,
@@ -751,7 +753,7 @@ export default function App({ session, onSignOut }) {
   const MCP_PROMO_MIN_BOOKS = 5;
   const MCP_PROMO_REPEAT_AFTER = 20;
   const bookCount = flattenBooks(books).length;
-  const mcpDismissedAt = prefs.mcp_promo_dismissed_at;
+  const mcpDismissedAt = prefs[config.prefs.mcpPromoDismissedAt];
   const showMcpPromo =
     bookCount >= MCP_PROMO_MIN_BOOKS &&
     (mcpDismissedAt == null || bookCount >= mcpDismissedAt + MCP_PROMO_REPEAT_AFTER);
@@ -760,7 +762,7 @@ export default function App({ session, onSignOut }) {
       <McpPromoCard
         view={view}
         onOpen={() => setSettingsOpen(true)}
-        onDismiss={() => savePrefs({ mcp_promo_dismissed_at: bookCount })}
+        onDismiss={() => savePrefs({ [config.prefs.mcpPromoDismissedAt]: bookCount })}
       />
     );
 
@@ -1049,7 +1051,7 @@ export default function App({ session, onSignOut }) {
                   <>{t("empty.search", { search })}</>
                 ) : (
                   ["recommended", "loved", "read", "reading", "want", "dnf", "crowd"].includes(filter)
-                    ? t(`empty.${filter}`)
+                    ? t(`empty.${filter}`, { threshold: config.crowd.absolute.filter })
                     : t("empty.filtered")
                 )}
               </div>
@@ -1242,8 +1244,8 @@ export default function App({ session, onSignOut }) {
           onRefreshDone={refreshBooks}
           libbyKey={prefs.libby_key ?? ""}
           onLibbyKeyChange={(k) => savePrefs({ libby_key: k })}
-          audibleSubscriber={!!prefs.audible_subscriber}
-          onAudibleSubscriberChange={(v) => savePrefs({ audible_subscriber: v })}
+          audibleSubscriber={!!prefs[config.prefs.storeSubscriber]}
+          onAudibleSubscriberChange={(v) => savePrefs({ [config.prefs.storeSubscriber]: v })}
           onClose={() => { setSettingsOpen(false); setOnboarding(false); }}
           onSignOut={onSignOut}
           onToast={setToast}
@@ -1277,7 +1279,7 @@ export default function App({ session, onSignOut }) {
         <AudiblePromo
           book={audiblePromo}
           affiliateTag={appSettings.affiliate_tag || null}
-          onSubscriber={() => { savePrefs({ audible_subscriber: true }); setAudiblePromo(null); }}
+          onSubscriber={() => { savePrefs({ [config.prefs.storeSubscriber]: true }); setAudiblePromo(null); }}
           onClose={() => setAudiblePromo(null)}
         />
       )}
@@ -1293,7 +1295,7 @@ export default function App({ session, onSignOut }) {
 // two pieces of text: React would render three text nodes where there was one,
 // and Chrome shapes text slightly differently across node boundaries, which the
 // invariance job sees as moved glyphs.
-function RecExplainerCard({ view }) {
+export function RecExplainerCard({ view }) {
   const brand = useBrand();
   const accent = "border-dashed border-accent-300 bg-accent-50/60 text-zinc-600 dark:border-accent-700/40 dark:bg-accent-700/5 dark:text-zinc-300";
   if (view === "list") {
@@ -1328,7 +1330,7 @@ function RecExplainerCard({ view }) {
 //
 // Placed FIRST rather than last (unlike RecExplainerCard) because it is an
 // announcement, not a footnote on the books above it.
-function McpPromoCard({ view, onOpen, onDismiss }) {
+export function McpPromoCard({ view, onOpen, onDismiss }) {
   const { t } = useKind();
   const accent = "border-dashed border-accent-300 bg-accent-50/60 text-zinc-600 dark:border-accent-700/40 dark:bg-accent-700/5 dark:text-zinc-300";
   const dismiss = (

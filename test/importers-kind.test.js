@@ -75,5 +75,5 @@ test("the audiobook config's import settings are today's behaviour", () => {
   assert.equal(AUDIO.libby.timelineFormat, "audiobook");
   assert.equal(AUDIO.libby.csvNeedsReview, false);
   assert.deepEqual(AUDIO.import.refuseFormats, []);
-  assert.deepEqual(AUDIO.metadata, { source: "audible", refreshPaceMs: 180, importPaceMs: 0 });
+  assert.deepEqual(AUDIO.metadata, { source: "audible", refreshPaceMs: 180, importPaceMs: 0, refreshExtra: [] });
 });

@@ -4,7 +4,7 @@ import supabase from "./lib/supabase.js";
 import Login from "./components/Login.jsx";
 import Landing from "./components/Landing.jsx";
 import App from "./App.jsx";
-import PublicProfile from "./components/PublicProfile.jsx";
+import SharePage from "./components/SharePage.jsx";
 import { btnPrimary, inputCls, labelCls, Dialog } from "./components/shared.jsx";
 import { BrandProvider } from "./kinds/BrandContext.jsx";
 import { KindProvider } from "./kinds/KindContext.jsx";
@@ -89,10 +89,7 @@ function AuthGate({ startOnLogin = false }) {
   }
   return (
     <>
-      {/* Every library is an audiobook library until R5 gives profiles a kind. */}
-      <KindProvider kind="audiobook">
-        <App session={session} onSignOut={() => supabase.auth.signOut()} />
-      </KindProvider>
+      <App session={session} onSignOut={() => supabase.auth.signOut()} />
       {recovery && <NewPasswordForm onDone={() => setRecovery(false)} />}
     </>
   );
@@ -103,8 +100,10 @@ function AuthGate({ startOnLogin = false }) {
 const path = window.location.pathname;
 const shareMatch = path.match(/^\/share\/([^/]+)/);
 if (shareMatch) {
-  createRoot(document.getElementById("root")).render(<BrandProvider brand={brand}><KindProvider kind="audiobook"><PublicProfile profileId={shareMatch[1]} /></KindProvider></BrandProvider>);
+  createRoot(document.getElementById("root")).render(<SharePage profileId={shareMatch[1]} hostBrand={brand} />);
 } else {
   const startOnLogin = path === "/signin" || path === "/login";
-  createRoot(document.getElementById("root")).render(<BrandProvider brand={brand}><AuthGate startOnLogin={startOnLogin} /></BrandProvider>);
+  // The brand's kind for everything signed in or out: the app lists only that
+  // kind's libraries (R5-02), so the active library always agrees with it.
+  createRoot(document.getElementById("root")).render(<BrandProvider brand={brand}><KindProvider kind={brand.defaultKind}><AuthGate startOnLogin={startOnLogin} /></KindProvider></BrandProvider>);
 }

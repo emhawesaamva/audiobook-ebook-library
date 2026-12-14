@@ -87,10 +87,12 @@ const SHELF = [
 // A static, decorative "peek at the app" built from real cover art + design tokens.
 function AppMockup() {
   const brand = useBrand();
+  const { config } = useKind();
+  const cover = (b) => (config.landingCovers[b.title] ? { ...b, cover_url: config.landingCovers[b.title] } : b);
   return (
     <div className="mx-auto max-w-md animate-fade-up overflow-hidden rounded-2xl border border-zinc-300/90 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
       {/* title bar */}
-      <div className="flex items-center gap-1.5 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+      <div data-mockup-dots="" className="flex items-center gap-1.5 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
         <span className="h-3 w-3 rounded-full bg-red-400" />
         <span className="h-3 w-3 rounded-full bg-amber-400" />
         <span className="h-3 w-3 rounded-full bg-emerald-400" />
@@ -106,7 +108,7 @@ function AppMockup() {
           <div className="mt-2.5 flex gap-2">
             {RECS.map((r) => (
               <div key={r.title} className="w-1/3">
-                <Cover book={r} className="aspect-[1/1.5] w-full shadow-sm" rounded="rounded-md" />
+                <Cover book={cover(r)} className="aspect-[1/1.5] w-full shadow-sm" rounded="rounded-md" />
                 <div className="mt-1 truncate text-[10px] text-zinc-500 dark:text-zinc-400">{r.title}</div>
               </div>
             ))}
@@ -116,7 +118,7 @@ function AppMockup() {
           {SHELF.map((c, i) => (
             <div key={c.title}>
               <div className="relative">
-                <Cover book={c} className="aspect-[1/1.5] w-full shadow-sm" rounded="rounded-lg" />
+                <Cover book={cover(c)} className="aspect-[1/1.5] w-full shadow-sm" rounded="rounded-lg" />
                 {c.chip && <StatusChip status={c.chip} className="absolute left-1 top-1 shadow" />}
               </div>
               {i === 0 && (

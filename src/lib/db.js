@@ -5,6 +5,9 @@ import { cleanFields } from "./bookUtils.js";
 import { kindConfig } from "../kinds/index.js";
 
 // Every library is an audiobook library until R5 gives profiles a kind.
+// Book writes keep only the columns of the library's kind. AudioLib is the
+// default; StoryLib passes its config (or uses booksFor), or the page count
+// would be dropped on every save.
 const BOOK_CONFIG = kindConfig("audiobook");
 
 function throwOn(error) {
@@ -79,23 +82,23 @@ export async function loadBooks(profileId) {
     );
 }
 
-export async function createBook(fields) {
+export async function createBook(fields, config = BOOK_CONFIG) {
   const { data, error } = await supabase
-    .from("books").insert(cleanFields(fields, BOOK_CONFIG)).select().single();
+    .from("books").insert(cleanFields(fields, config)).select().single();
   throwOn(error);
   return data;
 }
 
-export async function createBooks(rows) {
+export async function createBooks(rows, config = BOOK_CONFIG) {
   const { data, error } = await supabase
-    .from("books").insert(rows.map((r) => cleanFields(r, BOOK_CONFIG))).select();
+    .from("books").insert(rows.map((r) => cleanFields(r, config))).select();
   throwOn(error);
   return data;
 }
 
-export async function updateBook(id, patch) {
+export async function updateBook(id, patch, config = BOOK_CONFIG) {
   const { data, error } = await supabase
-    .from("books").update(cleanFields(patch, BOOK_CONFIG)).eq("id", id).select().single();
+    .from("books").update(cleanFields(patch, config)).eq("id", id).select().single();
   throwOn(error);
   return data;
 }
@@ -308,4 +311,13 @@ export async function revokeMcpToken(id) {
 export async function deleteMcpToken(id) {
   const { error } = await supabase.from("mcp_tokens").delete().eq("id", id);
   throwOn(error);
+}
+
+// The three book writes bound to one kind's config.
+export function booksFor(config) {
+  return {
+    createBook: (fields) => createBook(fields, config),
+    createBooks: (rows) => createBooks(rows, config),
+    updateBook: (id, patch) => updateBook(id, patch, config),
+  };
 }
