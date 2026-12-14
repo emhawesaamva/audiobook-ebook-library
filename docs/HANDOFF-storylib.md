@@ -15,9 +15,16 @@ and who owns it is in `to-do.md` section 0; **why** is in
 | R7 MCP | #70 | in production |
 | R8 hosts (storylib.io) | #71 | in production; storylib.io serves production (2026-12-14) |
 | Em's decisions (RA-1, Kindle guide, this file, to-do) | #74 | in production |
-| F-06 branching auth email templates | #75 | built and verified; **not applied** (Em skipped, see below) |
+| F-06 branching auth email templates | #75 | merged; **not applied** (Em skipped, see below) |
+| F-07 fresh Google sign-in on storylib.io | — | passed 2026-12-14 |
 | R9-01 launch (remove noindex) | #73 | draft on master; **Em decides when** |
 | R9-02 drop `profiles.kind` default | #72 | draft on master; **not before 2026-12-28** |
+| Backlog: AI proxy requires sign-in | #76 | draft; merge after #72 |
+| Backlog: tool count copy, drop `identifyBook`, page Admin counts | #77 | draft; merge after #72; may need `ebooks-baseline` moved |
+| Backlog: split React/Supabase chunks | #78 | draft; merge after #72 |
+
+The backlog drafts each edit `to-do.md` §2, so merge them one at a time and
+resolve that file as you go.
 
 ## Merging
 
