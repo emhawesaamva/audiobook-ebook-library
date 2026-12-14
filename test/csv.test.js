@@ -167,3 +167,22 @@ test("P-76 booksToCSV(ebook)", async () => {
   const audio = toCSV([book]).split("\r\n")[0].split(",");
   assert.ok(audio.includes("narrator") && audio.includes("duration_minutes") && !audio.includes("page_count"));
 });
+
+test("P-80 ebook parsers", async () => {
+  const { parseLibbyJSON } = await import("../src/lib/csv.js");
+  const { kindConfig } = await import("../src/kinds/index.js");
+  const ebook = kindConfig("ebook"), audio = kindConfig("audiobook");
+
+  // Goodreads: "Number of Pages" → page_count for ebooks only.
+  const gr = 'Title,Author,My Rating,Exclusive Shelf,Number of Pages\nDune,Frank Herbert,5,read,688\n';
+  assert.equal(parseGoodreadsCSV(gr, ebook).books[0].page_count, 688);
+  assert.equal(parseGoodreadsCSV(gr, audio).books[0].page_count, undefined);
+
+  // Libby JSON: each kind keeps its own cover.format (F-13) and counts the rest.
+  const entry = (title, format) => ({ title: { text: title }, author: "A. Writer", activity: "Borrowed", timestamp: 1700000000000, cover: { format } });
+  const json = JSON.stringify({ timeline: [entry("Paper Book", "ebook"), entry("Spoken Book", "audiobook")] });
+  const e = parseLibbyJSON(json, ebook), a = parseLibbyJSON(json, audio);
+  assert.deepEqual(e.books.map((b) => b.title), ["Paper Book"]);
+  assert.deepEqual(a.books.map((b) => b.title), ["Spoken Book"]);
+  assert.ok(e.note && a.note, "the skipped entry is reported");
+});
