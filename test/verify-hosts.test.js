@@ -19,3 +19,19 @@ test("P-01 routes: StoryLib must serve every app path", () => {
   const all = ["/", "/signin", "/login", "/share/00000000-0000-4000-8000-000000000000"].map(app);
   assert.deepEqual(P01(all, "storylib"), []);
 });
+
+const page = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+
+test("P-94 meta: each entry page passes for its own brand and fails for the other", () => {
+  const P94 = CHECKS["P-94 meta"];
+  assert.deepEqual(P94([], "audiolib", { html: page("audiolib.html") }), []);
+  assert.deepEqual(P94([], "storylib", { html: page("storylib.html") }), []);
+  assert.ok(P94([], "storylib", { html: page("audiolib.html") }).length > 0);
+  assert.deepEqual(P94([], "audiolib", {}), ["/ was not fetched"]);
+});
+
+test("P-95 robots and sitemap: the AudioLib baseline holds", () => {
+  const P95 = CHECKS["P-95 robots and sitemap"];
+  assert.deepEqual(P95(baseline.routes), []);
+  assert.equal(P95(baseline.routes.filter((r) => r.path !== "/sitemap.xml")).length, 1);
+});
