@@ -288,7 +288,7 @@ export default function PublicProfile({ profileId }) {
         ...copyFields(config, "shareCopy", book),
         status: "recommended",
         recommended_by: profile?.name ?? "Shared library",
-      });
+      }, config);
       setAddingBook(null);
       setAddSuccess(true);
       setTimeout(() => setAddSuccess(false), 2500);

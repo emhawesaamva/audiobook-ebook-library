@@ -1,7 +1,7 @@
 // App shell: top bar (libraries, search, view toggle, theme, settings),
 // tabs (Library / Stats / Recommend / Admin), and all data orchestration.
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import * as db from "./lib/db.js";
+import * as dbModule from "./lib/db.js";
 import { fetchRecommendations, autoRecommendQuery } from "./lib/ai.js";
 import { searchBooks as metaSearch, resultToBook, libbyAvailability } from "./lib/metadata.js";
 import { getStatus, calcSeriesRating, flattenBooks, sameTitle, hasHold, today, withStatusEffects, libraryCounts } from "./lib/bookUtils.js";
@@ -113,6 +113,8 @@ function GroupHeading({ label, grid = false }) {
 export default function App({ session, onSignOut }) {
   const brand = useBrand();
   const { t, tRich, config, icons: { brand: BrandIcon } } = useKind();
+  // Book writes clean to this kind's columns (StoryLib keeps page_count).
+  const db = useMemo(() => ({ ...dbModule, ...dbModule.booksFor(config) }), [config]);
   const secondary = fieldWithRole(config, "secondaryCreator");
   const uid = session.user.id;
 

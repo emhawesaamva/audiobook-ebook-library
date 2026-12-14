@@ -85,7 +85,7 @@ export default function Settings({
             const patch = {};
             for (const k of [...fieldList(config, "refresh"), ...config.metadata.refreshExtra]) if (!book[k] && meta[k]) patch[k] = meta[k];
             if (Object.keys(patch).length) {
-              await updateBook(book.id, patch);
+              await updateBook(book.id, patch, config);
               filled++;
             }
           }
