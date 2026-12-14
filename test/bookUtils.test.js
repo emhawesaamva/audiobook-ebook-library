@@ -15,6 +15,7 @@ import {
   placeholderHue,
   cleanBookFields,
   withStatusEffects,
+  libraryCounts,
 } from "../src/lib/bookUtils.js";
 
 // ---- getStatus ----
@@ -264,4 +265,20 @@ test("withStatusEffects keeps the slot when the status was already there", () =>
 test("withStatusEffects leaves the queue alone when the patch carries no status", () => {
   const out = withStatusEffects({ rating: 5, queue_position: 2 }, { status: "read" }, NOW);
   assert.equal(out.queue_position, 2);
+});
+
+// ---- libraryCounts (bug triage item 7) ----
+
+test("the header counts books, not entries, so it agrees with Stats", () => {
+  // A 3-volume series with 2 finished used to count as 0 finished (derived
+  // status "reading"/"wanttoread"), and a finished series as 1.
+  const entries = [
+    { id: "s", is_series: true, loved: true, books: [
+      { status: "read", loved: false }, { status: "read", loved: true }, { status: "wanttoread" },
+    ] },
+    { id: "a", is_series: false, status: "read", loved: false },
+    { id: "b", is_series: false, status: "reading", loved: true },
+    { id: "empty", is_series: true, loved: true, books: [] },
+  ];
+  assert.deepEqual(libraryCounts(entries), { read: 3, reading: 1, want: 1, loved: 4 });
 });
