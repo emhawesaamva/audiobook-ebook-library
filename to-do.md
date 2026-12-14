@@ -117,8 +117,10 @@ time credit is intentionally exhausted.
   - AudioLib's Libby import guide says ebooks are skipped, but Libby's CSV export
     has no format column, so they can't be filtered out (pre-existing).
 
-- **Bundle size.** The production build emits a >500KB chunk warning. Code-splitting
-  the Admin tab and the import pipeline would be the obvious first cut.
+- **Bundle size.** The production build emits a >500KB chunk warning. **Draft PR
+  `backlog/bundle-split`:** React and Supabase in their own long-cached files
+  (app 305 kB, React 143 kB, Supabase 211 kB); warning gone. Lazy-loading Admin
+  and the import pipeline would cut the app file further, later.
 
 - **E2E does not cover** the drawer's hover/pin behaviour, or the
   Admin tab (needs an admin-flagged account). OAuth and email-confirmation flows
