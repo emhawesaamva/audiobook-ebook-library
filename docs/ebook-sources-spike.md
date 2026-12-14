@@ -33,7 +33,7 @@ straight out of `metadata-core.js` rather than a copy.
 | 1 cover | ≥ 90% | 86% (43/50); 88% (44/50) taking the better of the two query shapes | **Fail** |
 | 1 ratings | ≥ 50% | 84% (42/50) | **Pass** |
 | 1 `ratings_count_1…5` returned | — | Yes, for every work that has ratings (42/42) | Recorded |
-| 1 fallback: Google Books | rerun the same tests | **Not tested.** The keyless daily quota was exhausted on the first request; an API key is needed (F-09) | Blocked on Em |
+| 1 Google Books (D-08), keyed rerun 2026-12-13 | same tests | top-3 **100%**, pages **92%**, cover **100%**, ratings (≥ 10 votes) **16%**, p90 **0.74 s** | **Pass except ratings** → Open Library for ratings only (D-08 rule; needs F-11) |
 | 2 Series via Audible: right series and volume order | ≥ 80% | Right series 100% (25/25). Right relative order 100% (25/25). Right number shown: 80% (20/25) with today's `sort` index, **92% (23/25)** with Audible's `sequence` field | **Pass** |
 | 2 page count per volume, from Open Library | ≥ 70% | 66% (167/253) as-is; **73% (184/253)** after removing audio-only title suffixes | **Pass only with title cleaning** |
 | 3 OverDrive Thunder, ebook formats | owned/available/wait come back | 50/50 found and owned at `lapl`; 17 available, 33 waiting (33/33 with an estimate) | **Pass**; add `ebook-kobo` to the list |
@@ -92,9 +92,30 @@ A StoryLib user who picks one of the three Japanese results would get an author 
 script written into the book (`resultToBook` copies `author`). The ebook provider needs a rule
 for this (see the R4-02 change below).
 
-### 1b — Fallback: Google Books (not tested)
+### 1b — Google Books, keyed rerun (2026-12-13): passes every target except ratings
 
-Run: `node scripts/spike/01b-google-books.mjs` (written and ready to run).
+Run: `SPIKE_API=<deployment origin> node scripts/spike/01d-google-books-via-api.mjs`. It queries
+the app's own metadata API (R4-02's ebook search, `kind=ebook&title=…&author=…`) on a Vercel
+preview, so the key (F-09, in Vercel) never leaves Vercel. Same 50 titles, same matching rules,
+structured `intitle:`/`inauthor:` query, first 5 results. Full results in
+`out/01d-google-books-keyed.json`.
+
+| Target (D-08) | Result | |
+|---|---|---|
+| Right work in the top 3 ≥ 90% | **100%** (50/50) | Pass |
+| Page count ≥ 80% | **92%** (46/50) | Pass |
+| Cover ≥ 90% | **100%** (50/50) | Pass |
+| Ratings ≥ 50% | **16%** (8/50) with ≥ 10 ratings, as the app shows them | **Fail** |
+| Series-volume page counts ≥ 70% (item 2's 253 volumes, titles cleaned) | **83%** (211/253) | Pass (Open Library: 73%) |
+| Response time, p90, uncached, from the client | **736 ms** | Pass (≤ 3 s) |
+
+Under D-08's rule, Open Library is added **for ratings only** (it had ratings for 84% of the
+sample in item 1, though on a lower scale; see 1c). That needs a role contact address for
+Open Library's `User-Agent` (F-11). Not a D-08 target, but worth knowing: Google's
+`categories` gave the expected genre for only **6%** (3/50); the Audible match R4-02 already
+makes for series is the better genre source.
+
+The keyless attempt below is kept for the record.
 
 The keyless run got HTTP 429 on its first request and on every retry. Google's reply (saved in
 `out/01b-google-books-429.log`, quoted from a direct request):
