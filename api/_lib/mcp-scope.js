@@ -28,9 +28,8 @@
 import { cleanFields } from "../../src/lib/bookUtils.js";
 import { kindConfig } from "../../src/kinds/index.js";
 
-// The MCP server writes audiobook libraries until R7 reads the bound
-// library's kind.
-const BOOK_CONFIG = kindConfig("audiobook");
+// Writes are cleaned to the bound library's kind (R7-04): an ebook library
+// keeps page_count and never takes narrator or duration_minutes.
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -66,16 +65,21 @@ function eq(column, value) {
   return `${encodeURIComponent(column)}=eq.${encodeURIComponent(value)}`;
 }
 
-const UA = { "User-Agent": "audiolib.io/1.0 (+https://audiolib.io)" };
+// Per brand: "audiolib.io/1.0 (+https://audiolib.io)", or storylib.io's.
+export const userAgent = (brand) => {
+  const site = brand?.mcp?.websiteUrl ?? "https://audiolib.io";
+  return { "User-Agent": `${new URL(site).host}/1.0 (+${site})` };
+};
 
-export function makeScope(env, { accountId, profileId, tokenId, canWrite }) {
+export function makeScope(env, { accountId, profileId, tokenId, canWrite, kind = "audiobook" }) {
+  const config = kindConfig(kind);
   const pid = assertUuid(profileId, "profile id");
   const aid = assertUuid(accountId, "account id");
   const headers = {
     apikey: env.secretKey,
     Authorization: `Bearer ${env.secretKey}`,
     "Content-Type": "application/json",
-    ...UA,
+    ...userAgent(env.brand),
   };
 
   // Every PostgREST request in the MCP path goes through this one function.
@@ -154,7 +158,7 @@ export function makeScope(env, { accountId, profileId, tokenId, canWrite }) {
     // defensive: profile_id IS in bookUtils' BOOK_COLUMNS allowlist, so a
     // caller-supplied profile_id survives cleaning and would otherwise land in
     // another library.
-    const stamped = rows.map((r) => ({ ...cleanFields(r, BOOK_CONFIG), profile_id: pid }));
+    const stamped = rows.map((r) => ({ ...cleanFields(r, config), profile_id: pid }));
     // A bulk insert must name its columns: PostgREST refuses rows whose keys
     // differ ("All object keys must match"), and rows do differ — a 'read' book
     // gains date_finished, a 'wanttoread' one doesn't. `columns` takes the union,
@@ -172,7 +176,7 @@ export function makeScope(env, { accountId, profileId, tokenId, canWrite }) {
   // Without this, a patch of {profile_id: <another library>} would move one of
   // this library's books into a library the token is not bound to.
   function patchBody(patch) {
-    const { profile_id: _dropped, ...body } = cleanFields(patch, BOOK_CONFIG);
+    const { profile_id: _dropped, ...body } = cleanFields(patch, config);
     return body;
   }
 
@@ -252,7 +256,7 @@ export function makeScope(env, { accountId, profileId, tokenId, canWrite }) {
   }
 
   return {
-    profileId: pid, accountId: aid, canWrite,
+    profileId: pid, accountId: aid, canWrite, config,
     rest, selectBooks, getProfile, getSettings, getAffiliateTag,
     getBook, insertBooks, patchBook, deleteBook, insertRead, listReads,
     patchProfile, mergeSettings, stampUsage, assertWritable,

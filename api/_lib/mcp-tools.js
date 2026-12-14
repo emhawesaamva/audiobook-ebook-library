@@ -13,8 +13,9 @@
 // build time with no warning — test/mcp-core.test.js imports the same chain
 // under plain Node and is the tripwire.
 import { kindConfig } from "../../src/kinds/index.js";
+import { brandForKind } from "../../src/brand/index.js";
 import { fieldList, mcpProperties, copyFields } from "../../src/kinds/fields.js";
-import { searchBooks, seriesVolumes, libbyAvailability } from "./metadata-core.js";
+import { searchBooks, seriesVolumes, libbyAvailability, searchEbooks, seriesEbookVolumes } from "./metadata-core.js";
 import { McpScopeError, assertUuid } from "./mcp-scope.js";
 import {
   cleanFields, withStatusEffects, getStatus, calcSeriesRating, titleKey, sameTitle,
@@ -24,13 +25,44 @@ import {
 import { computeStats, listeningYears } from "../../src/lib/stats.js";
 import { toLibbyState } from "../../src/lib/libbyStatus.js";
 
-// Writes are shaped for the audiobook kind until R7 reads the bound library's
-// kind (plan R3-02).
+// Every tool works on the bound library's kind (R7-02), which the scope
+// carries. A scope without one is an audiobook library, the server's original
+// and unchanged behaviour (test/invariance.test.js pins it byte for byte).
 const BOOK_CONFIG = kindConfig("audiobook");
-const cleanBook = (fields) => cleanFields(fields, BOOK_CONFIG);
+const EBOOK = kindConfig("ebook");
+const cfgOf = (scope) => scope?.config ?? BOOK_CONFIG;
+const isEbook = (scope) => cfgOf(scope).kind === "ebook";
+const cleanBook = (fields, scope) => cleanFields(fields, cfgOf(scope));
 
 const STATUSES = ["read", "reading", "wanttoread", "recommended", "dnf"];
 const SOURCES = ["audible", "goodreads", "libby", "storygraph", "other"];
+// The books_source_check constraint is unchanged; ebooks just never offer
+// "audible" (R7-02).
+const EBOOK_SOURCES = SOURCES.filter((x) => x !== "audible");
+
+// The catalogue per kind: Audible for audiobooks, Google Books plus Audible's
+// series graph for ebooks (R4-02).
+const search = (scope, q, limit, byTitle) => (isEbook(scope)
+  ? searchEbooks(q, limit, byTitle ?? {})
+  : searchBooks(q, limit));
+const series = (scope, id) => (isEbook(scope) ? seriesEbookVolumes(id) : seriesVolumes(id));
+// The store link: audible_url, or kindle_url for ebooks.
+const STORE_KEY = (scope) => (isEbook(scope) ? "kindle_url" : "audible_url");
+const storeUrl = (scope, b, tag) => (isEbook(scope) ? EBOOK.links.store(b, tag) : audibleSearchUrl(b, tag));
+const libbyUrl = (scope, b, key) => (isEbook(scope)
+  ? libbySearchUrl(b, key, EBOOK.libby.searchSegment)
+  : libbySearchUrl(b, key));
+const storeLinks = (scope, b, tag) => ({ [STORE_KEY(scope)]: storeUrl(scope, b, tag) });
+// A full row, or a catalogue result, as a client of this kind sees it: an
+// ebook row still has the (null) audiobook columns, and they don't belong in
+// an ebook client's view. Audiobook rows pass through untouched.
+const AUDIO_ONLY = BOOK_CONFIG.fields.map((f) => f.key).filter((k) => !EBOOK.fields.some((f) => f.key === k));
+const own = (scope, row) => {
+  if (!isEbook(scope) || !row) return row;
+  const out = { ...row };
+  for (const k of AUDIO_ONLY) delete out[k];
+  return out;
+};
 const MAX_BULK = 100;
 const MAX_AVAILABILITY_BATCH = 20;
 
@@ -67,7 +99,10 @@ function nest(rows) {
 }
 
 // The compact book shape tools return, from the field registry ("summary").
-const SUMMARY_FIELDS = fieldList(BOOK_CONFIG, "summary");
+// The audiobook list, then whatever the ebook list adds (page_count): a row
+// of one kind never carries the other kind's fields, so each kind's summary
+// is exactly its own, and an audiobook summary is unchanged.
+const SUMMARY_FIELDS = [...new Set([...fieldList(BOOK_CONFIG, "summary"), ...fieldList(EBOOK, "summary")])];
 
 function summarise(b) {
   const out = {};
@@ -134,7 +169,8 @@ function sameVolume(book, vol) {
 
 // Everything the in-app recommender puts into its system prompt
 // (src/lib/ai.js fetchRecommendations), assembled as data instead.
-export function buildTasteProfile(profile, rows, { maxTitles = 400 } = {}) {
+export function buildTasteProfile(profile, rows, { maxTitles = 400, config = BOOK_CONFIG } = {}) {
+  const ebook = config.kind === "ebook";
   const nested = nest(rows);
   const flat = rows.filter((b) => !b.is_series);
 
@@ -151,7 +187,7 @@ export function buildTasteProfile(profile, rows, { maxTitles = 400 } = {}) {
   const disliked = flat.filter((b) => Number(b.rating) > 0 && Number(b.rating) <= 2.5);
   const abandoned = flat.filter((b) => b.status === "dnf");
 
-  const stats = computeStats(flat, new Date().getFullYear());
+  const stats = computeStats(flat, new Date().getFullYear(), config);
 
   const allTitles = rows.map((b) => b.title).filter(Boolean);
   // Loved titles are never dropped by truncation — they are the strongest
@@ -166,7 +202,9 @@ export function buildTasteProfile(profile, rows, { maxTitles = 400 } = {}) {
   return {
     profile_name: profile.name,
     age_group: profile.age_group,
-    guidance: audienceInstruction(profile.age_group) ?? ADULT_AUDIENCE_GUIDANCE,
+    guidance: ebook
+      ? audienceInstruction(profile.age_group, config) ?? config.prompts.audience.adult
+      : audienceInstruction(profile.age_group) ?? ADULT_AUDIENCE_GUIDANCE,
     // "Favourites" = marked loved OR rated 5★ — the in-app recommender's
     // definition. Named apart from the app's Loved count (the flag alone), which
     // is a different, smaller number.
@@ -184,7 +222,7 @@ export function buildTasteProfile(profile, rows, { maxTitles = 400 } = {}) {
       rating: b.rating == null ? null : Number(b.rating), date_finished: b.date_finished,
     })),
     top_authors: stats.topAuthors,
-    top_narrators: stats.topNarrators,
+    ...(ebook ? {} : { top_narrators: stats.topNarrators }),
     top_genres: stats.topGenres,
     disliked: disliked.map((b) => ({ title: b.title, rating: Number(b.rating) })),
     abandoned: abandoned.map((b) => ({
@@ -199,7 +237,7 @@ export function buildTasteProfile(profile, rows, { maxTitles = 400 } = {}) {
       entries: nested.length,
       favourites: lovedBooks.length,
       finished: stats.finishedEver,
-      hours_listened: Math.round(stats.minutesEver / 60),
+      ...(ebook ? { pages_read: stats.effortEver } : { hours_listened: Math.round(stats.minutesEver / 60) }),
     },
     truncated,
   };
@@ -209,10 +247,11 @@ export function buildTasteProfile(profile, rows, { maxTitles = 400 } = {}) {
 // recommendation prompt. This is what makes the tool useful rather than merely
 // informative: a raw JSON dump leaves the model to invent its own framing, and
 // the framing is where the audience rule and the exclusions actually bite.
-export function renderTasteBlock(p) {
+export function renderTasteBlock(p, config = BOOK_CONFIG) {
+  const ebook = config.kind === "ebook";
   const L = [];
   const n = p.counts.total;
-  L.push(`=== Listener profile: "${p.profile_name}" (${p.age_group} library, ${n} book${n === 1 ? "" : "s"}) ===`);
+  L.push(`=== ${ebook ? "Reader" : "Listener"} profile: "${p.profile_name}" (${p.age_group} library, ${n} book${n === 1 ? "" : "s"}) ===`);
   L.push("");
   L.push("AUDIENCE RULE — must be honoured:");
   L.push(p.guidance);
@@ -229,14 +268,14 @@ export function renderTasteBlock(p) {
   }
   L.push(`FAVOURITE AUTHORS: ${p.favourite_authors.join(", ") || "not yet established"}`);
   L.push(`ENJOYED GENRES: ${p.favourite_genres.join(", ") || "not yet established — default to adult fiction"}`);
-  L.push(`LISTENING NOW: ${
+  L.push(`${ebook ? "READING NOW" : "LISTENING NOW"}: ${
     p.reading_now.map((b) => `${b.title}${b.author ? ` — ${b.author}` : ""}${b.progress_percent ? ` (${b.progress_percent}%)` : ""}`).join(" · ") || "nothing"
   }`);
   if (p.recently_finished.length) {
     L.push(`RECENTLY FINISHED: ` +
       join(p.recently_finished.map((b) => `${b.title}${star(b.rating)}`)));
   }
-  if (p.top_narrators.length) {
+  if (p.top_narrators?.length) {
     L.push(`NARRATORS THEY RETURN TO: ${p.top_narrators.map(([na, c]) => `${na} (${c})`).join(", ")}`);
   }
   if (p.disliked.length) {
@@ -255,7 +294,7 @@ export function renderTasteBlock(p) {
   L.push("Ground every pick in a specific loved title or author above, and say which.");
   L.push("Never recommend anything on the owned list.");
   L.push("Then: verify every pick with search_catalog, and call check_availability on the");
-  L.push("survivors before presenting anything. Present each pick with its Audible link");
+  L.push(`survivors before presenting anything. Present each pick with its ${ebook ? "Kindle" : "Audible"} link`);
   L.push("and, where the library stocks it, its Libby link and current wait.");
   L.push("Do not write recommendations back — present them in the conversation.");
   return L.join("\n");
@@ -268,13 +307,14 @@ export function renderTasteBlock(p) {
 // after an ownership check.
 // The add_books / update_books properties, from the field registry (TEST-04b).
 const BOOK_PROPS = mcpProperties(BOOK_CONFIG, { STATUSES, SOURCES });
+const EBOOK_PROPS = mcpProperties(EBOOK, { STATUSES, SOURCES: EBOOK_SOURCES });
 
 async function shapeBook(scope, input, { seriesId, todayStr, enrich, prev } = {}) {
   let fields = { ...input };
   delete fields.series_id;
 
   if (enrich) {
-    const meta = await enrichFromCatalog(fields);
+    const meta = await enrichFromCatalog(fields, scope);
     fields = { ...meta, ...fields }; // caller-supplied values always win
   }
 
@@ -285,15 +325,29 @@ async function shapeBook(scope, input, { seriesId, todayStr, enrich, prev } = {}
     fields.is_series = false;
   }
 
-  const cleaned = cleanBook(withStatusEffects(fields, prev, todayStr));
+  const cleaned = cleanBook(withStatusEffects(fields, prev, todayStr), scope);
   if (!cleaned.title && !prev) throw new McpScopeError("Every book needs a title");
   return cleaned;
 }
 
 // Fill only what is missing, exactly as the app's metadata refresh does —
 // existing values are never overwritten.
-async function enrichFromCatalog(fields) {
+async function enrichFromCatalog(fields, scope) {
   if (!fields.title) return {};
+  if (isEbook(scope)) {
+    // The ebook catalogue; it stamps no source (no "audible" for ebooks).
+    try {
+      const { results } = await searchEbooks(fields.title, 5, { title: fields.title, author: fields.author ?? null });
+      if (!results?.length) return {};
+      const match = results.find((r) => sameTitle(r.title, fields.title)) ?? results[0];
+      return copyFields(EBOOK, "catalogMcp", match, {
+        goodreads_rating: match.public_rating?.average ?? null,
+        description: trimDescription(match.description),
+      });
+    } catch {
+      return {};
+    }
+  }
   try {
     const { source, results } = await searchBooks(`${fields.title} ${fields.author ?? ""}`.trim(), 5);
     if (source !== "audible" || !results?.length) return {};
@@ -329,10 +383,11 @@ export const TOOLS = [
     },
     async handler(scope, args) {
       const [profile, rows] = await Promise.all([scope.getProfile(), loadAllBooks(scope)]);
-      const profileData = buildTasteProfile(profile, rows, { maxTitles: args.max_titles ?? 400 });
+      const config = cfgOf(scope);
+      const profileData = buildTasteProfile(profile, rows, { maxTitles: args.max_titles ?? 400, config });
       const format = args.format ?? "both";
       const out = {};
-      if (format !== "data") out.prompt_block = renderTasteBlock(profileData);
+      if (format !== "data") out.prompt_block = renderTasteBlock(profileData, config);
       if (format !== "prompt") out.data = profileData;
       return ok(out, "Reason from this yourself, then verify each pick with search_catalog before presenting it.");
     },
@@ -369,10 +424,12 @@ export const TOOLS = [
         recommenders: [...new Set(rows.map((b) => b.recommended_by).filter(Boolean))].sort(),
         settings: {
           libby_key: settings?.settings?.libby_key ?? null,
-          audible_subscriber: !!settings?.settings?.audible_subscriber,
+          ...(isEbook(scope)
+            ? { kindle_unlimited_subscriber: !!settings?.settings?.[EBOOK.prefs.storeSubscriber] }
+            : { audible_subscriber: !!settings?.settings?.audible_subscriber }),
           note: "Libby settings are account-wide, not per library.",
         },
-        share_url: `https://audiolib.io/share/${profile.id}`,
+        share_url: `${brandForKind(cfgOf(scope).kind).mcp.websiteUrl}/share/${profile.id}`,
       };
     },
   },
@@ -415,7 +472,7 @@ export const TOOLS = [
       if (args.subgenre) out = out.filter((b) => norm(b.subgenre) === norm(args.subgenre));
       if (args.tag) out = out.filter((b) => (b.tags ?? []).some((t) => norm(t) === norm(args.tag)));
       if (args.author) out = out.filter((b) => norm(b.author).includes(norm(args.author)));
-      if (args.narrator) out = out.filter((b) => norm(b.narrator).includes(norm(args.narrator)));
+      if (args.narrator && !isEbook(scope)) out = out.filter((b) => norm(b.narrator).includes(norm(args.narrator)));
       if (args.min_rating != null) out = out.filter((b) => Number(b.rating) >= args.min_rating);
       if (args.min_crowd_rating != null) out = out.filter((b) => Number(b.goodreads_rating) >= args.min_crowd_rating);
       if (args.queued != null) out = out.filter((b) => (b.queue_position != null) === args.queued);
@@ -428,7 +485,7 @@ export const TOOLS = [
         const q = norm(args.search);
         out = out.filter((b) =>
           norm(b.title).includes(q) || norm(b.author).includes(q) ||
-          norm(b.narrator).includes(q) || (b.tags ?? []).some((t) => norm(t).includes(q)));
+          (!isEbook(scope) && norm(b.narrator).includes(q)) || (b.tags ?? []).some((t) => norm(t).includes(q)));
       }
 
       const cmp = {
@@ -438,6 +495,7 @@ export const TOOLS = [
         title: (a, b) => (a.title ?? "").localeCompare(b.title ?? ""),
         author: (a, b) => (a.author ?? "").localeCompare(b.author ?? ""),
         duration: (a, b) => (b.duration_minutes || 0) - (a.duration_minutes || 0),
+        length: (a, b) => (b.page_count || 0) - (a.page_count || 0),
         status: (a, b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status),
       }[args.sort];
       if (cmp) out = [...out].sort(cmp);
@@ -449,7 +507,7 @@ export const TOOLS = [
       const full = args.fields === "full";
       const items = page.map((b) =>
         full
-          ? { ...b, description: trimDescription(b.description), hold_weeks_left: holdWeeksLeft(b) }
+          ? { ...own(scope, b), description: trimDescription(b.description), hold_weeks_left: holdWeeksLeft(b) }
           : summarise(b));
       return envelope(items, { total, limit, offset });
     },
@@ -487,7 +545,7 @@ export const TOOLS = [
       ]);
       const seriesId = book.is_series ? book.id : book.parent_id;
       return {
-        ...book,
+        ...own(scope, book),
         description: trimDescription(book.description),
         hold_weeks_left: holdWeeksLeft(book),
         series: seriesId
@@ -552,16 +610,23 @@ export const TOOLS = [
       const rows = await loadAllBooks(scope);
       const flat = rows.filter((b) => !b.is_series);
       const year = args.year ?? new Date().getFullYear();
-      const s = computeStats(flat, year);
+      const ebook = isEbook(scope);
+      const s = computeStats(flat, year, cfgOf(scope));
       return {
         year,
         years_with_activity: listeningYears(nest(rows)),
         finished_ever: s.finishedEver, finished_this_year: s.finishedThisYear,
-        hours_ever: Math.round(s.minutesEver / 60), hours_this_year: Math.round(s.minutesYear / 60),
+        ...(ebook
+          ? { pages_ever: s.effortEver, pages_this_year: s.effortYear }
+          : { hours_ever: Math.round(s.minutesEver / 60), hours_this_year: Math.round(s.minutesYear / 60) }),
         average_rating: s.avg,
-        top_authors: s.topAuthors, top_narrators: s.topNarrators, top_genres: s.topGenres,
+        ...(ebook
+          ? { top_authors: s.topAuthors, top_genres: s.topGenres }
+          : { top_authors: s.topAuthors, top_narrators: s.topNarrators, top_genres: s.topGenres }),
         rating_distribution: Object.fromEntries([...s.dist.entries()].sort((a, b) => a[0] - b[0])),
-        longest: s.longest ? { title: s.longest.title, duration: fmtDuration(s.longest.duration_minutes) } : null,
+        longest: s.longest
+          ? (ebook ? { title: s.longest.title, pages: s.longest.page_count } : { title: s.longest.title, duration: fmtDuration(s.longest.duration_minutes) })
+          : null,
         dnf_count: s.dnf, rereads: s.rereads,
         crowd: s.crowd ? { ...s.crowd, spiciest: s.crowd.spiciest ? summarise(s.crowd.spiciest) : null } : null,
         hidden_gems: s.gems.map(summarise), contrarian_authors: s.contrarians,
@@ -586,7 +651,7 @@ export const TOOLS = [
     },
     async handler(scope, args) {
       const [{ source, results }, settings, tag, rows] = await Promise.all([
-        searchBooks(args.query, Math.min(args.limit ?? 8, 20)),
+        search(scope, args.query, Math.min(args.limit ?? 8, 20)),
         scope.getSettings(), scope.getAffiliateTag(),
         loadAllBooks(scope),
       ]);
@@ -595,10 +660,10 @@ export const TOOLS = [
       return ok({
         source,
         results: (results ?? []).map((r) => ({
-          ...r,
+          ...own(scope, r),
           description: trimDescription(r.description),
-          audible_url: audibleSearchUrl(r, tag),
-          libby_url: libbySearchUrl(r, libbyKey),
+          ...storeLinks(scope, r, tag),
+          libby_url: libbyUrl(scope, r, libbyKey),
           in_library: owned.has(titleKey(r.title)),
         })),
       }, "Call check_availability on the ones you intend to present, then show each with its links.");
@@ -613,8 +678,9 @@ export const TOOLS = [
       type: "object", required: ["series_asin"],
       properties: { series_asin: { type: "string" } },
     },
-    async handler(_scope, args) {
-      return seriesVolumes(args.series_asin);
+    async handler(scope, args) {
+      const out = await series(scope, args.series_asin);
+      return isEbook(scope) ? { ...out, volumes: (out.volumes ?? []).map((v) => own(scope, v)) } : out;
     },
   },
 
@@ -651,12 +717,16 @@ export const TOOLS = [
         return {
           needs: "library_key",
           next_step:
-            "Ask the listener which library they borrow from, then call set_libby_key with its Libby code " +
-            "(the slug in their libbyapp.com URL, e.g. 'lapl') and call this again. If they don't use Libby, " +
-            "present the Audible links on their own.",
+            isEbook(scope)
+              ? "Ask the reader which library they borrow from, then call set_libby_key with its Libby code " +
+                "(the slug in their libbyapp.com URL, e.g. 'lapl') and call this again. If they don't use Libby, " +
+                "present the Kindle links on their own."
+              : "Ask the listener which library they borrow from, then call set_libby_key with its Libby code " +
+                "(the slug in their libbyapp.com URL, e.g. 'lapl') and call this again. If they don't use Libby, " +
+                "present the Audible links on their own.",
           results: (args.books ?? []).map((b) => ({
             title: b.title, author: b.author ?? null,
-            audible_url: audibleSearchUrl(b, tag), libby_url: libbySearchUrl(b, null),
+            ...storeLinks(scope, b, tag), libby_url: libbyUrl(scope, b, null),
           })),
         };
       }
@@ -672,7 +742,7 @@ export const TOOLS = [
           const i = cursor++;
           const b = books[i];
           let avail = null;
-          try { avail = await libbyAvailability(key, b.title, b.author); }
+          try { avail = isEbook(scope) ? await libbyAvailability(key, b.title, b.author, "ebook") : await libbyAvailability(key, b.title, b.author); }
           catch { /* best-effort per book; a dead upstream shouldn't fail the batch */ }
           const state = toLibbyState(avail);
           if (state.libby_state === "wait") anyWait = true;
@@ -683,8 +753,8 @@ export const TOOLS = [
             library_owns: !!avail?.owned, available: !!avail?.available,
             wait_days: avail?.waitDays ?? null, holds: avail?.holds ?? 0, copies: avail?.copies ?? 0,
             libby_state: state.libby_state,
-            audible_url: audibleSearchUrl(b, tag),
-            libby_url: libbySearchUrl(b, key),
+            ...storeLinks(scope, b, tag),
+            libby_url: libbyUrl(scope, b, key),
           };
           // Warm the same 24h cache the app's background refresh writes, so the
           // UI shows what the assistant just looked up.
@@ -697,7 +767,7 @@ export const TOOLS = [
       await Promise.all([worker(), worker(), worker()]);
       return ok({ library_key: key, results }, anyWait
         ? "Present each with its links and wait. For anything with a wait, ask whether they placed a hold — if they did, call set_hold (adding the book first if it isn't in the library)."
-        : "Present each with its Audible and Libby links.");
+        : `Present each with its ${isEbook(scope) ? "Kindle" : "Audible"} and Libby links.`);
     },
   },
 
@@ -751,7 +821,7 @@ export const TOOLS = [
       const updated = [];
       for (const u of args.updates.slice(0, MAX_BULK)) {
         const prev = await scope.getBook(u.book_id);
-        const patch = cleanBook(withStatusEffects(u.patch ?? {}, prev, todayStr));
+        const patch = cleanBook(withStatusEffects(u.patch ?? {}, prev, todayStr), scope);
         updated.push(await scope.patchBook(u.book_id, patch));
       }
       return { updated: updated.length, books: updated.map(summarise) };
@@ -805,7 +875,7 @@ export const TOOLS = [
         cleanBook({
           title: args.title, author: args.author, genre: args.genre, subgenre: args.subgenre,
           cover_url: args.cover_url, loved: args.loved, tags: args.tags, is_series: true,
-        }),
+        }, scope),
       ]);
       let volumes = [];
       if (shapedVolumes.length) {
@@ -854,11 +924,11 @@ export const TOOLS = [
       if (args.fetch_missing) {
         let asin = args.series_asin;
         if (!asin) {
-          const { results } = await searchBooks(`${header.title} ${header.author ?? ""}`.trim(), 5);
+          const { results } = await search(scope, `${header.title} ${header.author ?? ""}`.trim(), 5);
           asin = results?.find((r) => r.series?.asin)?.series?.asin;
         }
         if (!asin) throw new McpScopeError("Couldn't find that series in the catalogue — pass series_asin from a search_catalog result");
-        const { volumes } = await seriesVolumes(asin);
+        const { volumes } = await series(scope, asin);
 
         // "Doesn't have yet" means anywhere in the library, not just in this
         // series. A copy already here is skipped; a standalone copy is moved
@@ -879,11 +949,12 @@ export const TOOLS = [
             moved.push(summarise(patched));
           }
         }
-        incoming = fresh.map((v) => copyFields(BOOK_CONFIG, "seriesCopy", v, {
+        incoming = fresh.map((v) => copyFields(cfgOf(scope), "seriesCopy", v, {
           description: trimDescription(v.description), series_position: v.position,
           genre: header.genre, subgenre: header.subgenre,
           goodreads_rating: v.public_rating?.average ?? null,
-          status: "wanttoread", source: "audible",
+          // Ebook volumes stamp no source and carry no ASIN (R4-02).
+          ...(isEbook(scope) ? { status: "wanttoread", asin: null } : { status: "wanttoread", source: "audible" }),
         }));
       }
 
@@ -1002,7 +1073,7 @@ export const TOOLS = [
       const queue = await scope.selectBooks("queue_position=not.is.null", { order: "queue_position" });
       return ok(
         { book: summarise(updated), hold_cleared: true, queue: queue.map(summarise) },
-        "The hold is cleared and it's marked as being listened to."
+        isEbook(scope) ? "The hold is cleared and it's marked as being read." : "The hold is cleared and it's marked as being listened to."
       );
     },
   },
@@ -1033,10 +1104,19 @@ export const TOOLS = [
       }
       return {
         book: summarise(updated), reread_count: updated.reread_count, dated_entry_logged: logged,
-        listened_minutes: effortWithRereads(updated),
-        ...(updated.status !== "read" && {
-          note: `listened_minutes counts finished books only. This one is '${updated.status}', so it shows 0 until it is marked finished.`,
-        }),
+        ...(isEbook(scope)
+          ? {
+            pages_read: effortWithRereads(updated, null, EBOOK),
+            ...(updated.status !== "read" && {
+              note: `pages_read counts finished books only. This one is '${updated.status}', so it shows 0 until it is marked finished.`,
+            }),
+          }
+          : {
+            listened_minutes: effortWithRereads(updated),
+            ...(updated.status !== "read" && {
+              note: `listened_minutes counts finished books only. This one is '${updated.status}', so it shows 0 until it is marked finished.`,
+            }),
+          }),
       };
     },
   },
@@ -1088,6 +1168,119 @@ export const TOOLS = [
 ];
 
 export const TOOLS_BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
+
+// ---------------------------------------------------- the ebook tool surface
+// The same tools, names and handlers (the handlers read the kind from the
+// scope); what differs is what the client reads: descriptions in reading
+// vocabulary, "the ebook catalogue", and schemas from the ebook field list
+// (page_count; no narrator or duration). Written out rather than produced by
+// word substitution, so each one reads as if it had been written for ebooks.
+const EBOOK_DESCRIPTIONS = {
+  get_taste_profile:
+    "Call this FIRST, before answering, whenever the reader asks what to read next, " +
+    "asks for a recommendation, asks for something 'like X', or describes a mood they want matched. " +
+    "Returns their reading profile as a ready-to-use prompt block: favourite books (loved or rated 5★) and authors, genres, " +
+    "what they are reading now, what they abandoned, and every title they already own (never " +
+    "recommend those). This server does no inference — reason from this block yourself.",
+  get_book: "One book in full, with its series siblings and re-read history. Give book_id, or title for a fuzzy match.",
+  get_stats: "Reading statistics: pages, books finished, top authors/genres, rating distribution, how their ratings compare to the crowd, hidden gems, re-reads and DNFs.",
+  search_catalog:
+    "Look a book up in the ebook catalogue. Use this to verify that every book you are about to recommend actually exists, " +
+    "and to get its real page count, cover and crowd rating. Results carry a Kindle link, a Libby link, and an " +
+    "in_library flag so you never pitch something the reader already owns.",
+  get_series_volumes: "Every volume of a series from the ebook catalogue, in order. Needs the series id (series.asin) from a search_catalog result.",
+  check_availability:
+    "Whether the reader's library lends these ebooks on Libby, and how long the wait is. Call this on every book you " +
+    "are about to recommend. If no library code is set it returns needs:'library_key' — ask the reader which library they " +
+    "borrow from, call set_libby_key, and try again. Anything with a wait: ask whether they placed a hold, and record it with set_hold.",
+  add_books: "Add books to the library. Only when the reader asks for something to be added — recommendations stay in the conversation until they say so. Set enrich to fill missing page count/cover/year from the ebook catalogue.",
+  update_books: "Change books already in the library — status, rating, loved, tags, notes, progress, dates, queue position. Status changes auto-set reading dates.",
+  add_series_volumes:
+    "Add volumes to an existing series. With fetch_missing, looks the series up in the ebook catalogue and adds whatever volumes the library " +
+    "doesn't have yet, as 'want to read'. A volume already in the library as a standalone book is moved into the series instead " +
+    "(its status and rating kept); one that belongs to another series is left there and listed in in_other_series.",
+  set_hold:
+    "Record that the reader placed a Libby hold, so it shows on their Holds tab and counts down. Call this whenever they say " +
+    "they placed or joined a hold. Pass weeks: null to clear one. If the book isn't in the library yet, add it first.",
+  mark_borrowed:
+    "The reader's Libby hold came through and they have the book. Clears the hold, marks it as being read now, " +
+    "and takes it out of Up Next — it is no longer something to get to. Reach for this whenever they " +
+    "say a hold arrived, that a book is ready, or that they just borrowed something.",
+  log_reread: "Record that the reader went through a book again. Increments their re-read count (which is what the stats and pages read use) and, if you give dates, files a dated entry too.",
+  set_libby_key:
+    "Save which library the reader borrows from, so availability checks work. The code is the slug in their libbyapp.com " +
+    "URL (e.g. 'lapl' for Los Angeles Public Library). Confirm it with them before saving — a wrong code reports every book as " +
+    "not stocked, which looks like a real answer. NOTE: this setting is account-wide, not per library.",
+};
+
+// Rewrites one tool's input schema for ebooks: the book properties come from
+// the ebook field list, and the few audiobook-specific properties change.
+function ebookSchema(name, schema) {
+  const json = JSON.parse(JSON.stringify(schema));
+  // Wherever a set of book properties appears (books[], volumes[],
+  // updates[].patch), at any depth.
+  const swapProps = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (node.properties && sameKeys(node.properties, BOOK_PROPS)) node.properties = ebookProps(node.properties);
+    for (const v of Object.values(node)) swapProps(v);
+  };
+  const sameKeys = (a, b) => Object.keys(b).every((k) => k in a);
+  // Book properties, keeping anything the tool adds (series_id).
+  const ebookProps = (props) => {
+    const extra = Object.fromEntries(Object.entries(props).filter(([k]) => !(k in BOOK_PROPS)));
+    return { ...JSON.parse(JSON.stringify(EBOOK_PROPS)), ...extra };
+  };
+  swapProps(json);
+  const p = json.properties ?? {};
+  if (name === "list_books") {
+    delete p.narrator;
+    p.search.description = "Free text over title, author and tags.";
+    p.sort.enum = p.sort.enum.map((x) => (x === "duration" ? "length" : x));
+  }
+  if (name === "get_series_volumes") p.series_asin.description = "The series id: series.asin on a search_catalog result.";
+  if (name === "add_series_volumes") p.series_asin = { type: "string", description: "The series id: series.asin on a search_catalog result." };
+  if (p.enrich) p.enrich.description = "Look each one up in the ebook catalogue and fill missing metadata. Default false.";
+  if (p.today?.description) {
+    p.today.description = p.today.description
+      .replace("The listener's local date", "The reader's local date")
+      .replace("auto-set listening dates", "auto-set reading dates");
+  }
+  return json;
+}
+
+const EBOOK_TOOLS = TOOLS.map((t) => ({
+  ...t,
+  description: EBOOK_DESCRIPTIONS[t.name] ?? t.description,
+  inputSchema: ebookSchema(t.name, t.inputSchema),
+}));
+
+const EBOOK_SERVER_INSTRUCTIONS = [
+  "This server is one person's ebook library. It stores data and looks books up; it performs no AI inference of its own.",
+  "",
+  "FIRST USE IN A CONVERSATION: before doing anything else, introduce yourself with the text below,",
+  "then carry on with what they asked. Say it ONCE per conversation and never repeat it — a second",
+  "telling reads as though you have forgotten the first. Keep the meaning; the wording can flex to fit",
+  "the moment.",
+  "---",
+  "Work with your ebook library directly in this chat, so you don't have to click around the app.",
+  "",
+  "I know your taste. Ask me what you should read next and I'll read your actual shelf — your",
+  "five-star books, the authors you keep coming back to, what you abandoned and why — and recommend",
+  "from that. I'll never suggest something you already own.",
+  "",
+  "I update your shelf as we talk. Tell me \"finished Project Hail Mary, five stars,\" or \"add the rest",
+  "of that series,\" or \"put that one on hold, six weeks\" — and it all lands in the app.",
+  "---",
+  "",
+  "When they ask what to read next, or for a recommendation, or for something like a book they loved:",
+  "call get_taste_profile FIRST, reason from the block it returns yourself, verify every pick with search_catalog,",
+  "then call check_availability and present each pick with its Kindle and Libby links.",
+  "Honour the AUDIENCE RULE that get_taste_profile returns — some of these libraries belong to children.",
+  "Never recommend a book already on the owned list.",
+  "",
+  "Do not write recommendations into the library. Add a book only when the reader asks you to.",
+  "If they say they placed a Libby hold, record it with set_hold so it counts down on their Holds tab.",
+].join("\n");
 
 // The one string every client reads before it decides which tools to use, so it
 // carries the design intent rather than a feature list.
@@ -1150,3 +1343,38 @@ export const PROMPTS = [
     },
   },
 ];
+
+const EBOOK_PROMPTS = [
+  {
+    name: "recommend_from_my_library",
+    description: "Ask for an ebook recommendation grounded in this library's taste profile.",
+    arguments: PROMPTS[0].arguments,
+    async build(scope, args = {}) {
+      const [profile, rows] = await Promise.all([scope.getProfile(), loadAllBooks(scope)]);
+      const block = renderTasteBlock(buildTasteProfile(profile, rows, { config: EBOOK }), EBOOK);
+      const count = Number(args.count) > 0 ? Number(args.count) : 5;
+      const mood = args.mood ? ` They're in the mood for: ${args.mood}.` : "";
+      return {
+        description: `Ebook recommendations for ${profile.name}`,
+        messages: [{
+          role: "user",
+          content: {
+            type: "text",
+            text: `${block}\n\n---\n\nUsing the profile above, suggest ${count} ebooks I'd love.${mood} ` +
+              `Ground each one in a specific book or author I already love and say which. Verify each with search_catalog, ` +
+              `check availability with check_availability, and give me the Kindle and Libby links.`,
+          },
+        }],
+      };
+    },
+  },
+];
+
+// What the server shows a client, per kind (R7-02). The audiobook surface is
+// the constants above, unchanged.
+const EBOOK_TOOLS_BY_NAME = new Map(EBOOK_TOOLS.map((t) => [t.name, t]));
+export function mcpSurface(config = BOOK_CONFIG) {
+  return config.kind === "ebook"
+    ? { tools: EBOOK_TOOLS, toolsByName: EBOOK_TOOLS_BY_NAME, prompts: EBOOK_PROMPTS, instructions: EBOOK_SERVER_INSTRUCTIONS }
+    : { tools: TOOLS, toolsByName: TOOLS_BY_NAME, prompts: PROMPTS, instructions: SERVER_INSTRUCTIONS };
+}

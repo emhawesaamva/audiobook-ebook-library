@@ -1,0 +1,33 @@
+{
+  "serverInfo": {
+    "name": "storylib",
+    "title": "StoryLib",
+    "icons": [
+      {
+        "src": "https://storylib.io/favicon.svg",
+        "mimeType": "image/svg+xml"
+      },
+      {
+        "src": "https://storylib.io/apple-touch-icon.png",
+        "mimeType": "image/png",
+        "sizes": [
+          "180x180"
+        ]
+      },
+      {
+        "src": "https://storylib.io/icon-512.png",
+        "mimeType": "image/png",
+        "sizes": [
+          "512x512"
+        ]
+      }
+    ],
+    "version": "1.0.0",
+    "websiteUrl": "https://storylib.io",
+    "description": "One ebook library: what you have read, loved, abandoned, and want next."
+  },
+  "capabilities": {
+    "prompts": {},
+    "tools": {}
+  }
+}
