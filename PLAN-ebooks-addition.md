@@ -306,7 +306,7 @@ row in `docs/parity-checklist.md`.
 | P-77 | Import help text | "Accepts Audible Library Extractor (CSV or JSON), Goodreads, StoryGraph, or Libby…" | "Accepts Goodreads, StoryGraph, or Libby…" | copy check |
 | P-78 | Enrich checkbox | "…covers, narrators & durations…" | "…covers, page counts & series…" | copy check |
 | P-79 | Import guides | Audible, Goodreads, Libby, StoryGraph | Kindle (copy from Amazon → Paste a list, one page at a time), Goodreads, Libby, StoryGraph; Libby note: "Libby's spreadsheet doesn't say which loans were ebooks, so audiobooks you borrowed come in too — untick them in the preview." | e2e |
-| P-80 | Format detection and parsers | as today | Goodreads also reads "Number of Pages" → `page_count`; Libby JSON keeps **ebook** entries (`cover.format === "ebook"`, unverified until a real export is checked, F-13); a Libby CSV into an ebook library always goes through the import preview so audiobooks can be unticked; an Audible file is refused (D-11) | unit csv tests (ebook) |
+| P-80 | Format detection and parsers | as today | Goodreads also reads "Number of Pages" → `page_count`; Libby JSON keeps **ebook** entries (`cover.format === "ebook"`, confirmed by a real export, F-13 2026-12-13; the CSV carries no format at all); a Libby CSV into an ebook library always goes through the import preview so audiobooks can be unticked; an Audible file is refused (D-11) | unit csv tests (ebook) |
 | P-81 | AI column mapping (field list) and row repair | includes narrator, duration_minutes | includes page_count, not narrator/duration | unit prompt snapshot |
 | P-82 | Import confirm / update confirm / triage ("haven't listened to yet") | as today | "…haven't read yet" | e2e (fixture CSV) |
 | P-83 | Smart-merge fill fields | narrator, duration_minutes, … | page_count, … | unit `mergeBook(ebook)` |
@@ -475,6 +475,14 @@ ones (or gated to `UI_TEST_BRAND=storylib`), never inserted between them.
 **Re-baselining.** If Em ships an intended AudioLib change outside this plan
 while it is under way, the tag moves to that merge commit, in a PR that says so
 and that Em approves. Nothing in this plan may move it.
+
+*Re-baselined 2026-12-14:* `ebooks-baseline` moved from `2efc6dc` (R0) to
+`95927b7`, the merge of #55, after the 2026-12-13 bug-triage fixes #52–#57.
+Two of them change AudioLib on purpose. #54 moves the library's left edge
+clear of the Up Next tab (pixels only, 25 steps). #55 makes the header count
+books rather than entries ("N finished", 13 steps). Every other invariance
+difference on those PRs was checked and is nil. Em delegated the approval
+("You take care of it").
 
 **R0-03 Contract snapshots.** Add `test/invariance.test.js`, which snapshots into
 `test/fixtures/audiobook/`:
@@ -882,8 +890,8 @@ Library's `title=`/`author=` only for a field D-08 assigns it). The rules, from 
 
 **R4-03 Ebook importers.** Goodreads parser reads "Number of Pages" into
 `page_count` (dropped for audiobooks by `cleanFields`); Libby JSON filter takes
-`config.libby.timelineFormat` (`ebook`; unverified until a real export is
-checked (F-13), so the guide doesn't promise it); a Libby **CSV** into an ebook library
+`config.libby.timelineFormat` (`ebook`; confirmed by a real export, F-13
+2026-12-13, so the guide can say JSON imports keep only ebooks); a Libby **CSV** into an ebook library
 always goes through the import preview (it imports directly today), so borrowed
 audiobooks can be unticked; `detectImportFormat` results for Audible files are
 refused under the ebook config with the D-11 message. On the ebook config,
