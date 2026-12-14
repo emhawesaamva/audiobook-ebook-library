@@ -746,3 +746,23 @@ test("Open Library is asked with StoryLib's contact address", async () => {
     assert.match(ua, /hello@storylib\.io/);
   } finally { globalThis.fetch = realFetch; }
 });
+
+test("series drops dramatized editions and names the series from its volumes", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    const calls = [];
+    globalThis.fetch = async (url) => {
+      url = String(url); calls.push(url);
+      if (url.includes("googleapis.com")) return gbReply({ items: [] });
+      if (url.includes("/catalog/products/SER?")) return gbReply({ product: { relationships: [rel("D5", 6, "5"), rel("N5", 7, "5")] } });
+      return gbReply({ products: [
+        audibleProduct("D5", "Network Effect [Dramatized Adaptation]", "Martha Wells", { series: [{ asin: "SER", title: "Murderbot Diaries", sequence: "5" }] }),
+        audibleProduct("N5", "Network Effect", "Martha Wells", { series: [{ asin: "SER", title: "Murderbot Diaries", sequence: "5" }] }),
+      ] });
+    };
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?kind=ebook&series=SER"), res);
+    assert.equal(res.json.series, "Murderbot Diaries");
+    assert.deepEqual(res.json.volumes.map((v) => [v.id, v.title]), [["N5", "Network Effect"]]);
+  } finally { globalThis.fetch = realFetch; }
+});

@@ -242,7 +242,9 @@ async function olRatings(title, author, q) {
 // first. Page counts are looked up per volume, three at a time, and the
 // lookups stop at 20 s: volumes not reached get page_count null and Refresh
 // metadata fills them later.
-const NOT_A_VOLUME = /\b(box(ed)? set|book set|collection|omnibus|anthology|dramati[sz]ation|full[- ]cast|audio collection|books?\s+\d+\s*[-–]\s*\d+|complete\s+\d+)\b|^untitled\b/i;
+// "Dramatized Adaptation" editions are audio productions of a volume that is
+// already in the list (seen live: Network Effect, Platform Decay).
+const NOT_A_VOLUME = /\b(box(ed)? set|book set|collection|omnibus|anthology|dramati[sz](ation|ed)|full[- ]cast|audio collection|books?\s+\d+\s*[-–]\s*\d+|complete\s+\d+)\b|^untitled\b/i;
 export const SERIES_PAGE_BUDGET_MS = 20_000;
 
 export async function seriesEbookVolumes(seriesAsin, { budgetMs = SERIES_PAGE_BUDGET_MS } = {}) {
@@ -300,7 +302,10 @@ export async function seriesEbookVolumes(seriesAsin, { budgetMs = SERIES_PAGE_BU
     }
   };
   await Promise.all([worker(), worker(), worker()]);
-  return { series: seriesTitle, volumes };
+  // The series product often has no title of its own; use the one its
+  // volumes carry, as the audiobook path does.
+  const fallbackTitle = details.flatMap((p) => p.series ?? []).find((s) => s.asin === seriesAsin)?.title ?? null;
+  return { series: seriesTitle || fallbackTitle, volumes };
 }
 
 async function jget(url) {
