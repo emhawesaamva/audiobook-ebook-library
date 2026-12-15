@@ -81,6 +81,7 @@ for (const lp of legacyProfiles) {
       headers: { Prefer: "return=representation" },
       body: {
         account_id: owner.id,
+        kind: "audiobook",
         name: lp.name,
         age_group: ["adult", "teens", "children"].includes(lp.ageGroup) ? lp.ageGroup : "adult",
         legacy_id: lp.id,

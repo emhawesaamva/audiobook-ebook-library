@@ -183,8 +183,41 @@ export async function callGemini(body, geminiKey) {
   return geminiToAnthropicResponse(data);
 }
 
-export async function handleMessages(req, res, { anthropicKey, geminiKey, supabaseUrl, supabaseSecret, forceGemini } = {}) {
+// The caller must be signed in: the proxy spends the app's Anthropic and
+// Gemini budget, so a bare request from anyone who finds the URL is refused.
+// The browser sends its Supabase access token (src/lib/ai.js, claudeFetch);
+// Supabase's /auth/v1/user says whether it is a live session.
+export async function verifySession(req, supabaseUrl, supabaseSecret) {
+  const auth = req.headers?.authorization ?? req.headers?.Authorization ?? "";
+  const jwt = /^Bearer\s+(\S+)$/i.exec(auth)?.[1];
+  if (!jwt) return { status: 401, message: "Sign in to use AI features" };
+  if (!supabaseUrl || !supabaseSecret) return { status: 500, message: "AI proxy is not configured" };
+  try {
+    const r = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: { apikey: supabaseSecret, Authorization: `Bearer ${jwt}` },
+    });
+    if (!r.ok) return { status: 401, message: "Sign in to use AI features" };
+    return null;
+  } catch {
+    return { status: 502, message: "Could not check the session" };
+  }
+}
+
+export async function handleMessages(req, res, { anthropicKey, geminiKey, supabaseUrl, supabaseSecret, forceGemini, requireSession = true } = {}) {
   const json = makeJson(res);
+
+  // Only POST carries a request. Anything else answers 400, as it always did
+  // (the route baseline in docs/baselines/audiolib-routes.json records GET → 400).
+  if (req.method && req.method !== "POST") {
+    return json(400, { type: "error", error: { type: "invalid_request_error", message: "POST only" } });
+  }
+
+  if (requireSession) {
+    const denied = await verifySession(req, supabaseUrl, supabaseSecret);
+    if (denied) {
+      return json(denied.status, { type: "error", error: { type: "authentication_error", message: denied.message } });
+    }
+  }
 
   let body;
   try {

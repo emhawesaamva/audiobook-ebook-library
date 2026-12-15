@@ -6,10 +6,17 @@ import { kindConfig, DEFAULT_KIND } from "../kinds/index.js";
 import { fieldList, mappingFieldText } from "../kinds/fields.js";
 import { VALID_STATUSES } from "./csv.js";
 
+// The proxy only answers signed-in callers. main.jsx registers a function that
+// returns the current Supabase access token; this module doesn't import the
+// Supabase client itself, so it stays loadable in node tests.
+let accessToken = async () => null;
+export function setAiAccessToken(fn) { accessToken = fn; }
+
 export async function claudeFetch(body, extraHeaders = {}) {
+  const token = await accessToken();
   const r = await fetch("/v1/messages", {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...extraHeaders },
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extraHeaders },
     body: JSON.stringify(body),
   });
   const text = await r.text();
@@ -252,19 +259,4 @@ export async function repairImportRows(books, flagged, config = kindConfig(DEFAU
   } catch {
     return books; // best-effort; fall back to the (skipped/null) parsed rows
   }
-}
-
-// Quick identification of a book from a free-text description (Add form).
-export async function identifyBook(query, profileName, config = kindConfig(DEFAULT_KIND)) {
-  const d = await claudeFetch({
-    model: "claude-haiku-4-5-20251001",
-    max_tokens: 500,
-    system: config.prompts.identifyBookSystem(profileName),
-    messages: [{ role: "user", content: query }],
-  });
-  if (d.error) throw new Error(d.error.message);
-  const txt = d.content?.find((b) => b.type === "text")?.text ?? "";
-  const parsed = JSON.parse(txt.replace(/```json|```/g, "").trim());
-  if (parsed.error) return null;
-  return parsed;
 }

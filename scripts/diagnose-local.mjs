@@ -57,7 +57,7 @@ if (jwt) {
   const ins = await fetch(`${URL_}/rest/v1/profiles`, {
     method: "POST",
     headers: { apikey: ANON, Authorization: `Bearer ${jwt}`, "Content-Type": "application/json", Prefer: "return=representation" },
-    body: JSON.stringify({ name: "Diagnostic Library" }),
+    body: JSON.stringify({ name: "Diagnostic Library", kind: "audiobook" }),
   });
   await show("insert profile as the signed-in user", ins);
 }

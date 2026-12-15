@@ -4,24 +4,30 @@ Last reviewed: 2026-12-14.
 
 ---
 
-## 0. StoryLib status (updated 2026-12-14)
+## 0. StoryLib status (updated 2026-12-15)
 
 How the work is run (merging, smoke checks, R8 steps, environment): `docs/HANDOFF-storylib.md`.
 The plan is `PLAN-ebooks-addition.md`; parity and Definition of Done status are
-in `docs/parity-checklist.md`. Released to production: R0–R8 (storylib.io live
-on production 2026-12-14, still noindex until #73).
+in `docs/parity-checklist.md`. Released to production: R0–R8. Em decided on
+2026-12-15 to ship everything left at once: R9-01 launch (#73), R9-02 (#72,
+no 14-day wait) and the backlog drafts #76–#78, in one release PR
+(`release/storylib-launch`).
 
 ### Waiting on Em
-- [ ] **Decide when StoryLib launches publicly**: merge #73 (removes noindex),
-      then submit `storylib.io/sitemap.xml` in Google Search Console (F-08).
+- [ ] After the release is live: submit `storylib.io/sitemap.xml` in Google
+      Search Console (F-08).
 - [ ] *(Optional, only if needed)* A role contact email for Open Library (F-11).
 
 ### Agent, in order
-1. Merge #75 (F-06 templates kept for later, docs) when green.
-2. **On or after 2026-12-28:** merge #72 (R9-02, drop the `profiles.kind`
-   default) and apply its migration to production.
-3. R9-03: finish the Definition of Done table in the parity checklist.
-4. Then section 2's items (AudioLib changes held back until R9).
+1. Merge the release PR when green. If invariance flags the MCP dialog's
+   "21 tools" copy (#77), check that it is the only difference and move
+   `ebooks-baseline` in a PR that says so (plan R0-01 note).
+2. After the production deploy: apply `20261228000000_profiles_kind_no_default.sql`
+   to production, confirm an insert without `kind` is refused, and smoke-check
+   both hosts (storylib.io must no longer send noindex).
+3. Finish the Definition of Done table (DOD-6 after a week of runtime errors,
+   DOD-9 once the default is dropped).
+4. Remaining section 2 items.
 
 ### Done
 - R8 merged; storylib.io moved to production by Em; both hosts pass
@@ -105,20 +111,25 @@ time credit is intentionally exhausted.
 
 - **Found during R9-04 (2026-12-14), not fixed — each changes AudioLib, so after R9:**
   - `McpTokens.jsx` tells people "Claude should list 20 tools"; the server has 21.
+    **Fixed in draft PR `backlog/small-fixes`.**
   - `identifyBook` in `src/lib/ai.js` (and both kinds' `identifyBookSystem`
     prompt) has no callers since paste import moved to `identifyBookList`.
+    **Removed in `backlog/small-fixes`.**
   - AudioLib's series numbers come from Audible's `sort` value, not the book's
     number in the series, so they can be off (e.g. novellas, omnibuses).
   - `/v1/messages` (the AI proxy) is unauthenticated, as `/api/metadata` is —
-    anyone who finds it can spend the Anthropic budget. Require a Supabase
-    session or rate-limit by IP.
+    anyone who finds it can spend the Anthropic budget. **Draft PR
+    `backlog/ai-proxy-auth`: requires a Supabase session; merge after R9.**
   - The Admin tab counts libraries and books with single unpaged queries; past
     PostgREST's 1000-row cap the numbers will quietly stop growing.
+    **Paged in `backlog/small-fixes`** (376 books today, so not yet biting).
   - AudioLib's Libby import guide says ebooks are skipped, but Libby's CSV export
     has no format column, so they can't be filtered out (pre-existing).
 
-- **Bundle size.** The production build emits a >500KB chunk warning. Code-splitting
-  the Admin tab and the import pipeline would be the obvious first cut.
+- **Bundle size.** The production build emits a >500KB chunk warning. **Draft PR
+  `backlog/bundle-split`:** React and Supabase in their own long-cached files
+  (app 305 kB, React 143 kB, Supabase 211 kB); warning gone. Lazy-loading Admin
+  and the import pipeline would cut the app file further, later.
 
 - **E2E does not cover** the drawer's hover/pin behaviour, or the
   Admin tab (needs an admin-flagged account). OAuth and email-confirmation flows
@@ -126,3 +137,5 @@ time credit is intentionally exhausted.
 
 - **`libbySearchUrl`'s no-library fallback** points at `overdrive.com/search` with
   no language filter, while every other Libby link is pinned to `language-en`.
+  Not fixed: overdrive.com refuses automated requests (403), so the right
+  filter parameter can't be checked from here; someone in a browser must find it.

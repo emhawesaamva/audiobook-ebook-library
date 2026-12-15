@@ -101,14 +101,22 @@ export default defineConfig(({ mode }) => {
     build: {
       rollupOptions: {
         // Two entries (plan R8-01), one per brand; vercel.json picks by host.
-        // Both load the same src/main.jsx, so they share one bundle and no
-        // modulepreload is added. The bundle keeps the "index-" name the
-        // single index.html build gave it, so audiolib.html is today's
-        // index.html apart from the asset hashes (A.3-2).
+        // Both load the same src/main.jsx, so they share one app bundle. The
+        // bundle keeps the "index-" name the single index.html build gave it;
+        // the vendor chunks below add modulepreload links to both pages.
         input: { audiolib: resolve(__dirname, "audiolib.html"), storylib: resolve(__dirname, "storylib.html") },
         output: {
           entryFileNames: "assets/index-[hash].js",
-          chunkFileNames: "assets/index-[hash].js",
+          chunkFileNames: (chunk) => (chunk.name.startsWith("vendor-") ? "assets/[name]-[hash].js" : "assets/index-[hash].js"),
+          // Libraries change far less often than the app, so they get their
+          // own long-cached files; a deploy then re-downloads only app code.
+          // (Backlog: the single bundle passed Vite's 500 kB warning.)
+          manualChunks(id) {
+            if (!id.includes("node_modules")) return undefined;
+            if (id.includes("/@supabase/") || id.includes("/iceberg-js/") || id.includes("/tslib/")) return "vendor-supabase";
+            if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "vendor-react";
+            return undefined;
+          },
           assetFileNames: (info) => (/\.css$/.test(info.names?.[0] ?? info.name ?? "") ? "assets/index-[hash][extname]" : "assets/[name]-[hash][extname]"),
         },
       },

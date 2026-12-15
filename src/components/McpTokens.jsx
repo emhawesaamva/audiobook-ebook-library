@@ -136,7 +136,7 @@ export default function McpTokens({ profile, onToast }) {
           <li>
             <strong className="text-zinc-700 dark:text-zinc-300">4. Add a request header</strong>{" "}
             named <code className="font-mono">authorization</code> with your token as the value.
-            Save, and Claude should list 20 tools.
+            Save, and Claude should list 21 tools.
           </li>
           <li className="pt-1 text-zinc-500 dark:text-zinc-500">
             Using Claude Code instead? Paste the one-line command shown with your new token —
