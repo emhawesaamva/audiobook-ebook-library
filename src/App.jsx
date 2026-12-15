@@ -1,6 +1,6 @@
 // App shell: top bar (libraries, search, view toggle, theme, settings),
 // tabs (Library / Stats / Recommend / Admin), and all data orchestration.
-import { useState, useMemo, useEffect, useCallback, useRef } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import * as dbModule from "./lib/db.js";
 import { fetchRecommendations, autoRecommendQuery } from "./lib/ai.js";
 import { searchBooks as metaSearch, resultToBook, libbyAvailability } from "./lib/metadata.js";
@@ -13,11 +13,13 @@ import Recommend from "./components/Recommend.jsx";
 import Stats from "./components/Stats.jsx";
 import Holds from "./components/Holds.jsx";
 import HoldModal from "./components/HoldModal.jsx";
-import Settings from "./components/Settings.jsx";
-import Admin from "./components/Admin.jsx";
+// Opened rarely, and they carry the import pipeline: loaded on first use so the
+// library view starts from a smaller file (backlog: bundle size).
+const Settings = lazy(() => import("./components/Settings.jsx"));
+const Admin = lazy(() => import("./components/Admin.jsx"));
 import UpNext from "./components/UpNext.jsx";
 import AudiblePromo from "./components/AudiblePromo.jsx";
-import OnboardingWizard from "./components/OnboardingWizard.jsx";
+const OnboardingWizard = lazy(() => import("./components/OnboardingWizard.jsx"));
 import ContactModal from "./components/ContactModal.jsx";
 import { useBrand } from "./kinds/BrandContext.jsx";
 import { recommendationFields, pageTitle } from "./brand/index.js";
@@ -1134,7 +1136,9 @@ export default function App({ session, onSignOut }) {
         )}
 
         {tab === "admin" && account?.is_admin && (
-          <Admin appSettings={appSettings} onSettingsChange={setAppSettings} onToast={setToast} />
+          <Suspense fallback={<div className="flex justify-center py-16"><Spinner /></div>}>
+            <Admin appSettings={appSettings} onSettingsChange={setAppSettings} onToast={setToast} />
+          </Suspense>
         )}
       </main>
 
@@ -1203,6 +1207,7 @@ export default function App({ session, onSignOut }) {
         />
       )}
 
+      <Suspense fallback={null}>
       {onboarding && activeProfile && (
         <OnboardingWizard
           profile={activeProfile}
@@ -1251,6 +1256,7 @@ export default function App({ session, onSignOut }) {
           onToast={setToast}
         />
       )}
+      </Suspense>
 
       {contactOpen && (
         <ContactModal

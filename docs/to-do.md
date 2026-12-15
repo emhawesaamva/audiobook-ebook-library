@@ -27,8 +27,9 @@ R9-02 (#72, no 14-day wait) and the backlog drafts #76–#78, in release PR #80.
    both hosts (storylib.io must no longer send noindex).
 3. Merge #81 (backlog batch 2: series numbers, header availability, Libby
    guide, drawer e2e, docs under `docs/`) and smoke-check.
-4. Lazy-load the Admin tab and the import pipeline, to cut the app file further
-   (bundle-size follow-up to #78).
+4. ~~Lazy-load the Admin tab and the import pipeline~~ — done in #81: Admin,
+   Settings and the onboarding wizard (which carry the import pipeline) load on
+   first use; app file 305 → 253 kB. e2e 68/68 on both brands.
 5. Fix `libbySearchUrl`'s no-library fallback with OverDrive's language filter,
    once Em's browser check gives the URL format.
 6. Finish the Definition of Done table: DOD-9 once the default is dropped;
