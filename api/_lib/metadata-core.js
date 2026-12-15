@@ -392,8 +392,10 @@ export async function seriesVolumes(seriesAsin) {
   // (1, 2, 3, …); `sequence` is the number printed on the book ("2.5" for a
   // novella between 2 and 3). Murderbot's Rapport is sort 3, sequence "2.5",
   // and Rogue Protocol is sort 4, sequence "3". The position we hand out is the
-  // sequence; sort only orders the list, and stands in when a sequence is
-  // missing or isn't a plain number (an omnibus's "1-3").
+  // sequence; sort only orders the list. A volume with no plain-number
+  // sequence (an omnibus's "1-3", or a standalone book in a shared universe
+  // that Audible leaves unnumbered) gets no position: its sort would be a
+  // made-up number. It still dedupes on its own key.
   const byPosition = new Map();
   for (const rel of rels) {
     const p = byAsin.get(rel.asin);
@@ -401,18 +403,18 @@ export async function seriesVolumes(seriesAsin) {
     const sort = Number(rel.sort);
     if (!Number.isFinite(sort)) continue;
     const seq = /^\d+(\.\d+)?$/.test(String(rel.sequence ?? "").trim()) ? Number(rel.sequence) : null;
-    const pos = seq ?? sort;
-    const norm = { ...normalizeProduct(p), position: pos, _sort: sort };
-    const cur = byPosition.get(pos);
+    const key = seq ?? `sort:${sort}`;
+    const norm = { ...normalizeProduct(p), position: seq, _sort: sort };
+    const cur = byPosition.get(key);
     const better =
       !cur ||
       (norm.language === "english" && cur.language !== "english") ||
       (norm.language === cur.language && (norm.duration_minutes ?? 0) > (cur.duration_minutes ?? 0));
-    if (better) byPosition.set(pos, norm);
+    if (better) byPosition.set(key, norm);
   }
   const volumes = [...byPosition.values()]
     .filter((v) => !v.language || v.language === "english")
-    .sort((a, b) => a._sort - b._sort || a.position - b.position)
+    .sort((a, b) => a._sort - b._sort || (a.position ?? 0) - (b.position ?? 0))
     .map(({ _sort, ...v }) => v);
   // The series product often lacks a title; fall back to what the volumes say.
   const fallbackTitle = volumes

@@ -140,7 +140,7 @@ export default function SeriesModal({ series, recommenders = [], allTags = [], l
             <ul className="mb-2 space-y-0.5 text-sm">
               {missing.map((v) => (
                 <li key={v[config.series.volumeKey]} className="text-zinc-600 dark:text-zinc-300">
-                  <span className="text-xs text-zinc-500 dark:text-zinc-400">#{v.position}</span> {v.title}
+                  {v.position != null && <span className="text-xs text-zinc-500 dark:text-zinc-400">#{v.position}</span>} {v.title}
                 </li>
               ))}
             </ul>

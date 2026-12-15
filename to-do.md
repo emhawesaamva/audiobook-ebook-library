@@ -109,6 +109,12 @@ time credit is intentionally exhausted.
     prompt) has no callers since paste import moved to `identifyBookList`.
   - AudioLib's series numbers come from Audible's `sort` value, not the book's
     number in the series, so they can be off (e.g. novellas, omnibuses).
+    **Researched 2026-12-15:** the lookup already used `sequence` since #52
+    (2026-12-13). Em's library checked against Audible: 145/149 numbered volumes
+    match; The Captive's War (Livesuit 2→1.5, The Faith of Beasts 3→2) fixed in
+    the data with Em's OK; Threshold Universe is unnumbered on Audible and blank
+    here too. Remaining fallback (unnumbered volumes got their list place as a
+    number) fixed in `backlog/series-no-number`.
   - `/v1/messages` (the AI proxy) is unauthenticated, as `/api/metadata` is —
     anyone who finds it can spend the Anthropic budget. Require a Supabase
     session or rate-limit by IP.
