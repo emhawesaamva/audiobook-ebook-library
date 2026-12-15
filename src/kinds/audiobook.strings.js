@@ -61,8 +61,8 @@ export default {
   // ---- import guides ----
   // One step per line.
   "guides.store.steps": "Install the free <strong>Audible Library Extractor</strong> extension for Chrome or Edge.\nLog in to audible.com and navigate to your library.\nClick the <strong>Audible Library Extractor</strong> button below the search input.\nChoose what to extract, then click the blue button to start.\nWhen finished, open the gallery menu (top right) → <strong>Extension tools → Export CSV → Raw data</strong>.\nReturn here, click Import, and select that file.",
-  "guides.libby.format": "Choose <strong>Spreadsheet</strong> to download a CSV file.",
-  "guides.libby.note": "Only audiobook activity is imported — ebooks and magazines are skipped automatically.",
+  "guides.libby.format": "Choose <strong>Data</strong> to download a JSON file — it's the only export that says which loans were audiobooks.",
+  "guides.libby.note": "Only audiobook loans are imported from the Data (JSON) export. Libby's spreadsheet doesn't say which loans were audiobooks, so loans of other formats come in too — untick them in the preview.",
 
   // ---- stats ----
   "stats.titleYour": "Your year in audiobooks",
