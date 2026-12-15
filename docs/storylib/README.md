@@ -5,7 +5,7 @@ codebase and database. Everything written about it lives in this folder.
 
 **Start here:** `HANDOFF-storylib.md` — where things stand, how releases are
 merged and checked, and the rules for working on it. What is left to do is in
-`docs/to-do.md` section 0.
+`docs/to-do.md` ("Open work" at the top is the only list of unfinished work).
 
 | File | What it is |
 |---|---|

@@ -1,37 +1,40 @@
 # To-do
 
-Last reviewed: 2026-12-14.
+**This file's first section is the only list of unfinished work.** Everything
+below it is history and notes; nothing there is open.
 
 ---
 
-## 0. StoryLib status (updated 2026-12-15)
+## Open work (updated 2026-12-15)
 
-All StoryLib documentation is in `docs/storylib/` (index: `docs/storylib/README.md`).
-How the work is run (merging, smoke checks, R8 steps, environment): `docs/storylib/HANDOFF-storylib.md`.
-The plan is `docs/storylib/PLAN-ebooks-addition.md`; parity and Definition of Done status are
-in `docs/storylib/parity-checklist.md`. Released to production: R0–R8. Em decided on
-2026-12-15 to ship everything left at once: R9-01 launch (#73), R9-02 (#72,
-no 14-day wait) and the backlog drafts #76–#78, in one release PR
-(`release/storylib-launch`).
+All StoryLib documentation is in `docs/storylib/` (index: `docs/storylib/README.md`;
+runbook: `docs/storylib/HANDOFF-storylib.md`). Released to production: R0–R8.
+Em decided on 2026-12-15 to ship everything left at once: R9-01 launch (#73),
+R9-02 (#72, no 14-day wait) and the backlog drafts #76–#78, in release PR #80.
 
 ### Waiting on Em
 - [ ] After the release is live: submit `storylib.io/sitemap.xml` in Google
       Search Console (F-08).
-- [x] Open Library contact email (F-11): the User-Agent already names
-      hello@storylib.io; nothing needed.
+- [ ] With that: paste the agent's one-line prompt into browser Claude to read
+      OverDrive's language-filter URL (overdrive.com blocks automated requests).
 
 ### Agent, in order
-1. Merge the release PR when green. If invariance flags the MCP dialog's
+1. Merge release #80 when green. If invariance flags the MCP dialog's
    "21 tools" copy (#77), check that it is the only difference and move
    `ebooks-baseline` in a PR that says so (plan R0-01 note).
 2. After the production deploy: apply `20261228000000_profiles_kind_no_default.sql`
    to production, confirm an insert without `kind` is refused, and smoke-check
    both hosts (storylib.io must no longer send noindex).
-3. Finish the Definition of Done table (DOD-6 after a week of runtime errors,
-   DOD-9 once the default is dropped).
-4. Merge #81 (backlog batch 2: series numbers, header availability, Libby
-   guide, drawer e2e, StoryLib docs moved to `docs/storylib/`).
-5. **Branch and worktree cleanup** (Em: "document this as an item we need
+3. Merge #81 (backlog batch 2: series numbers, header availability, Libby
+   guide, drawer e2e, docs under `docs/`) and smoke-check.
+4. Lazy-load the Admin tab and the import pipeline, to cut the app file further
+   (bundle-size follow-up to #78).
+5. Fix `libbySearchUrl`'s no-library fallback with OverDrive's language filter,
+   once Em's browser check gives the URL format.
+6. Finish the Definition of Done table: DOD-9 once the default is dropped;
+   **DOD-6 on or after 2026-12-22** (compare a week of production runtime errors
+   with the clean 2026-12-07 → 12-14 baseline).
+7. **Branch and worktree cleanup** (Em: "document this as an item we need
    to do", 2026-12-15 — do it once #80 and #81 have merged, not before):
    - GitHub: delete every branch whose PR is merged or closed (22 on
      2026-12-15, plus #72/#73/#76–#81's once merged). GitHub can restore a
@@ -42,9 +45,14 @@ no 14-day wait) and the backlog drafts #76–#78, in one release PR
      checkout from `storylib/r1-brand-theme` to `master`, prune local branches
      (`git fetch --prune`, then delete those already merged), and finally
      remove the `AudioLib-io-r5` worktree.
-6. After Em submits the sitemap: one browser check of OverDrive's language
-   filter (overdrive.com blocks automated requests), then fix `libbySearchUrl`'s
-   fallback.
+
+When an item is finished, move it to "Done" below with the date.
+
+***
+
+# History and notes (nothing open below this line)
+
+## StoryLib log
 
 ### Done
 - R8 merged; storylib.io moved to production by Em; both hosts pass
@@ -139,7 +147,7 @@ is unit-tested; it will only be seen live when credit actually runs out.
 
 ## 2. Smaller items
 
-- **Found during R9-04 (2026-12-14), not fixed — each changes AudioLib, so after R9:**
+- **Found during R9-04 (2026-12-14) — all handled (#77, #76, #81):**
   - `McpTokens.jsx` tells people "Claude should list 20 tools"; the server has 21.
     **Fixed in draft PR `backlog/small-fixes`.**
   - `identifyBook` in `src/lib/ai.js` (and both kinds' `identifyBookSystem`
@@ -166,7 +174,7 @@ is unit-tested; it will only be seen live when credit actually runs out.
 - **Bundle size.** The production build emits a >500KB chunk warning. **Draft PR
   `backlog/bundle-split`:** React and Supabase in their own long-cached files
   (app 305 kB, React 143 kB, Supabase 211 kB); warning gone. Lazy-loading Admin
-  and the import pipeline would cut the app file further, later.
+  and the import pipeline: see Open work, Agent step 4.
 
 - **E2E coverage — done:** `up-next-drawer-hover-and-pin` covers hover, pin,
   Escape and click-away; `admin-tab` already covered Admin. OAuth and
@@ -174,5 +182,5 @@ is unit-tested; it will only be seen live when credit actually runs out.
 
 - **`libbySearchUrl`'s no-library fallback** points at `overdrive.com/search` with
   no language filter, while every other Libby link is pinned to `language-en`.
-  Not fixed: overdrive.com refuses automated requests (403), so the right
-  filter parameter can't be checked from here; someone in a browser must find it.
+  overdrive.com refuses automated requests (403): see Open work (Em's browser
+  check, then Agent step 5).

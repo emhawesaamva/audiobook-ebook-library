@@ -5,7 +5,7 @@ README at the repo root.
 
 | File | What it is |
 |---|---|
-| `to-do.md` | The live to-do list. Section 0 is StoryLib's status and what is waiting on whom |
+| `to-do.md` | The only list of unfinished work ("Open work", at the top), then history and the decision log |
 | `storylib/` | Everything about StoryLib, the ebook edition: spec, runbook, parity checklist, research. Start with `storylib/README.md` |
 | `TESTING.md` | Every test suite and how to run it, including the AudioLib invariance check |
 | `DESIGN-mcp-server.md` | Design of the MCP server that connects Claude to a library |

@@ -2,7 +2,7 @@
 
 > **Later decisions.** Em's decisions made after this plan was written — some
 > of which change it (RA-1 reversed, F-06 skipped, R9-02's 14-day wait waived,
-> launch on 2026-12-15) — are logged in `docs/to-do.md` section 0,
+> launch on 2026-12-15) — are logged in `docs/to-do.md`, "StoryLib log" →
 > "Decisions". Where they differ, the decision log wins.
 
 **Status:** final plan, self-reviewed 2026-12-06, then revised the same day with
