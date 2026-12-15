@@ -15,6 +15,7 @@ import { useKind } from "../kinds/KindContext.jsx";
 
 // Shown when the user clicks a Libby badge without a library code configured.
 function LibbySetupDialog({ book, onSave, onClose }) {
+  const { config } = useKind();
   const [code, setCode] = useState("");
   return (
     <Dialog title="Connect your Libby library" onClose={onClose}>
@@ -41,7 +42,7 @@ function LibbySetupDialog({ book, onSave, onClose }) {
           Save & check availability
         </button>
         <a
-          href={libbySearchUrl(book)} target="_blank" rel="noopener noreferrer"
+          href={libbySearchUrl(book, null, config.libby.searchSegment)} target="_blank" rel="noopener noreferrer"
           onClick={onClose} className={btnSecondary}
         >
           Skip — just search

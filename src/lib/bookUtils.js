@@ -127,12 +127,17 @@ export function audibleSearchUrl(book, affiliateTag = null) {
 
 // Libby search deep link. With a library code (the slug from the user's
 // libbyapp.com URL, e.g. "lapl") it searches their library directly;
-// otherwise it falls back to OverDrive's universal catalog search.
+// otherwise it falls back to OverDrive's universal catalog search, filtered to
+// English like the Libby link. Audiobook searches also filter by format
+// (parameters read from overdrive.com by Em, 2026-12-15). Ebook searches stay
+// language-only: OverDrive's ebook format value hasn't been checked.
 export function libbySearchUrl(book, libraryKey, segment = kindConfig("audiobook").libby.searchSegment) {
   const q = encodeURIComponent(`${book.title} ${book.author ?? ""}`.trim());
-  return libraryKey
-    ? `https://libbyapp.com/search/${encodeURIComponent(libraryKey)}/search/scope-auto/${segment}/query-${q}/language-en/page-1`
-    : `https://www.overdrive.com/search?q=${q}`;
+  if (libraryKey) {
+    return `https://libbyapp.com/search/${encodeURIComponent(libraryKey)}/search/scope-auto/${segment}/query-${q}/language-en/page-1`;
+  }
+  const format = segment === "audiobooks" ? "&f-formatClassification=Audiobook" : "";
+  return `https://www.overdrive.com/search?q=${q}&f-languages=en${format}`;
 }
 
 // ---- library holds ----

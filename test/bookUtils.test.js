@@ -156,7 +156,7 @@ test("libbySearchUrl targets a specific library when given a key, else OverDrive
     libbySearchUrl(book, "lapl"),
     "https://libbyapp.com/search/lapl/search/scope-auto/audiobooks/query-Dune%20Frank%20Herbert/language-en/page-1"
   );
-  assert.equal(libbySearchUrl(book, null), "https://www.overdrive.com/search?q=Dune%20Frank%20Herbert");
+  assert.equal(libbySearchUrl(book, null), "https://www.overdrive.com/search?q=Dune%20Frank%20Herbert&f-languages=en&f-formatClassification=Audiobook");
 });
 
 test("goodreadsSearchUrl prefers a stored URL over building a search link", () => {
@@ -340,5 +340,8 @@ test("P-50 libbySearchUrl", () => {
   // Spike item 4: Libby silently ignores "ebooks"; "books" is the ebook segment.
   assert.equal(libbySearchUrl(book, "lapl", kindConfig("ebook").libby.searchSegment),
     "https://libbyapp.com/search/lapl/search/scope-auto/books/query-Piranesi%20Susanna%20Clarke/language-en/page-1");
-  assert.equal(libbySearchUrl(book, null), "https://www.overdrive.com/search?q=Piranesi%20Susanna%20Clarke");
+  assert.equal(libbySearchUrl(book, null), "https://www.overdrive.com/search?q=Piranesi%20Susanna%20Clarke&f-languages=en&f-formatClassification=Audiobook");
+  // Ebook fallback: English only, no audiobook format filter.
+  assert.equal(libbySearchUrl(book, null, kindConfig("ebook").libby.searchSegment),
+    "https://www.overdrive.com/search?q=Piranesi%20Susanna%20Clarke&f-languages=en");
 });

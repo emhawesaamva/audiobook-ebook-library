@@ -13,17 +13,26 @@ Em decided on 2026-12-15 to ship everything left at once: R9-01 launch (#73),
 R9-02 (#72, no 14-day wait) and the backlog drafts #76–#78, in release PR #80.
 
 ### Waiting on Em
-- [ ] Submit `storylib.io/sitemap.xml` in Google Search Console (F-08). The
-      release is live, so this can be done now.
-- [ ] With that: paste the agent's one-line prompt into browser Claude to read
-      OverDrive's language-filter URL (overdrive.com blocks automated requests).
+- [ ] On or after 2026-12-17: check storylib.io → Sitemaps in Search Console.
+      On 2026-12-15 it said "Couldn't fetch" (normal for a property added that
+      day; the file serves exactly like audiolib.io's, which shows Success).
+      If it still fails, resubmit, or ask the agent to look again.
 
 ### Agent, in order
-1. Fix `libbySearchUrl`'s no-library fallback (`src/lib/bookUtils.js`) with
-   OverDrive's language filter, once Em's browser check gives the URL format.
+1. Merge `fix/libby-fallback-filters` (OverDrive fallback filtered to English,
+   plus Audiobook format for audiobooks; StoryLib's Holds tab, hold dialog
+   and "Skip — just search" now search ebooks, not audiobooks).
 2. **DOD-6 on or after 2026-12-22**: compare a week of production runtime
    errors with the clean 2026-12-07 → 12-14 baseline, then mark DOD-6 in
    `docs/storylib/parity-checklist.md`.
+
+### Keep in mind
+- Search Console verifies **both** audiolib.io and storylib.io (URL-prefix
+  properties) through the Google Analytics tag `G-W3JSW9P0NV` in
+  `audiolib.html` and `storylib.html`. Removing it drops the verification;
+  `test/analytics-tag.test.js` fails if either page loses it.
+- `hello@storylib.io` is a forward-only address at DreamHost (set up by Em,
+  2026-12-14).
 
 When an item is finished, move it to "Done" below with the date.
 
@@ -34,6 +43,10 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-15: Em, in the browser: storylib.io and audiolib.io added to Search
+  Console (verified through Google Analytics) and both sitemaps submitted
+  (F-08); audiolib.io Success, storylib.io pending. OverDrive filter
+  parameters read: `f-languages=en`, `f-formatClassification=Audiobook`.
 - 2026-12-15: #81 merged (series numbers, header availability, Libby guide,
   drawer e2e, lazy loading, docs folder). Invariance passed without moving
   `ebooks-baseline`. Production: `verify-hosts.mjs` 13/13 on audiolib.io, all

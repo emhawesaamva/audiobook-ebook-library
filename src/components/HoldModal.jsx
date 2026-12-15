@@ -96,7 +96,7 @@ export default function HoldModal({ book, editing = false, chosen = false, sugge
       </p>
       {chosen && !editing && (
         <a
-          href={libbySearchUrl(book, libbyKey)}
+          href={libbySearchUrl(book, libbyKey, config.libby.searchSegment)}
           target="_blank"
           rel="noopener noreferrer"
           className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-700 underline underline-offset-2 hover:no-underline dark:text-accent-400"
