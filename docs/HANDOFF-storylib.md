@@ -17,14 +17,14 @@ and who owns it is in `to-do.md` section 0; **why** is in
 | Em's decisions (RA-1, Kindle guide, this file, to-do) | #74 | in production |
 | F-06 branching auth email templates | #75 | merged; **not applied** (Em skipped, see below) |
 | F-07 fresh Google sign-in on storylib.io | — | passed 2026-12-14 |
-| R9-01 launch (remove noindex) | #73 | draft on master; **Em decides when** |
-| R9-02 drop `profiles.kind` default | #72 | draft on master; **not before 2026-12-28** |
-| Backlog: AI proxy requires sign-in | #76 | draft; merge after #72 |
-| Backlog: tool count copy, drop `identifyBook`, page Admin counts | #77 | draft; merge after #72; may need `ebooks-baseline` moved |
-| Backlog: split React/Supabase chunks | #78 | draft; merge after #72 |
+| R9-01 launch (remove noindex) | #73 | in release PR (Em: launch now, 2026-12-15) |
+| R9-02 drop `profiles.kind` default | #72 | in release PR (Em: no need to wait); migration applied after deploy |
+| Backlog: AI proxy requires sign-in | #76 | in release PR |
+| Backlog: tool count copy, drop `identifyBook`, page Admin counts | #77 | in release PR; may need `ebooks-baseline` moved |
+| Backlog: split React/Supabase chunks | #78 | in release PR |
 
-The backlog drafts each edit `to-do.md` §2, so merge them one at a time and
-resolve that file as you go.
+The release PR `release/storylib-launch` merges all of these (and #79) so
+they share one CI run; merging it marks each source PR merged.
 
 ## Merging
 

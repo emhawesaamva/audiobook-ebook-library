@@ -4,27 +4,30 @@ Last reviewed: 2026-12-14.
 
 ---
 
-## 0. StoryLib status (updated 2026-12-14)
+## 0. StoryLib status (updated 2026-12-15)
 
 How the work is run (merging, smoke checks, R8 steps, environment): `docs/HANDOFF-storylib.md`.
 The plan is `PLAN-ebooks-addition.md`; parity and Definition of Done status are
-in `docs/parity-checklist.md`. Released to production: R0–R8 (storylib.io live
-on production 2026-12-14, still noindex until #73).
+in `docs/parity-checklist.md`. Released to production: R0–R8. Em decided on
+2026-12-15 to ship everything left at once: R9-01 launch (#73), R9-02 (#72,
+no 14-day wait) and the backlog drafts #76–#78, in one release PR
+(`release/storylib-launch`).
 
 ### Waiting on Em
-- [ ] **Decide when StoryLib launches publicly**: merge #73 (removes noindex),
-      then submit `storylib.io/sitemap.xml` in Google Search Console (F-08).
+- [ ] After the release is live: submit `storylib.io/sitemap.xml` in Google
+      Search Console (F-08).
 - [ ] *(Optional, only if needed)* A role contact email for Open Library (F-11).
 
 ### Agent, in order
-1. Merge #75 (F-06 templates kept for later, docs) when green.
-2. **On or after 2026-12-28:** merge #72 (R9-02, drop the `profiles.kind`
-   default) and apply its migration to production.
-3. R9-03: finish the Definition of Done table in the parity checklist.
-4. Then section 2's items (AudioLib changes held back until R9).
-   Drafts are opened now and merged after #72: `backlog/ai-proxy-auth` (#76),
-   `backlog/small-fixes`. AudioLib-visible changes then need the
-   `ebooks-baseline` tag moved, in a PR that says so (plan R0-01 note).
+1. Merge the release PR when green. If invariance flags the MCP dialog's
+   "21 tools" copy (#77), check that it is the only difference and move
+   `ebooks-baseline` in a PR that says so (plan R0-01 note).
+2. After the production deploy: apply `20261228000000_profiles_kind_no_default.sql`
+   to production, confirm an insert without `kind` is refused, and smoke-check
+   both hosts (storylib.io must no longer send noindex).
+3. Finish the Definition of Done table (DOD-6 after a week of runtime errors,
+   DOD-9 once the default is dropped).
+4. Remaining section 2 items.
 
 ### Done
 - R8 merged; storylib.io moved to production by Em; both hosts pass
