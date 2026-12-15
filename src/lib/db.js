@@ -26,12 +26,12 @@ export async function listProfiles(accountId) {
   return data;
 }
 
-// kind is the brand's (brand.defaultKind). An audiobook library leaves it to
-// the column default, so AudioLib's insert is the same one it always sent.
+// kind is the brand's (brand.defaultKind). It is always sent: the column has
+// no default since R9-02, so an insert without it fails.
 export async function createProfile(name, ageGroup = "adult", kind = "audiobook") {
   const { data, error } = await supabase
     .from("profiles")
-    .insert({ name, age_group: ageGroup, ...(kind !== "audiobook" ? { kind } : {}) })
+    .insert({ name, age_group: ageGroup, kind })
     .select()
     .single();
   throwOn(error);

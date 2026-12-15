@@ -808,7 +808,7 @@ try {
     const user = await findUserByEmail(EMAIL);
     const libs = await rest("profiles?select=id,name", {
       method: "POST", headers: { Prefer: "return=representation" },
-      body: ["Switch A", "Switch B", "Switch C"].map((name, i) => ({ account_id: user.id, name, sort_order: 90 + i, ...(KIND.kind !== "audiobook" ? { kind: KIND.kind } : {}) })),
+      body: ["Switch A", "Switch B", "Switch C"].map((name, i) => ({ account_id: user.id, name, sort_order: 90 + i, kind: KIND.kind })),
     });
     const id = Object.fromEntries(libs.map((l) => [l.name, l.id]));
     const marker = { "Switch A": "Marker Alpha Book", "Switch B": "Marker Bravo Book", "Switch C": "Marker Charlie Book" };
@@ -1151,7 +1151,7 @@ try {
   });
 
   await step("library-delete", async () => {
-    await service.rest("profiles", { method: "POST", body: { account_id: await me(), name: "Doomed Shelf", ...(KIND.kind !== "audiobook" ? { kind: KIND.kind } : {}) } });
+    await service.rest("profiles", { method: "POST", body: { account_id: await me(), name: "Doomed Shelf", kind: KIND.kind } });
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: "Doomed Shelf" }).click();
     await openSettings();

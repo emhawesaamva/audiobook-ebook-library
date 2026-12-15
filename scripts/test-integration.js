@@ -76,7 +76,7 @@ const acctAfter = await a.rest(`accounts?select=is_admin&id=eq.${a.userId}`);
 check("A cannot self-promote to admin", acctAfter.data?.[0]?.is_admin === false, `patch status ${promote.status}`);
 
 // 4. Profile creation (account_id defaults to auth.uid())
-const profA = await a.rest("profiles", { method: "POST", body: { name: "Test Library" } });
+const profA = await a.rest("profiles", { method: "POST", body: { name: "Test Library", kind: "audiobook" } });
 check("A creates a profile", profA.status === 201 && profA.data?.[0]?.account_id === a.userId);
 const profileId = profA.data?.[0]?.id;
 
@@ -145,7 +145,7 @@ const mintToken = () => {
 // not be able to cross.
 const p2 = await a.rest("profiles", {
   method: "POST", headers: { Prefer: "return=representation" },
-  body: { account_id: a.userId, name: "Second Library" },
+  body: { account_id: a.userId, name: "Second Library", kind: "audiobook" },
 });
 const profile2Id = p2.data?.[0]?.id;
 check("A can create a second library", !!profile2Id, `status ${p2.status}`);
@@ -273,7 +273,7 @@ mcpServer.close();
 
   // P-112: library name unique per kind
   const mk = (kind) => a.rest("profiles", { method: "POST", body: { name: "My Library", ...(kind ? { kind } : {}) } });
-  const audio1 = await mk();
+  const audio1 = await mk("audiobook");
   const ebook1 = await mk("ebook");
   const ebook2 = await mk("ebook");
   check("library name unique per kind", audio1.status === 201 && ebook1.status === 201 && ebook2.status === 409,
@@ -282,6 +282,10 @@ mcpServer.close();
     /profiles_account_id_name_key/.test(ebook2.data?.message ?? ""), ebook2.data?.message);
   const badKind = await a.rest("profiles", { method: "POST", body: { name: "Vinyl", kind: "vinyl" } });
   check("an unknown kind is refused", badKind.status >= 400, `status ${badKind.status}`);
+  // R9-02: the default is gone, so a forgotten kind fails instead of quietly
+  // becoming an audiobook library.
+  const noKind = await mk();
+  check("a profile insert without kind is refused (R9-02)", noKind.status >= 400, `status ${noKind.status}`);
 
   // P-33: feedback brand. Users may insert feedback but not read it, so the
   // insert asks for nothing back (as ContactModal's does; asking for the row
