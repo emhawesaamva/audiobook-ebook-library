@@ -8,34 +8,28 @@ below it is history and notes; nothing there is open.
 ## Open work (updated 2026-12-15)
 
 All StoryLib documentation is in `docs/storylib/` (index: `docs/storylib/README.md`;
-runbook: `docs/storylib/HANDOFF-storylib.md`). Released to production: R0–R8.
+runbook: `docs/storylib/HANDOFF-storylib.md`). Released to production: R0–R9 (2026-12-15).
 Em decided on 2026-12-15 to ship everything left at once: R9-01 launch (#73),
 R9-02 (#72, no 14-day wait) and the backlog drafts #76–#78, in release PR #80.
 
 ### Waiting on Em
-- [ ] After the release is live: submit `storylib.io/sitemap.xml` in Google
-      Search Console (F-08).
+- [ ] Submit `storylib.io/sitemap.xml` in Google Search Console (F-08). The
+      release is live, so this can be done now.
 - [ ] With that: paste the agent's one-line prompt into browser Claude to read
       OverDrive's language-filter URL (overdrive.com blocks automated requests).
 
 ### Agent, in order
-1. Merge release #80 when green. If invariance flags the MCP dialog's
-   "21 tools" copy (#77), check that it is the only difference and move
-   `ebooks-baseline` in a PR that says so (plan R0-01 note).
-2. After the production deploy: apply `20261228000000_profiles_kind_no_default.sql`
-   to production, confirm an insert without `kind` is refused, and smoke-check
-   both hosts (storylib.io must no longer send noindex).
-3. Merge #81 (backlog batch 2: series numbers, header availability, Libby
-   guide, drawer e2e, docs under `docs/`) and smoke-check.
-4. ~~Lazy-load the Admin tab and the import pipeline~~ — done in #81: Admin,
-   Settings and the onboarding wizard (which carry the import pipeline) load on
-   first use; app file 305 → 253 kB. e2e 68/68 on both brands.
-5. Fix `libbySearchUrl`'s no-library fallback with OverDrive's language filter,
+1. Merge #81 (backlog batch 2: series numbers, header availability, Libby
+   guide, drawer e2e, lazy loading, docs under `docs/`) and smoke-check. If
+   invariance flags the intended AudioLib changes (series header badge, Libby
+   guide copy, "#" hidden when a volume has no number, MCP "21 tools" copy),
+   check those are the only differences and move `ebooks-baseline` in a PR
+   that says so (plan R0-01 note).
+2. Fix `libbySearchUrl`'s no-library fallback with OverDrive's language filter,
    once Em's browser check gives the URL format.
-6. Finish the Definition of Done table: DOD-9 once the default is dropped;
-   **DOD-6 on or after 2026-12-22** (compare a week of production runtime errors
-   with the clean 2026-12-07 → 12-14 baseline).
-7. **Branch and worktree cleanup** (Em: "document this as an item we need
+3. **DOD-6 on or after 2026-12-22**: compare a week of production runtime
+   errors with the clean 2026-12-07 → 12-14 baseline.
+4. **Branch and worktree cleanup** (Em: "document this as an item we need
    to do", 2026-12-15 — do it once #80 and #81 have merged, not before):
    - GitHub: delete every branch whose PR is merged or closed (22 on
      2026-12-15, plus #72/#73/#76–#81's once merged). GitHub can restore a
@@ -56,6 +50,13 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-15: release #80 merged (R9-01 launch #73, R9-02 #72, #76–#78,
+  #79's docs). Production deploy green; `verify-hosts.mjs` 13/13 on audiolib.io
+  and all StoryLib checks on storylib.io; storylib.io no longer sends noindex;
+  `/api/mcp` → 401 with the right realm on both hosts; `/v1/messages` without a
+  session → 401.
+- 2026-12-15: R9-02 applied to production (DOD-9 done; see parity checklist).
+- 2026-12-15: lazy loading of Admin, Settings and the onboarding wizard (#81).
 - R8 merged; storylib.io moved to production by Em; both hosts pass
   `verify-hosts.mjs`, storylib.io `/api/mcp` → 401 realm storylib.io (2026-12-14).
 - #74 merged; audiolib.io matches the updated route baseline 13/13.
