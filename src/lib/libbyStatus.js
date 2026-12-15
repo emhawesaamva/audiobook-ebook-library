@@ -80,11 +80,40 @@ export function booksNeedingLibbyCheck(books, { now = Date.now(), limit = Infini
 // Days rather than weeks under a fortnight, because "3 days" and "13 days" are
 // different decisions; beyond that weeks read better.
 export function libbyBadge(book, t = kindT()) {
+  if (book?.is_series) return seriesLibbyBadge(book, t);
+  return volumeLibbyBadge(book, t);
+}
+
+// A series header has no availability of its own, so it sums up the volumes
+// you are still deciding on (the ones that would show a badge themselves):
+//   any available  → "Libby · 2 of 3 available" (the count when there are several)
+//   else any hold  → "Libby on hold"
+//   else any wait  → the shortest wait
+//   else           → all absent: the store-only label
+// Nothing when no volume has a badge.
+export function seriesLibbyBadge(header, t = kindT()) {
+  const vols = (header?.books ?? []).map((v) => ({ v, badge: volumeLibbyBadge(v, t) })).filter((x) => x.badge);
+  if (!vols.length) return null;
+  const available = vols.filter((x) => x.badge.tone === "available").length;
+  if (available) {
+    return { tone: "available", base: "Libby", wait: vols.length > 1 ? `${available} of ${vols.length} available` : null };
+  }
+  if (vols.some((x) => x.badge.tone === "hold")) return { tone: "hold", base: "Libby on hold", wait: null };
+  const waits = vols.filter((x) => x.badge.tone === "wait");
+  if (waits.length) {
+    const known = waits.filter((x) => x.v.libby_wait_days != null);
+    const pick = known.length ? known.reduce((a, b) => (b.v.libby_wait_days < a.v.libby_wait_days ? b : a)) : waits[0];
+    return pick.badge;
+  }
+  return { tone: "absent", base: t("libby.absent"), wait: null };
+}
+
+function volumeLibbyBadge(book, t) {
   // Same gate as the lookup itself: borrowing is only a live question for books
   // you are still deciding on. Once one is being listened to, finished or
   // abandoned, whatever we last cached about it says nothing worth showing —
   // including a leftover hold, which borrowing has already resolved. Series
-  // headers are never looked up either; availability belongs to each volume.
+  // headers go through seriesLibbyBadge: availability belongs to each volume.
   if (!book || book.is_series) return null;
   if (!LIBBY_TRACKED_STATUSES.includes(book.status)) return null;
   // A recorded hold outranks whatever the catalogue says: you have already
