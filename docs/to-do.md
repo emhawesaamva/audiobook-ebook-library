@@ -27,6 +27,9 @@ R9-02 (#72, no 14-day wait) and the backlog drafts #76–#78, in release PR #80.
    `docs/storylib/parity-checklist.md`.
 
 ### Keep in mind
+- The GitHub repository was renamed on 2026-12-15 from `audiobook-library`
+  to `emhawesaamva/audiobook-ebook-library` (Em's choice). GitHub redirects the
+  old name; the local `origin` remote points at the new one.
 - Search Console verifies **both** audiolib.io and storylib.io (URL-prefix
   properties) through the Google Analytics tag `G-W3JSW9P0NV` in
   `audiolib.html` and `storylib.html`. Removing it drops the verification;
