@@ -33,7 +33,7 @@ const force = argv.includes("--force");
 const dryRun = argv.includes("--dry-run");
 const message = argv.find((a) => !a.startsWith("--"));
 
-const APP_URL = (readFileSync(resolve(root, "docs", "docs/APP_URL.md"), "utf8").match(/https:\/\/\S+/) ?? [])[0];
+const APP_URL = (readFileSync(resolve(root, "docs", "APP_URL.md"), "utf8").match(/https:\/\/\S+/) ?? [])[0];
 
 // Anything here changes behaviour the two-second pre-flight cannot see.
 const NEVER_MINOR = [
