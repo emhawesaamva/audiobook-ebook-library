@@ -1,5 +1,10 @@
 # Adding ebooks: StoryLib at parity with AudioLib
 
+> **Later decisions.** Em's decisions made after this plan was written — some
+> of which change it (RA-1 reversed, F-06 skipped, R9-02's 14-day wait waived,
+> launch on 2026-12-15) — are logged in `docs/to-do.md` section 0,
+> "Decisions". Where they differ, the decision log wins.
+
 **Status:** final plan, self-reviewed 2026-12-06, then revised the same day with
 the R4 spike results (`docs/storylib/ebook-sources-spike.md`) and an independent review
 (`docs/storylib/plan-review-2026-12.md`). Every finding from both is applied; see Part G,

@@ -77,6 +77,19 @@ no 14-day wait) and the backlog drafts #76–#78, in one release PR
 - Preview-deployment sign-in: not wanted (previews share the production
   database).
 
+### Decisions (Em, 2026-12-15)
+- R9-02 (drop the `profiles.kind` default): no 14-day wait; ship now.
+- R9-01 launch: go now — storylib.io opens to search engines.
+- Backlog fixes #76–#78: ship now, in the same release (#80), not after R9.
+- Data check of the Em library: nothing lost during development (all 301
+  entries matched the 2026-12-04 snapshot field by field). Children of Strife
+  leaving Up Next was Em's own edit — leave it.
+- Series numbers: correct The Captive's War in the Em library (Livesuit 1.5,
+  The Faith of Beasts 2) — done.
+- Documentation: all of it under `docs/`, StoryLib's under `docs/storylib/`.
+- Branch and worktree cleanup: record it as a task (Agent step 5), don't do it
+  yet.
+
 ***
 
 ## 0.5 MCP / live-site bug triage (2026-12-13)
