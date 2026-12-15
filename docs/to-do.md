@@ -19,27 +19,11 @@ R9-02 (#72, no 14-day wait) and the backlog drafts #76–#78, in release PR #80.
       OverDrive's language-filter URL (overdrive.com blocks automated requests).
 
 ### Agent, in order
-1. Merge #81 (backlog batch 2: series numbers, header availability, Libby
-   guide, drawer e2e, lazy loading, docs under `docs/`) and smoke-check. If
-   invariance flags the intended AudioLib changes (series header badge, Libby
-   guide copy, "#" hidden when a volume has no number, MCP "21 tools" copy),
-   check those are the only differences and move `ebooks-baseline` in a PR
-   that says so (plan R0-01 note).
-2. Fix `libbySearchUrl`'s no-library fallback with OverDrive's language filter,
-   once Em's browser check gives the URL format.
-3. **DOD-6 on or after 2026-12-22**: compare a week of production runtime
-   errors with the clean 2026-12-07 → 12-14 baseline.
-4. **Branch and worktree cleanup** (Em: "document this as an item we need
-   to do", 2026-12-15 — do it once #80 and #81 have merged, not before):
-   - GitHub: delete every branch whose PR is merged or closed (22 on
-     2026-12-15, plus #72/#73/#76–#81's once merged). GitHub can restore a
-     deleted PR branch from the PR page.
-   - This computer: remove the idle worktrees `AudioLib-io-int`, `-r2`, `-r3`,
-     `-r5m` (all clean on 2026-12-15; check `git status` again first), stop the
-     leftover dev server on :5173 (from `-r5m`), switch the main `AudioLib-io`
-     checkout from `storylib/r1-brand-theme` to `master`, prune local branches
-     (`git fetch --prune`, then delete those already merged), and finally
-     remove the `AudioLib-io-r5` worktree.
+1. Fix `libbySearchUrl`'s no-library fallback (`src/lib/bookUtils.js`) with
+   OverDrive's language filter, once Em's browser check gives the URL format.
+2. **DOD-6 on or after 2026-12-22**: compare a week of production runtime
+   errors with the clean 2026-12-07 → 12-14 baseline, then mark DOD-6 in
+   `docs/storylib/parity-checklist.md`.
 
 When an item is finished, move it to "Done" below with the date.
 
@@ -50,6 +34,15 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-15: #81 merged (series numbers, header availability, Libby guide,
+  drawer e2e, lazy loading, docs folder). Invariance passed without moving
+  `ebooks-baseline`. Production: `verify-hosts.mjs` 13/13 on audiolib.io, all
+  StoryLib checks on storylib.io, app file 252 kB with the lazy parts served.
+- 2026-12-15: branch and worktree cleanup. GitHub has only `master`; 29
+  merged or closed branches deleted. The ones closed without merging, plus
+  three local `scratch/` branches, are kept as `archive/<branch>` tags.
+  Worktrees `-int`, `-r2`, `-r3`, `-r5m` and `-r5` removed, the :5173 dev
+  server stopped, and the main `AudioLib-io` folder is on `master`.
 - 2026-12-15: release #80 merged (R9-01 launch #73, R9-02 #72, #76–#78,
   #79's docs). Production deploy green; `verify-hosts.mjs` 13/13 on audiolib.io
   and all StoryLib checks on storylib.io; storylib.io no longer sends noindex;
