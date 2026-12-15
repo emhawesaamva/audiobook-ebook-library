@@ -21,7 +21,8 @@ on production 2026-12-14, still noindex until #73).
 2. **On or after 2026-12-28:** merge #72 (R9-02, drop the `profiles.kind`
    default) and apply its migration to production.
 3. R9-03: finish the Definition of Done table in the parity checklist.
-4. Then section 2's items (AudioLib changes held back until R9).
+4. Then section 2's items (AudioLib changes held back until R9). Drafts are
+   opened now and merged after #72: `backlog/ai-proxy-auth`.
 
 ### Done
 - R8 merged; storylib.io moved to production by Em; both hosts pass
@@ -110,8 +111,8 @@ time credit is intentionally exhausted.
   - AudioLib's series numbers come from Audible's `sort` value, not the book's
     number in the series, so they can be off (e.g. novellas, omnibuses).
   - `/v1/messages` (the AI proxy) is unauthenticated, as `/api/metadata` is —
-    anyone who finds it can spend the Anthropic budget. Require a Supabase
-    session or rate-limit by IP.
+    anyone who finds it can spend the Anthropic budget. **Draft PR
+    `backlog/ai-proxy-auth`: requires a Supabase session; merge after R9.**
   - The Admin tab counts libraries and books with single unpaged queries; past
     PostgREST's 1000-row cap the numbers will quietly stop growing.
   - AudioLib's Libby import guide says ebooks are skipped, but Libby's CSV export

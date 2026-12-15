@@ -292,8 +292,8 @@ export async function handleMcpRequest(req, res, { supabaseUrl, secretKey } = {}
   const brand = brandFromHost(req.headers?.host);
   const env = { supabaseUrl, secretKey, brand };
   // Authenticate before parsing a body, reading anything, or touching an
-  // upstream. /api/metadata and /v1/messages next door are unauthenticated;
-  // this one must not be.
+  // upstream. /api/metadata next door is unauthenticated; this one must not be
+  // (nor /v1/messages, which needs a signed-in session).
   const header = req.headers?.authorization ?? req.headers?.Authorization;
   const auth = await resolveToken(env, header);
   if (auth.error) {
