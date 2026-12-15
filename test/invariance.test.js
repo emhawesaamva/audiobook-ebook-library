@@ -19,7 +19,7 @@ import { makeScope } from "../api/_lib/mcp-scope.js";
 import { searchBooks, seriesVolumes, libbyAvailability } from "../api/_lib/metadata-core.js";
 import {
   fetchRecommendations, autoRecommendQuery, identifyBookList, inferImportMapping,
-  repairImportRows, identifyBook,
+  repairImportRows,
 } from "../src/lib/ai.js";
 import { booksToCSV } from "../src/lib/csv.js";
 import { matchSnapshot } from "./helpers/snapshot.js";
@@ -188,12 +188,6 @@ test("R0-03 import row-repair prompt", async () => {
   const books = [{ title: "Weir, Andy", author: "Project Hail Mary", date_finished: null, _unparsed: { date_finished: "13/05/2024" } }];
   await repairImportRows(books, [{ index: 0, book: books[0], reasons: ["unparseable date_finished"] }]);
   snap("prompt-import-repair", renderRequest(calls[0]));
-});
-
-test("R0-03 identify-a-book prompt", async () => {
-  const calls = captureFetch(MODEL_REPLY);
-  await identifyBook("the one where the astronaut wakes up alone and befriends a spider alien", "Sam").catch(() => {});
-  snap("prompt-identify-book", renderRequest(calls[0]));
 });
 
 // ---- CSV export -----------------------------------------------------------------

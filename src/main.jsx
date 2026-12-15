@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { useState, useEffect } from "react";
 import supabase from "./lib/supabase.js";
+import { setAiAccessToken } from "./lib/ai.js";
 import Login from "./components/Login.jsx";
 import Landing from "./components/Landing.jsx";
 import App from "./App.jsx";
@@ -10,6 +11,8 @@ import { BrandProvider } from "./kinds/BrandContext.jsx";
 import { KindProvider } from "./kinds/KindContext.jsx";
 import { resolveBrandId, brandConfig } from "./brand/index.js";
 import "./index.css";
+
+setAiAccessToken(async () => (await supabase.auth.getSession()).data.session?.access_token ?? null);
 
 // Which product this is, decided once from the address (plan R1-02).
 const brand = brandConfig(resolveBrandId({

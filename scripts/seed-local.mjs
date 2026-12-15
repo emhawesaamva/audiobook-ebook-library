@@ -143,7 +143,7 @@ function insertStatements(table, rows, cols, chunkSize = 100) {
 
 function buildSeedSql(seed, { profileCols, bookCols }) {
   const { id: uid, email, password } = seed.user;
-  const profiles = seed.profiles.map((p) => ({ ...p, account_id: uid }));
+  const profiles = seed.profiles.map((p) => ({ kind: "audiobook", ...p, account_id: uid }));
   const parents = seed.books.filter((b) => b.parent_id == null);
   const members = seed.books.filter((b) => b.parent_id != null);
   const banner = `Local dev sign-in:  ${email}  /  ${password}`;
@@ -323,7 +323,8 @@ for (const p of previous) await api(`profiles?id=eq.${p.id}`, { method: "DELETE"
 
 const profileCols = await columnsOf("profiles");
 const bookCols = await columnsOf("books");
-const profiles = project(seed.profiles.map((p) => ({ ...p, account_id: user.id })), profileCols, "profiles");
+// Seeds captured before R5 have no kind; profiles.kind has no default (R9-02).
+const profiles = project(seed.profiles.map((p) => ({ kind: "audiobook", ...p, account_id: user.id })), profileCols, "profiles");
 if (profiles.length) await api("profiles", { method: "POST", body: profiles });
 
 // Series headers and standalone books first: members carry a parent_id FK.

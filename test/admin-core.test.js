@@ -49,3 +49,25 @@ test("an unknown kind is refused", async () => {
   const r = await call("/api/admin/users?kind=vinyl");
   assert.equal(r.status, 400);
 });
+
+test("Admin counts page past PostgREST's 1000-row cap", async () => {
+  const real = globalThis.fetch;
+  const { fetchAllRows, PAGE } = await import("../api/_lib/admin-core.js");
+  try {
+    const urls = [];
+    const total = PAGE * 2 + 5;
+    globalThis.fetch = async (url) => {
+      urls.push(String(url));
+      const offset = Number(new URL(url).searchParams.get("offset"));
+      const n = Math.max(0, Math.min(PAGE, total - offset));
+      const body = Array.from({ length: n }, (_, i) => ({ id: offset + i }));
+      return { ok: true, json: async () => body };
+    };
+    const rows = await fetchAllRows("https://example.supabase.co/rest/v1/books?select=id&order=id", {});
+    assert.equal(rows.length, total);
+    assert.equal(urls.length, 3);
+    assert.match(urls[2], /limit=1000&offset=2000$/);
+  } finally {
+    globalThis.fetch = real;
+  }
+});

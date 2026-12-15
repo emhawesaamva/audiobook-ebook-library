@@ -158,7 +158,7 @@ test("handleMessages falls back to Gemini on a credit-exhausted error", async ()
     const res = fakeRes();
     // No supabase creds -> the flag write is skipped (no extra fetch).
     await handleMessages(fakeReq({ messages: [{ role: "user", content: "hi" }] }), res, {
-      anthropicKey: "k", geminiKey: "g", supabaseUrl: undefined, supabaseSecret: undefined,
+      anthropicKey: "k", geminiKey: "g", supabaseUrl: undefined, supabaseSecret: undefined, requireSession: false,
     });
     assert.equal(res.statusCode, 200);
     assert.equal(res.json._provider, "gemini");
@@ -178,7 +178,7 @@ test("handleMessages passes through non-credit errors without calling Gemini", a
     ]);
     const res = fakeRes();
     await handleMessages(fakeReq({ messages: [{ role: "user", content: "hi" }] }), res, {
-      anthropicKey: "k", geminiKey: "g", supabaseUrl: undefined, supabaseSecret: undefined,
+      anthropicKey: "k", geminiKey: "g", supabaseUrl: undefined, supabaseSecret: undefined, requireSession: false,
     });
     assert.equal(res.statusCode, 401);
     assert.equal(res.json.error.type, "authentication_error");
@@ -186,4 +186,65 @@ test("handleMessages passes through non-credit errors without calling Gemini", a
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+// The proxy spends the app's AI budget, so only signed-in callers get through.
+const POST = (headers = {}) => ({ method: "POST", headers, body: { messages: [{ role: "user", content: "hi" }] } });
+const OPTS = { anthropicKey: "k", geminiKey: "g", supabaseUrl: "https://sb.test", supabaseSecret: "s" };
+
+test("handleMessages refuses a request with no session and never calls a provider", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    const calls = stubFetch([]);
+    const res = fakeRes();
+    await handleMessages(POST(), res, OPTS);
+    assert.equal(res.statusCode, 401);
+    assert.equal(res.json.error.type, "authentication_error");
+    assert.equal(calls.length, 0);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("handleMessages refuses a token Supabase rejects", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    const calls = stubFetch([["sb.test/auth/v1/user", makeResp(401, {})]]);
+    const res = fakeRes();
+    await handleMessages(POST({ authorization: "Bearer bad" }), res, OPTS);
+    assert.equal(res.statusCode, 401);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].opts.headers.Authorization, "Bearer bad");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("handleMessages forwards a signed-in request", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    const calls = stubFetch([
+      ["sb.test/auth/v1/user", { ok: true, status: 200, json: async () => ({ id: "u" }) }],
+      ["api.anthropic.com", makeResp(200, { content: [{ type: "text", text: "hello" }] })],
+    ]);
+    const res = fakeRes();
+    await handleMessages(POST({ authorization: "Bearer good" }), res, OPTS);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.json.content[0].text, "hello");
+    assert.deepEqual(calls.map((c) => new URL(c.url).host), ["sb.test", "api.anthropic.com"]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("handleMessages answers GET with 400, as the route baseline records", async () => {
+  const res = fakeRes();
+  await handleMessages({ method: "GET", headers: {} }, res, OPTS);
+  assert.equal(res.statusCode, 400);
+});
+
+test("handleMessages without Supabase settings refuses rather than running open", async () => {
+  const res = fakeRes();
+  await handleMessages(POST({ authorization: "Bearer t" }), res, { anthropicKey: "k" });
+  assert.equal(res.statusCode, 500);
 });

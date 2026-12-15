@@ -140,16 +140,24 @@ test("P-09 document title", () => {
   assert.equal(pageTitle("Sam's Shelf", brandConfig("storylib")), "Sam's Shelf · StoryLib.io");
 });
 
-test("R8-01 the entry pages: StoryLib's carries its brand and noindex; AudioLib's has neither", async () => {
+test("R8-01 the entry pages: StoryLib's carries its brand; neither is noindex (launched, R9-01)", async () => {
   const { readFileSync } = await import("node:fs");
   const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
   const audio = read("audiolib.html"), story = read("storylib.html");
   const outsideScript = (h) => h.replace(/<script id="brand-first-paint">[\s\S]*?<\/script>/, "");
   assert.ok(!/<meta name="(app-brand|robots)"/.test(outsideScript(audio)));
   assert.match(story, /<meta name="app-brand" content="storylib" \/>/);
-  assert.match(story, /<meta name="robots" content="noindex" \/>/);
+  assert.ok(!/<meta name="robots"/.test(story));
   assert.match(story, /<link rel="canonical" href="https:\/\/storylib\.io\/" \/>/);
   // Nothing a visitor or an unfurler reads names AudioLib or audiobooks.
   const visible = story.replace(/<script id="brand-first-paint">[\s\S]*?<\/script>/, "").replace(/<!--[\s\S]*?-->/g, "");
   assert.doesNotMatch(visible, /audiolib|audiobook|audible|listen/i);
+});
+
+test("R9-01 StoryLib's robots.txt and sitemap match AudioLib's, for storylib.io", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (b, f) => readFileSync(new URL(`../public/hosts/${b}/${f}`, import.meta.url), "utf8");
+  for (const f of ["robots.txt", "sitemap.xml"]) {
+    assert.equal(read("storylib", f), read("audiolib", f).replaceAll("audiolib.io", "storylib.io"));
+  }
 });
