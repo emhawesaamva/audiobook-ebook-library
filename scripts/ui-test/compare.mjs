@@ -119,6 +119,31 @@ if (FROM_WORKTREE) {
   git("worktree", "add", "--detach", baselineTree, baselineSha);
 }
 
+// The baseline code predates parts of HEAD's schema, and both trees share one
+// local database (built from HEAD's migrations). Where HEAD tightened the
+// schema in a way the old code cannot satisfy, the baseline run gets the old
+// rule back for its turn only. Today that is one rule: R9-02 dropped
+// profiles.kind's default ('audiobook'), and the baseline creates libraries
+// without a kind. HEAD always runs against the schema exactly as migrated.
+function dbContainer() {
+  const toml = execFileSync("cat", [path.join(ROOT, "supabase", "config.toml")], { encoding: "utf8" });
+  const id = /^project_id\s*=\s*"([^"]+)"/m.exec(toml)?.[1];
+  return `supabase_db_${id}`;
+}
+function sql(query) {
+  return execFileSync("docker", ["exec", dbContainer(), "psql", "-U", "postgres", "-tAc", query], { encoding: "utf8" }).trim();
+}
+const KIND_DEFAULT = "select coalesce(column_default, '') from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'kind'";
+function baselineSchema(on) {
+  const current = sql(KIND_DEFAULT);
+  if (on && current === "") {
+    sql("alter table public.profiles alter column kind set default 'audiobook'");
+    return true;
+  }
+  if (!on) sql("alter table public.profiles alter column kind drop default");
+  return false;
+}
+
 const servers = [];
 let exitCode = 1;
 try {
@@ -150,8 +175,15 @@ try {
     for (const [name, tree] of Object.entries(trees)) {
       const log = path.join(OUT, "logs", `${name}-${suite}.log`);
       console.log(`${suite} on ${name}…`);
-      const code = await runSuite(tree, suite, `http://localhost:${PORTS[name]}`,
-        path.join(OUT, "captures", name, suite), log);
+      const shimmed = name === "baseline" && baselineSchema(true);
+      if (shimmed) console.log("  (profiles.kind default restored for the baseline run)");
+      let code;
+      try {
+        code = await runSuite(tree, suite, `http://localhost:${PORTS[name]}`,
+          path.join(OUT, "captures", name, suite), log);
+      } finally {
+        if (shimmed) baselineSchema(false);
+      }
       suiteExits.push({ tree: name, suite, code, log: path.relative(ROOT, log) });
       console.log(`  exit ${code}`);
     }
