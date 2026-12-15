@@ -1,35 +1,62 @@
 # To-do
 
-Last reviewed: 2026-12-14.
+**This file's first section is the only list of unfinished work.** Everything
+below it is history and notes; nothing there is open.
 
 ---
 
-## 0. StoryLib status (updated 2026-12-15)
+## Open work (updated 2026-12-15)
 
-How the work is run (merging, smoke checks, R8 steps, environment): `docs/HANDOFF-storylib.md`.
-The plan is `PLAN-ebooks-addition.md`; parity and Definition of Done status are
-in `docs/parity-checklist.md`. Released to production: R0–R8. Em decided on
-2026-12-15 to ship everything left at once: R9-01 launch (#73), R9-02 (#72,
-no 14-day wait) and the backlog drafts #76–#78, in one release PR
-(`release/storylib-launch`).
+All StoryLib documentation is in `docs/storylib/` (index: `docs/storylib/README.md`;
+runbook: `docs/storylib/HANDOFF-storylib.md`). Released to production: R0–R9 (2026-12-15).
+Em decided on 2026-12-15 to ship everything left at once: R9-01 launch (#73),
+R9-02 (#72, no 14-day wait) and the backlog drafts #76–#78, in release PR #80.
 
 ### Waiting on Em
-- [ ] After the release is live: submit `storylib.io/sitemap.xml` in Google
-      Search Console (F-08).
-- [ ] *(Optional, only if needed)* A role contact email for Open Library (F-11).
+- [ ] Submit `storylib.io/sitemap.xml` in Google Search Console (F-08). The
+      release is live, so this can be done now.
+- [ ] With that: paste the agent's one-line prompt into browser Claude to read
+      OverDrive's language-filter URL (overdrive.com blocks automated requests).
 
 ### Agent, in order
-1. Merge the release PR when green. If invariance flags the MCP dialog's
-   "21 tools" copy (#77), check that it is the only difference and move
-   `ebooks-baseline` in a PR that says so (plan R0-01 note).
-2. After the production deploy: apply `20261228000000_profiles_kind_no_default.sql`
-   to production, confirm an insert without `kind` is refused, and smoke-check
-   both hosts (storylib.io must no longer send noindex).
-3. Finish the Definition of Done table (DOD-6 after a week of runtime errors,
-   DOD-9 once the default is dropped).
-4. Remaining section 2 items.
+1. Merge #81 (backlog batch 2: series numbers, header availability, Libby
+   guide, drawer e2e, lazy loading, docs under `docs/`) and smoke-check. If
+   invariance flags the intended AudioLib changes (series header badge, Libby
+   guide copy, "#" hidden when a volume has no number, MCP "21 tools" copy),
+   check those are the only differences and move `ebooks-baseline` in a PR
+   that says so (plan R0-01 note).
+2. Fix `libbySearchUrl`'s no-library fallback with OverDrive's language filter,
+   once Em's browser check gives the URL format.
+3. **DOD-6 on or after 2026-12-22**: compare a week of production runtime
+   errors with the clean 2026-12-07 → 12-14 baseline.
+4. **Branch and worktree cleanup** (Em: "document this as an item we need
+   to do", 2026-12-15 — do it once #80 and #81 have merged, not before):
+   - GitHub: delete every branch whose PR is merged or closed (22 on
+     2026-12-15, plus #72/#73/#76–#81's once merged). GitHub can restore a
+     deleted PR branch from the PR page.
+   - This computer: remove the idle worktrees `AudioLib-io-int`, `-r2`, `-r3`,
+     `-r5m` (all clean on 2026-12-15; check `git status` again first), stop the
+     leftover dev server on :5173 (from `-r5m`), switch the main `AudioLib-io`
+     checkout from `storylib/r1-brand-theme` to `master`, prune local branches
+     (`git fetch --prune`, then delete those already merged), and finally
+     remove the `AudioLib-io-r5` worktree.
+
+When an item is finished, move it to "Done" below with the date.
+
+***
+
+# History and notes (nothing open below this line)
+
+## StoryLib log
 
 ### Done
+- 2026-12-15: release #80 merged (R9-01 launch #73, R9-02 #72, #76–#78,
+  #79's docs). Production deploy green; `verify-hosts.mjs` 13/13 on audiolib.io
+  and all StoryLib checks on storylib.io; storylib.io no longer sends noindex;
+  `/api/mcp` → 401 with the right realm on both hosts; `/v1/messages` without a
+  session → 401.
+- 2026-12-15: R9-02 applied to production (DOD-9 done; see parity checklist).
+- 2026-12-15: lazy loading of Admin, Settings and the onboarding wizard (#81).
 - R8 merged; storylib.io moved to production by Em; both hosts pass
   `verify-hosts.mjs`, storylib.io `/api/mcp` → 401 realm storylib.io (2026-12-14).
 - #74 merged; audiolib.io matches the updated route baseline 13/13.
@@ -59,6 +86,19 @@ no 14-day wait) and the backlog drafts #76–#78, in one release PR
   in case custom SMTP is ever set up.
 - Preview-deployment sign-in: not wanted (previews share the production
   database).
+
+### Decisions (Em, 2026-12-15)
+- R9-02 (drop the `profiles.kind` default): no 14-day wait; ship now.
+- R9-01 launch: go now — storylib.io opens to search engines.
+- Backlog fixes #76–#78: ship now, in the same release (#80), not after R9.
+- Data check of the Em library: nothing lost during development (all 301
+  entries matched the 2026-12-04 snapshot field by field). Children of Strife
+  leaving Up Next was Em's own edit — leave it.
+- Series numbers: correct The Captive's War in the Em library (Livesuit 1.5,
+  The Faith of Beasts 2) — done.
+- Documentation: all of it under `docs/`, StoryLib's under `docs/storylib/`.
+- Branch and worktree cleanup: record it as a task (Agent step 5), don't do it
+  yet.
 
 ***
 
@@ -94,22 +134,22 @@ import steps (`paste-import-stubbed`, `import-ai-mapped-with-series`,
 
 ## 1. Known gaps and open questions
 
-### Series headers never show availability
-Only volumes are checked, since a header has no status of its own. A header for a
-series you want shows no badge at all. An aggregate ("3 of 5 available") would be
-better but needs a rule for mixed states.
+### Series headers never show availability — **done (2026-12-15)**
+`seriesLibbyBadge` sums up the volumes you are still deciding on: any available
+→ "Libby · 2 of 3 available"; else any hold → "Libby on hold"; else the shortest
+wait; else the store-only label.
 
-### The Anthropic → Gemini fallback has never actually run
-`app_settings` has no `ai_credit_exhausted` row, so the path has never fired in
-production. It has unit tests (`test/messages-core.test.js`), but the real
-Anthropic error shape has never been observed. Worth a deliberate test the next
-time credit is intentionally exhausted.
+### The Anthropic → Gemini fallback has never actually run — **verified (2026-12-15)**
+A forced-Gemini request to production `/v1/messages` returned a real Gemini
+answer in the Anthropic shape (`_provider: "gemini"`). The credit-exhausted
+trigger matches Anthropic's documented "credit balance is too low" message and
+is unit-tested; it will only be seen live when credit actually runs out.
 
 ***
 
 ## 2. Smaller items
 
-- **Found during R9-04 (2026-12-14), not fixed — each changes AudioLib, so after R9:**
+- **Found during R9-04 (2026-12-14) — all handled (#77, #76, #81):**
   - `McpTokens.jsx` tells people "Claude should list 20 tools"; the server has 21.
     **Fixed in draft PR `backlog/small-fixes`.**
   - `identifyBook` in `src/lib/ai.js` (and both kinds' `identifyBookSystem`
@@ -117,6 +157,12 @@ time credit is intentionally exhausted.
     **Removed in `backlog/small-fixes`.**
   - AudioLib's series numbers come from Audible's `sort` value, not the book's
     number in the series, so they can be off (e.g. novellas, omnibuses).
+    **Researched 2026-12-15:** the lookup already used `sequence` since #52
+    (2026-12-13). Em's library checked against Audible: 145/149 numbered volumes
+    match; The Captive's War (Livesuit 2→1.5, The Faith of Beasts 3→2) fixed in
+    the data with Em's OK; Threshold Universe is unnumbered on Audible and blank
+    here too. Remaining fallback (unnumbered volumes got their list place as a
+    number) fixed in `backlog/series-no-number`.
   - `/v1/messages` (the AI proxy) is unauthenticated, as `/api/metadata` is —
     anyone who finds it can spend the Anthropic budget. **Draft PR
     `backlog/ai-proxy-auth`: requires a Supabase session; merge after R9.**
@@ -125,17 +171,18 @@ time credit is intentionally exhausted.
     **Paged in `backlog/small-fixes`** (376 books today, so not yet biting).
   - AudioLib's Libby import guide says ebooks are skipped, but Libby's CSV export
     has no format column, so they can't be filtered out (pre-existing).
+    **Fixed:** the guide now points to the Data (JSON) export, as StoryLib's does.
 
 - **Bundle size.** The production build emits a >500KB chunk warning. **Draft PR
   `backlog/bundle-split`:** React and Supabase in their own long-cached files
   (app 305 kB, React 143 kB, Supabase 211 kB); warning gone. Lazy-loading Admin
-  and the import pipeline would cut the app file further, later.
+  and the import pipeline: see Open work, Agent step 4.
 
-- **E2E does not cover** the drawer's hover/pin behaviour, or the
-  Admin tab (needs an admin-flagged account). OAuth and email-confirmation flows
-  are deliberately out of scope — see the header comment in `coverage.mjs`.
+- **E2E coverage — done:** `up-next-drawer-hover-and-pin` covers hover, pin,
+  Escape and click-away; `admin-tab` already covered Admin. OAuth and
+  email-confirmation flows stay out of scope (header comment in `coverage.mjs`).
 
 - **`libbySearchUrl`'s no-library fallback** points at `overdrive.com/search` with
   no language filter, while every other Libby link is pinned to `language-en`.
-  Not fixed: overdrive.com refuses automated requests (403), so the right
-  filter parameter can't be checked from here; someone in a browser must find it.
+  overdrive.com refuses automated requests (403): see Open work (Em's browser
+  check, then Agent step 5).

@@ -198,9 +198,36 @@ test("seriesVolumes numbers volumes by Audible's sequence, not their place in th
     const { volumes } = await seriesVolumes("MURDERBOT");
     assert.deepEqual(
       volumes.map((v) => [v.title, v.position]),
-      [["All Systems Red", 1], ["Artificial Condition", 2], ["Rapport", 2.5], ["Rogue Protocol", 3], ["Omnibus", 5]],
+      [["All Systems Red", 1], ["Artificial Condition", 2], ["Rapport", 2.5], ["Rogue Protocol", 3], ["Omnibus", null]],
     );
     assert.ok(volumes.every((v) => !("_sort" in v)));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("seriesVolumes leaves a volume Audible doesn't number unnumbered", async () => {
+  // Threshold Universe (seen live): Dead Moon and The Fold carry an empty
+  // sequence. Their sort (1, 2) is only a list place, not a book number.
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url) => {
+      if (url.includes("/catalog/products/THRESHOLD?")) {
+        return { ok: true, json: async () => ({ product: { title: "Threshold Universe", relationships: [
+          { relationship_type: "series", relationship_to_product: "child", asin: "T1", sort: "1", sequence: "" },
+          { relationship_type: "series", relationship_to_product: "child", asin: "T2", sort: "2" },
+        ] } }) };
+      }
+      if (url.includes("?asins=")) {
+        return { ok: true, json: async () => ({ products: [
+          { asin: "T1", title: "The Fold", language: "english" },
+          { asin: "T2", title: "Dead Moon", language: "english" },
+        ] }) };
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    };
+    const { volumes } = await seriesVolumes("THRESHOLD");
+    assert.deepEqual(volumes.map((v) => [v.title, v.position]), [["The Fold", null], ["Dead Moon", null]]);
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -217,9 +244,9 @@ test("seriesVolumes dedups per position, preferring English over a longer non-En
             product: {
               title: "My Series",
               relationships: [
-                { relationship_type: "series", relationship_to_product: "child", asin: "A1", sort: "1" },
-                { relationship_type: "series", relationship_to_product: "child", asin: "A2", sort: "1" },
-                { relationship_type: "series", relationship_to_product: "child", asin: "A3", sort: "2" },
+                { relationship_type: "series", relationship_to_product: "child", asin: "A1", sort: "1", sequence: "1" },
+                { relationship_type: "series", relationship_to_product: "child", asin: "A2", sort: "1", sequence: "1" },
+                { relationship_type: "series", relationship_to_product: "child", asin: "A3", sort: "2", sequence: "2" },
                 { relationship_type: "other", relationship_to_product: "child", asin: "A4", sort: "3" },
               ],
             },

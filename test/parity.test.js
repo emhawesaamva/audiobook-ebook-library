@@ -1,6 +1,6 @@
 // Every parity row names a check, and every named check exists (plan R6-09).
 //
-// Reads docs/parity-checklist.md. A row's Check column holds one or more
+// Reads docs/storylib/parity-checklist.md. A row's Check column holds one or more
 // checks separated by ";", each in one of the forms the checklist defines:
 //   e2e:<step>                     step("<step>", …) in coverage.mjs or mobile-audit.mjs
 //   test:<file> › <name>           test("<name>", …) in <file>
@@ -53,7 +53,7 @@ export function resolveCheck(raw) {
   return m[1] === "test" ? testExists(m[2], m[3]) : scriptCheckExists(m[2], m[3]);
 }
 
-const rows = parseChecklist(read("docs/parity-checklist.md"));
+const rows = parseChecklist(read("docs/storylib/parity-checklist.md"));
 
 test("the checklist parses and covers every P and DIFF row", () => {
   assert.ok(rows.filter((r) => r.id.startsWith("P-")).length >= 100, `${rows.length} rows`);

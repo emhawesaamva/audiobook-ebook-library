@@ -2,9 +2,9 @@
 
 How the StoryLib work (ebooks, storylib.io) is being run, so a new session
 can pick it up without the conversation that produced it. **What** is left
-and who owns it is in `to-do.md` section 0; **why** is in
-`PLAN-ebooks-addition.md`; parity and Definition of Done status are in
-`docs/parity-checklist.md`. Last updated 2026-12-14.
+and who owns it is in `docs/to-do.md` ("Open work", the only list); **why** is in
+`docs/storylib/PLAN-ebooks-addition.md`; parity and Definition of Done status are in
+`docs/storylib/parity-checklist.md`. Last updated 2026-12-14.
 
 ## Where things stand
 
@@ -104,4 +104,4 @@ branch and the Vercel CLI isn't logged in, so domain edits are Em's (dashboard).
   plan sanctions it.
 - Keep Em's personal details out of requests to outside services.
 - Ask Em one question at a time; otherwise keep working and defer what needs Em
-  (record it in `to-do.md` section 0).
+  (record it in `docs/to-do.md`, "Open work").

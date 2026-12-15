@@ -301,7 +301,7 @@ export default function BookForm({
                 <Cover book={v} className="h-11 w-7 shrink-0" rounded="rounded" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">
-                    <span className="mr-1.5 text-xs text-zinc-500 dark:text-zinc-400">#{v.position}</span>{v.title}
+                    {v.position != null && <span className="mr-1.5 text-xs text-zinc-500 dark:text-zinc-400">#{v.position}</span>}{v.title}
                   </span>
                   <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">
                     {secondary && v[secondary.key] ? `${v[secondary.key]}` : ""}{config.effort.rough(v) ? ` · ${config.effort.rough(v)}` : ""}

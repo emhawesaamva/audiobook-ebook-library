@@ -48,7 +48,7 @@ export const ROUTES = [
   { path: "/v1/messages", method: "GET" },
 ];
 
-// Named checks on a probe's results (docs/parity-checklist.md names them).
+// Named checks on a probe's results (docs/storylib/parity-checklist.md names them).
 // Each returns a list of problems; empty means it holds.
 const APP_ROUTES = ["/", "/signin", "/login", `/share/${SHARE_ID}`];
 const isHtml200 = (r) => r?.status === 200 && /^text\/html/.test(r.content_type ?? "");

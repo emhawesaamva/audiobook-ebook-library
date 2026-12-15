@@ -1,5 +1,5 @@
 // Shared helpers for the R4-00 ebook data-source spike (throwaway; see
-// docs/ebook-sources-spike.md). Every outbound request goes through
+// docs/storylib/ebook-sources-spike.md). Every outbound request goes through
 // politeFetch: generic User-Agent, at most one request per second per host,
 // exponential back-off on 429/503. Nothing here identifies the owner.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -72,7 +72,7 @@ export function parseCsv(text) {
 }
 
 export function loadSample() {
-  return parseCsv(readFileSync(join(ROOT, "docs", "ebook-sources-sample.csv"), "utf8"));
+  return parseCsv(readFileSync(join(ROOT, "docs", "storylib", "ebook-sources-sample.csv"), "utf8"));
 }
 
 // Title/author matching. Diacritics folded, subtitle dropped, punctuation

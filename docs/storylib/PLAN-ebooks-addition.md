@@ -1,8 +1,13 @@
 # Adding ebooks: StoryLib at parity with AudioLib
 
+> **Later decisions.** Em's decisions made after this plan was written — some
+> of which change it (RA-1 reversed, F-06 skipped, R9-02's 14-day wait waived,
+> launch on 2026-12-15) — are logged in `docs/to-do.md`, "StoryLib log" →
+> "Decisions". Where they differ, the decision log wins.
+
 **Status:** final plan, self-reviewed 2026-12-06, then revised the same day with
-the R4 spike results (`docs/ebook-sources-spike.md`) and an independent review
-(`docs/plan-review-2026-12.md`). Every finding from both is applied; see Part G,
+the R4 spike results (`docs/storylib/ebook-sources-spike.md`) and an independent review
+(`docs/storylib/plan-review-2026-12.md`). Every finding from both is applied; see Part G,
 pass 6. Reviewed again 2026-12-07 against Wiegers' *Checklist for Requirements
 Specification Reviews*; corrections applied, see Part G, pass 8. Em decided
 the ebook catalogue the same day: Google Books alone, if it meets the targets
@@ -191,7 +196,7 @@ AudioLib's side is proven by INV-1. **Release ownership:** a row is delivered,
 and its check created, in R6 unless the row or a Part E requirement names an
 earlier release (for example P-24/P-45 in R1, P-17/P-113 in R3, P-97 in R4,
 P-33/P-112 in R5, P-99…P-104 in R7). R0-06 records the owning release for each
-row in `docs/parity-checklist.md`.
+row in `docs/storylib/parity-checklist.md`.
 
 ### C.1 Shell and navigation (`src/main.jsx`, `src/App.jsx`)
 
@@ -430,7 +435,7 @@ against the untouched code), then implements.
 
 **Per-release definition of done.** All of the release's acceptance criteria
 pass; INV-1 checks pass; the PR description lists the requirement IDs it closes;
-the parity-matrix rows it touches are ticked in `docs/parity-checklist.md`
+the parity-matrix rows it touches are ticked in `docs/storylib/parity-checklist.md`
 (created in R0).
 
 ## R0 — Safety net (no app changes)
@@ -504,7 +509,7 @@ edit, and always fails if `id`, `profile_id`, `account_id`, `created_at` or
 **R0-05 `rapid-library-switch` e2e step.** Create three libraries with distinct
 books, switch A→B→C with no waits, assert only C's books show.
 
-**R0-06 Parity checklist.** Create `docs/parity-checklist.md` listing P-01…P-113
+**R0-06 Parity checklist.** Create `docs/storylib/parity-checklist.md` listing P-01…P-113
 and DIFF-01…13 with an owning-release column (Part C, "Release ownership") and an
 empty status column, to be ticked as releases land. Every
 row gets a **concrete check**: a file plus a test name, or an e2e step name.
@@ -741,7 +746,7 @@ rating is from the crowd rating the app shows you, so they are not rescaled.
 
 ## R4 — Ebook data sources (server only; AudioLib URLs identical)
 
-**R4-00 Spike (first, recorded in `docs/ebook-sources-spike.md`).** Against live
+**R4-00 Spike (first, recorded in `docs/storylib/ebook-sources-spike.md`).** Against live
 services, with a fixed sample of 50 ebook titles (25 standalone, 25 in series,
 mixed genres and eras; list committed with the doc):
 1. Open Library search: top-3 contains the right work for ≥ 90%; page count
@@ -782,7 +787,7 @@ Google Books misses the top-3 search target itself, stop and ask Em. Item 2 has
 passed; if a later rerun of it misses a threshold, Hardcover's API (F-10) is the
 series fallback, tested on the same sample. Record every number.
 
-**Spike results, 2026-12-06** (`docs/ebook-sources-spike.md`): item 1 (Open
+**Spike results, 2026-12-06** (`docs/storylib/ebook-sources-spike.md`): item 1 (Open
 Library) passed except covers (86–88%); Em has since chosen Google Books alone
 (D-08), so the Google Books rerun (F-09) is required, and R4-02's catalogue work
 waits for it; item 2 passed; items 3, 4, 6 and 7 passed with the corrections
@@ -798,7 +803,7 @@ may proceed for everything except the catalogue calls themselves.
   **absolute** ebook threshold (R3-05) to the audiobook value minus the measured
   offset, rounded to 0.1 (with an offset of 0.46: 3.8 → 3.3, 4 → 3.5, 4.5 → 4.0);
   relative thresholds are not calibrated. Then check on a **held-out** 50-title sample (not
-  `docs/ebook-sources-sample.csv`, titles with both an Audible and a catalogue
+  `docs/storylib/ebook-sources-sample.csv`, titles with both an Audible and a catalogue
   rating) that each ebook threshold applied to the catalogue ratings
   selects within ±10 percentage points of the share the audiobook threshold
   selects from the Audible ratings of the same titles. Record the values in
@@ -1064,7 +1069,7 @@ accent value (`#fffbeb #fef3c7 #fde68a #fcd34d #fbbf24 #f59e0b #d97706 #b45309`)
 except the lukewarm warning note and the mockup's window dots (allow-listed by
 selector).
 
-**R6-09 Parity check.** `test/parity.test.js` reads `docs/parity-checklist.md`
+**R6-09 Parity check.** `test/parity.test.js` reads `docs/storylib/parity-checklist.md`
 and fails if any P-row lacks a named check or that check is missing from the
 suite.
 
@@ -1267,9 +1272,9 @@ rows:
 > fixture that creates profiles.
 
 **R9-03 Run the Definition of Done (Part G.1)** and record results in
-`docs/parity-checklist.md`.
+`docs/storylib/parity-checklist.md`.
 
-**R9-04** Update `README.md`, `to-do.md` (add: AudioLib's Libby guide says ebooks
+**R9-04** Update `README.md`, `docs/to-do.md` (add: AudioLib's Libby guide says ebooks
 are skipped, but the CSV export can't be filtered; `identifyBook` in `ai.js` is
 unused; McpTokens says "Claude should list 20 tools" but there are 21; series
 numbers on AudioLib come from Audible's `sort`, not the book number; `/v1/messages`
@@ -1322,7 +1327,7 @@ StoryLib is done when **all** of these are true, each measured as stated:
 
 | ID | Criterion | Measure |
 |---|---|---|
-| DOD-1 | Every parity row has a passing check | `test/parity.test.js` green; `docs/parity-checklist.md` shows all 113 P-rows ✓ with the check name |
+| DOD-1 | Every parity row has a passing check | `test/parity.test.js` green; `docs/storylib/parity-checklist.md` shows all 113 P-rows ✓ with the check name |
 | DOD-2 | StoryLib passes the whole suite | CI e2e and mobile matrix green for `storylib`; `npm test` green |
 | DOD-3 | No audiobook vocabulary leaks into StoryLib | R6-07 leak check: 0 findings across all captured pages; R7 ebook MCP snapshots contain none of the words |
 | DOD-4 | StoryLib is blue, not orange | R6-08 colour check: 0 findings |
@@ -1352,7 +1357,7 @@ their resolution, all already applied to the text above.
 | 7 | MCP `share_url` and `MCP_URL` hard-coded to audiolib.io (E1) | R1-03 brand values; R7-02 |
 | 8 | Deleting the "last library" guard and default-library selection would count the other app's libraries (E1/E2) | R5-02 filters by brand kind; AudioLib behaviour unchanged for audiobook-only accounts |
 | 9 | Goodreads exports have page counts; ignoring them weakens StoryLib imports (E1) | R4-03 reads "Number of Pages"; `cleanFields` drops it for audiobooks so AudioLib writes are unchanged (TEST-09) |
-| 10 | Libby CSV export has no format column, and AudioLib's guide claims ebooks are skipped (pre-existing inaccuracy) | Spike item 5 decides StoryLib's wording; AudioLib copy left untouched (E2) and the inaccuracy recorded in `to-do.md` (R9-04) |
+| 10 | Libby CSV export has no format column, and AudioLib's guide claims ebooks are skipped (pre-existing inaccuracy) | Spike item 5 decides StoryLib's wording; AudioLib copy left untouched (E2) and the inaccuracy recorded in `docs/to-do.md` (R9-04) |
 | 11 | An ebook token used at audiolib.io would present AudioLib identity with ebook data | D-12 / R7-03 refuse with the right URL |
 | 12 | Feedback couldn't tell the apps apart | D-17 nullable `brand`; AudioLib writes nothing |
 | 13 | Amazon Associates requires each site to be listed | F-05 before R8 |
@@ -1429,8 +1434,8 @@ behaviour that only shows against real data.
 
 **Pass 6 — R4 spike and independent review (2026-12-06)**
 
-Sources: `docs/ebook-sources-spike.md` ("Plan sections that must change") and
-`docs/plan-review-2026-12.md`. Every finding is applied; where the review left a
+Sources: `docs/storylib/ebook-sources-spike.md` ("Plan sections that must change") and
+`docs/storylib/plan-review-2026-12.md`. Every finding is applied; where the review left a
 choice to Em, the choice made is marked **(call)** and can be reversed.
 
 | Finding | Resolution |
@@ -1482,7 +1487,7 @@ name.
 
 Pre-existing AudioLib issues the review noticed (`/v1/messages` open relay,
 Admin counts without paging, series numbers from `sort`) are recorded for
-`to-do.md` in R9-04 and are not fixed under this plan (E2).
+`docs/to-do.md` in R9-04 and are not fixed under this plan (E2).
 
 **Pass 7 — consistency sweep after pass 6.** 113 P-rows numbered without gaps;
 13 DIFF rows; 21 decisions; F-01…F-13; INV-1 (a)–(i); every new R-, D-, F- and

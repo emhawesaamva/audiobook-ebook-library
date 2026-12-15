@@ -101,11 +101,24 @@ test("libbyBadge says nothing once the book leaves the deciding statuses", () =>
   assert.equal(libbyBadge({ status: "recommended", libby_state: "available" }).base, "Libby");
 });
 
-// A series header has no status of its own — it inherits from its volumes, and
-// is never looked up, so it has nothing to show either way.
-test("libbyBadge stays quiet on series headers", () => {
-  const series = { is_series: true, status: null, libby_state: "available", books: [{ status: "wanttoread" }] };
-  assert.equal(libbyBadge(series), null);
+// A series header has no status of its own; its badge sums up the volumes you
+// are still deciding on.
+test("libbyBadge on a series header sums up its volumes", () => {
+  const head = (books) => ({ is_series: true, status: null, books });
+  const want = (x) => ({ status: "wanttoread", ...x });
+  // The header's own cached state is ignored; only volumes count.
+  assert.equal(libbyBadge({ ...head([{ status: "read", libby_state: "available" }]), libby_state: "available" }), null);
+  assert.equal(libbyBadge(head([])), null);
+  assert.deepEqual(libbyBadge(head([want({ libby_state: "available" })])), { tone: "available", base: "Libby", wait: null });
+  assert.deepEqual(
+    libbyBadge(head([want({ libby_state: "available" }), want({ libby_state: "wait", libby_wait_days: 30 }), want({ libby_state: "available" }), { status: "read", libby_state: "available" }])),
+    { tone: "available", base: "Libby", wait: "2 of 3 available" },
+  );
+  assert.equal(libbyBadge(head([want({ hold_weeks: 4, hold_date: "2026-12-01" }), want({ libby_state: "wait", libby_wait_days: 9 })])).base, "Libby on hold");
+  assert.equal(libbyBadge(head([want({ libby_state: "wait", libby_wait_days: 60 }), want({ libby_state: "wait", libby_wait_days: 9 })])).wait, "~9d wait");
+  assert.equal(libbyBadge(head([want({ libby_state: "wait", libby_wait_days: null })])).wait, "wait");
+  assert.equal(libbyBadge(head([want({ libby_state: "absent" }), want({ libby_state: "absent" })])).base, "Audible only");
+  assert.equal(libbyBadge(head([want({ libby_state: "absent" }), want({})])).base, "Audible only");
 });
 
 test("a recorded hold outranks whatever the catalogue says", () => {

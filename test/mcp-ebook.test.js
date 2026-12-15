@@ -299,7 +299,7 @@ test("R7-01 storylib.io's challenge and User-Agent are StoryLib's", async () => 
   assert.ok(calls.length && calls.every((c) => c.headers["User-Agent"] === "storylib.io/1.0 (+https://storylib.io)"));
 });
 
-// ---- the parity rows (docs/parity-checklist.md) -----------------------------------
+// ---- the parity rows (docs/storylib/parity-checklist.md) -----------------------------------
 
 const surfaceOf = (brand, scope) => connected(scope, brand, async (client) => ({
   serverInfo: client.getServerVersion(), instructions: client.getInstructions(),

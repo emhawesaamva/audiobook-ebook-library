@@ -1,6 +1,6 @@
 # StoryLib parity checklist
 
-Created by R0-06 of `PLAN-ebooks-addition.md`. One row per parity-matrix row
+Created by R0-06 of `docs/storylib/PLAN-ebooks-addition.md`. One row per parity-matrix row
 (Part C, P-01…P-113) and per deliberate difference (Part B, DIFF-01…13). The
 plan is the source of truth for *what* each row requires; this file records
 **who delivers it**, **which check proves it**, and **whether it is done**.
@@ -244,4 +244,4 @@ ebook library, which is what makes them StoryLib checks.
 | DOD-6 | in progress | E.0 smoke recorded on #64, #67, #63. Vercel only looks back 7 days, so the "7 days before R0" window (R0 merged 2026-12-08) was not retrievable in full; 2026-12-07 → 2026-12-14 shows **no runtime errors** on the project, and that is the baseline to compare against after R9. Smoke recorded after R6, R7, R8 and #74 (all clean) |
 | DOD-7 | done | storylib.io live on production 2026-12-14; Em's fresh-Google-account walk-through (F-07): sign-in, ebook library created, two books added; no runtime errors |
 | DOD-8 | done | DIFF-01…11 and 13 have passing checks; DIFF-12 passed the manual F-07 sign-in |
-| DOD-9 | in progress | `verify-ebooks-migration.mjs` passed before R5 went to production; R9-02 (#72) shipping in the release PR (Em waived the 14-day wait, 2026-12-15) |
+| DOD-9 | done | `verify-ebooks-migration.mjs` passed before R5 went to production; R9-02 applied to production 2026-12-15 after release #80 (Em waived the 14-day wait): `kind` has no default, an insert without it is refused (23502) and one with it succeeds (both checked in rolled-back transactions); Em's library still 301 books |

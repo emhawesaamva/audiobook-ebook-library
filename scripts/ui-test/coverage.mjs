@@ -10,7 +10,6 @@
 // OUT OF SCOPE (cannot be automated reliably / safely, verified by other means):
 //   - Google OAuth sign-in (external provider)
 //   - Email-confirmation signup completion + password-reset emails (need inbox)
-//   - Admin dashboard (needs an admin-flagged account)
 //   - Live Audible search-prefill & metadata refresh (external; mobile-audit covers live)
 //   - Live Claude recommendations (covered by test/ai-live.test.js + USE_REAL_AI here)
 import { chromium } from "playwright";
@@ -358,6 +357,36 @@ try {
     await page.getByText("Project Hail Mary").first().click();
     await page.getByRole("button", { name: /Add to Up Next/ }).click();
     await page.getByText(/UP NEXT|queued/i).first().waitFor({ state: "visible" });
+  });
+
+  await step("up-next-drawer-hover-and-pin", async () => {
+    // Desktop drawer: hovering the handle peeks it open and leaving closes it;
+    // a click pins it open until Escape or a click elsewhere.
+    const handle = page.locator("[data-upnext-drawer] > button[aria-label^='Now Reading and Up Next']");
+    const expanded = async () => (await handle.getAttribute("aria-expanded")) === "true";
+    const away = async () => page.mouse.move(900, 40);
+    await away();
+    await page.waitForTimeout(350);
+    if (await expanded()) throw new Error("drawer open before any hover");
+    await handle.hover();
+    await page.waitForTimeout(350);
+    if (!(await expanded())) throw new Error("hovering the handle didn't open the drawer");
+    await away();
+    await page.waitForTimeout(350);
+    if (await expanded()) throw new Error("drawer stayed open after the pointer left");
+    await handle.click();
+    await away();
+    await page.waitForTimeout(350);
+    if (!(await expanded())) throw new Error("a pinned drawer closed when the pointer left");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(350);
+    if (await expanded()) throw new Error("Escape didn't unpin the drawer");
+    await handle.click();
+    await away();
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.waitForTimeout(350);
+    if (await expanded()) throw new Error("a click elsewhere didn't unpin the drawer");
   });
 
   await step("finishing-a-queued-book-takes-it-out-of-the-queue", async () => {
@@ -1185,7 +1214,7 @@ try {
     await page.keyboard.press("Escape");
   });
 
-  // ---------- backlog: flows the bug triage found uncovered (to-do.md) ----------
+  // ---------- backlog: flows the bug triage found uncovered (docs/to-do.md) ----------
   const freshPage = async () => {
     await page.goto("about:blank");
     await page.goto(FIRST_URL, { waitUntil: "domcontentloaded" });

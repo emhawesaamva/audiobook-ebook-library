@@ -6,7 +6,7 @@
 // <supabase-workdir> is a throwaway copy of this repo's supabase/ folder with
 // its own project_id, enable_confirmations = true, and confirmation/recovery
 // templates pointing at supabase/templates/*.html (the repo's config.toml is
-// not edited; see docs/ebook-sources-spike.md, item 6, for the exact diff).
+// not edited; see docs/storylib/ebook-sources-spike.md, item 6, for the exact diff).
 // For each template variant the script writes the templates, restarts the
 // stack, then for each case (signup_brand absent / "storylib"):
 //   - POST /auth/v1/signup  (data: { signup_brand } when present)

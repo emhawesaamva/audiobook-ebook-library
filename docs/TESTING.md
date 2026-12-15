@@ -59,7 +59,7 @@ wrapping is re-tested every run. Produces findings + screenshots, not pass/fail.
 
 ## AudioLib invariance (`npm run test:invariance`)
 
-While StoryLib is being built (`PLAN-ebooks-addition.md`, INV-1), AudioLib must
+While StoryLib is being built (`docs/storylib/PLAN-ebooks-addition.md`, INV-1), AudioLib must
 look and read exactly as it did at the tag `ebooks-baseline`.
 `scripts/ui-test/compare.mjs` checks the tag out into its own worktree, starts a
 dev server for each tree (baseline :5174, HEAD :5173) against the same local
