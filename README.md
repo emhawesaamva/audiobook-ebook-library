@@ -2,6 +2,9 @@
 
 A multi-user audiobook tracking and recommendation app built with React, Vite, Tailwind CSS, and Supabase. Live at https://audiolib.io.
 
+All project documentation (to-do list, designs, testing, and StoryLib's spec and
+runbook) is in [`docs/`](docs/README.md).
+
 ## What it is
 
 Sign in with Google (or email/password), create one or more **libraries** (per person, per genre — up to you), and track your audiobooks with covers, narrators, runtimes, ratings, and listening history. Claude-powered recommendations learn from what you love.

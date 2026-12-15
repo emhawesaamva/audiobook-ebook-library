@@ -1269,7 +1269,7 @@ rows:
 **R9-03 Run the Definition of Done (Part G.1)** and record results in
 `docs/storylib/parity-checklist.md`.
 
-**R9-04** Update `README.md`, `to-do.md` (add: AudioLib's Libby guide says ebooks
+**R9-04** Update `README.md`, `docs/to-do.md` (add: AudioLib's Libby guide says ebooks
 are skipped, but the CSV export can't be filtered; `identifyBook` in `ai.js` is
 unused; McpTokens says "Claude should list 20 tools" but there are 21; series
 numbers on AudioLib come from Audible's `sort`, not the book number; `/v1/messages`
@@ -1352,7 +1352,7 @@ their resolution, all already applied to the text above.
 | 7 | MCP `share_url` and `MCP_URL` hard-coded to audiolib.io (E1) | R1-03 brand values; R7-02 |
 | 8 | Deleting the "last library" guard and default-library selection would count the other app's libraries (E1/E2) | R5-02 filters by brand kind; AudioLib behaviour unchanged for audiobook-only accounts |
 | 9 | Goodreads exports have page counts; ignoring them weakens StoryLib imports (E1) | R4-03 reads "Number of Pages"; `cleanFields` drops it for audiobooks so AudioLib writes are unchanged (TEST-09) |
-| 10 | Libby CSV export has no format column, and AudioLib's guide claims ebooks are skipped (pre-existing inaccuracy) | Spike item 5 decides StoryLib's wording; AudioLib copy left untouched (E2) and the inaccuracy recorded in `to-do.md` (R9-04) |
+| 10 | Libby CSV export has no format column, and AudioLib's guide claims ebooks are skipped (pre-existing inaccuracy) | Spike item 5 decides StoryLib's wording; AudioLib copy left untouched (E2) and the inaccuracy recorded in `docs/to-do.md` (R9-04) |
 | 11 | An ebook token used at audiolib.io would present AudioLib identity with ebook data | D-12 / R7-03 refuse with the right URL |
 | 12 | Feedback couldn't tell the apps apart | D-17 nullable `brand`; AudioLib writes nothing |
 | 13 | Amazon Associates requires each site to be listed | F-05 before R8 |
@@ -1482,7 +1482,7 @@ name.
 
 Pre-existing AudioLib issues the review noticed (`/v1/messages` open relay,
 Admin counts without paging, series numbers from `sort`) are recorded for
-`to-do.md` in R9-04 and are not fixed under this plan (E2).
+`docs/to-do.md` in R9-04 and are not fixed under this plan (E2).
 
 **Pass 7 — consistency sweep after pass 6.** 113 P-rows numbered without gaps;
 13 DIFF rows; 21 decisions; F-01…F-13; INV-1 (a)–(i); every new R-, D-, F- and

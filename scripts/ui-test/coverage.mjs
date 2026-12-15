@@ -1214,7 +1214,7 @@ try {
     await page.keyboard.press("Escape");
   });
 
-  // ---------- backlog: flows the bug triage found uncovered (to-do.md) ----------
+  // ---------- backlog: flows the bug triage found uncovered (docs/to-do.md) ----------
   const freshPage = async () => {
     await page.goto("about:blank");
     await page.goto(FIRST_URL, { waitUntil: "domcontentloaded" });

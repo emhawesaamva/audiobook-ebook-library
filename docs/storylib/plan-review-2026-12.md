@@ -68,7 +68,7 @@ disproved.
 | ID | file:line | Finding | Severity | Proposed fix (section) |
 |---|---|---|---|---|
 | WR-1 | `vercel.json:4–7`; `src/main.jsx:82–88`; production check | P-01 lists `/signin` and `/login` as working routes. On audiolib.io today a direct load of either returns **404 text/plain** (`curl`, 2026-12-06), as does any unknown path; only `/` and `/share/*` serve the app. The routes work only after the app is already loaded. | medium | P-01 AudioLib cell: "`/` and `/share/:id` served; `/signin`, `/login` reachable in-app only (direct load 404)". Decide in RA-1 whether that changes. |
-| WR-2 | `api/_lib/mcp-tools.js:310–1046`; `src/components/McpTokens.jsx:139` | P-101 says 20 tools; the registry has **21**. AudioLib's own help text also says "Claude should list 20 tools" (a pre-existing copy error, not to be fixed under E2). | low | P-101: "21 tools and 1 prompt". Note the McpTokens copy in `to-do.md` (R9-04). |
+| WR-2 | `api/_lib/mcp-tools.js:310–1046`; `src/components/McpTokens.jsx:139` | P-101 says 20 tools; the registry has **21**. AudioLib's own help text also says "Claude should list 20 tools" (a pre-existing copy error, not to be fixed under E2). | low | P-101: "21 tools and 1 prompt". Note the McpTokens copy in `docs/to-do.md` (R9-04). |
 | WR-3 | `src/App.jsx:1097–1111` | P-20 says "7 strings"; the empty states are 10: seven per-filter strings, plus "library is empty", "no results for …" and the genre/rating fallback. | low | P-20: "10 strings". |
 | WR-4 | `src/lib/bookUtils.js:121`; R4-00 item 4 | P-50/R4-00 expect the Libby ebook segment `ebooks`. Libby drops it silently and shows every format; the working segment is `books` (spike item 4). | medium | P-50 StoryLib cell and R4-00 item 4: `/scope-auto/books/`. |
 | WR-5 | R4-00 item 3 | The expected Thunder list omits `ebook-kobo`, which 52 of 65 ebook items at LAPL carry (spike item 3). | low | Add `ebook-kobo` to the list. |
@@ -137,4 +137,4 @@ So the counts above aren't read as "everything else unchecked":
 - Series volume numbers on AudioLib come from Audible's `sort` index, not the book number
   (Fellowship shows as #3; spike item 2).
 - AudioLib's Libby guide says ebooks are skipped, but its documented CSV path can't skip them
-  (the plan already records this for `to-do.md`).
+  (the plan already records this for `docs/to-do.md`).

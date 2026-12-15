@@ -5,7 +5,7 @@ codebase and database. Everything written about it lives in this folder.
 
 **Start here:** `HANDOFF-storylib.md` — where things stand, how releases are
 merged and checked, and the rules for working on it. What is left to do is in
-`to-do.md` section 0 at the repo root.
+`docs/to-do.md` section 0.
 
 | File | What it is |
 |---|---|
