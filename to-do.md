@@ -6,9 +6,10 @@ Last reviewed: 2026-12-14.
 
 ## 0. StoryLib status (updated 2026-12-15)
 
-How the work is run (merging, smoke checks, R8 steps, environment): `docs/HANDOFF-storylib.md`.
-The plan is `PLAN-ebooks-addition.md`; parity and Definition of Done status are
-in `docs/parity-checklist.md`. Released to production: R0–R8. Em decided on
+All StoryLib documentation is in `docs/storylib/` (index: `docs/storylib/README.md`).
+How the work is run (merging, smoke checks, R8 steps, environment): `docs/storylib/HANDOFF-storylib.md`.
+The plan is `docs/storylib/PLAN-ebooks-addition.md`; parity and Definition of Done status are
+in `docs/storylib/parity-checklist.md`. Released to production: R0–R8. Em decided on
 2026-12-15 to ship everything left at once: R9-01 launch (#73), R9-02 (#72,
 no 14-day wait) and the backlog drafts #76–#78, in one release PR
 (`release/storylib-launch`).

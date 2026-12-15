@@ -1,8 +1,8 @@
 # R4-00 spike scripts (throwaway)
 
-Measurements behind `docs/ebook-sources-spike.md`. Not app code; nothing imports these.
+Measurements behind `docs/storylib/ebook-sources-spike.md`. Not app code; nothing imports these.
 Every request uses `User-Agent: storylib-spike/0.1`, at most one per second per host, with
-back-off on 429/503 (`common.mjs`). Sample: `docs/ebook-sources-sample.csv`.
+back-off on 429/503 (`common.mjs`). Sample: `docs/storylib/ebook-sources-sample.csv`.
 
 | Script | Item | Hosts | Time |
 |---|---|---|---|

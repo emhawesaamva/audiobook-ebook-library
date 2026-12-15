@@ -3,8 +3,8 @@
 How the StoryLib work (ebooks, storylib.io) is being run, so a new session
 can pick it up without the conversation that produced it. **What** is left
 and who owns it is in `to-do.md` section 0; **why** is in
-`PLAN-ebooks-addition.md`; parity and Definition of Done status are in
-`docs/parity-checklist.md`. Last updated 2026-12-14.
+`docs/storylib/PLAN-ebooks-addition.md`; parity and Definition of Done status are in
+`docs/storylib/parity-checklist.md`. Last updated 2026-12-14.
 
 ## Where things stand
 

@@ -1,6 +1,6 @@
 # StoryLib parity checklist
 
-Created by R0-06 of `PLAN-ebooks-addition.md`. One row per parity-matrix row
+Created by R0-06 of `docs/storylib/PLAN-ebooks-addition.md`. One row per parity-matrix row
 (Part C, P-01…P-113) and per deliberate difference (Part B, DIFF-01…13). The
 plan is the source of truth for *what* each row requires; this file records
 **who delivers it**, **which check proves it**, and **whether it is done**.

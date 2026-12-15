@@ -1,8 +1,8 @@
 # R4-00 spike: ebook data sources
 
 **Run:** 2026-12-06, against live services, from a developer machine.
-**Plan:** `PLAN-ebooks-addition.md`, section R4-00 (items 1–8) and decision D-08.
-**Sample:** `docs/ebook-sources-sample.csv`, 50 titles (25 standalone, 25 in series), first
+**Plan:** `docs/storylib/PLAN-ebooks-addition.md`, section R4-00 (items 1–8) and decision D-08.
+**Sample:** `docs/storylib/ebook-sources-sample.csv`, 50 titles (25 standalone, 25 in series), first
 published 1813–2025, including 10 that were first published in another language (Spanish,
 Italian, Japanese, Hebrew, Swedish, Chinese) and 9 published 2023–2025. The `expected_genre`
 column is my own label for each book. It is used only to score the genre mapping, and another
@@ -454,7 +454,7 @@ but only 16 of 43 rated works reach its 200-rating minimum, and 1 qualifies.
 
 ## Plan sections that must change
 
-Quoted IDs are from `PLAN-ebooks-addition.md`. The proposed wording is for Em to accept or edit.
+Quoted IDs are from `docs/storylib/PLAN-ebooks-addition.md`. The proposed wording is for Em to accept or edit.
 
 | Section | Change | Proposed wording |
 |---|---|---|
@@ -470,7 +470,7 @@ Quoted IDs are from `PLAN-ebooks-addition.md`. The proposed wording is for Em to
 | **R4-00 item 7** | User-Agent | "…set a `User-Agent` naming StoryLib and a role contact address Em chooses (Open Library grants 3 req/s only to identified requests); never a personal address." |
 | **P-84, R4-03** | Pace | "On the ebook config, Refresh metadata and import enrichment wait ≥ 1 s between Open Library lookups (≥ 0.34 s once identified)." |
 | **P-56 + new row** | Rating scale | "Ebook public rating is stored only when ≥ 10 ratings (`goodreads_rating` null otherwise). Crowd thresholds become per-kind config (`config.crowd`): the ebook values are calibrated from the measured +0.46★ offset (spike 1c) and re-checked on a held-out sample. That covers lukewarm (< 3.8 audiobook), crowd pick (≥ 4), Crowd filter (4.5+, and its label), agree (±0.5), gems (≥ +1) and contrarian (≥ 0.5)." |
-| **R4-02 genre** | Mapping | "Genre for ebooks uses an ebook subject mapping, validated on a second 50-title sample (not `docs/ebook-sources-sample.csv`) at ≥ 70% exact. Until then StoryLib leaves genre unset on auto-fill, as AudioLib does when Audible has none." |
+| **R4-02 genre** | Mapping | "Genre for ebooks uses an ebook subject mapping, validated on a second 50-title sample (not `docs/storylib/ebook-sources-sample.csv`) at ≥ 70% exact. Until then StoryLib leaves genre unset on auto-fill, as AudioLib does when Audible has none." |
 | **P-79, P-80, R4-03** | Libby CSV | StoryLib's Libby guide: "Libby's spreadsheet doesn't say which loans were ebooks, so audiobooks you borrowed come in too — untick them in the preview." This needs the CSV path to go through a preview for ebook libraries (it imports directly today). JSON filtering by `cover.format === "ebook"` stays, marked unverified until a real export is checked. |
 | **D-14, DIFF-12, F-06** | Email caveats | DIFF-12 StoryLib cell: "Google consent screen names AudioLib; password-reset and email-change emails follow the brand the account signed up on." F-06 step 0: "Export today's hosted AudioLib templates into `supabase/templates/audiolib/`; the `else` branch must equal them byte for byte (test renders the absent-brand case and compares)." |
 | **D-11, R6-03** | Kindle guide | Add: "Paste one page of Manage Your Content and Devices at a time (the importer reads the first 10,000 characters)." Guide URL and steps come from Em's item-8 run. |

@@ -1,6 +1,6 @@
 # Independent review of the StoryLib parity plan
 
-**Reviewed:** `PLAN-ebooks-addition.md` as of commit `2d9b57f` (branch `docs/lighter-storylib-plan`, PR #42).
+**Reviewed:** `docs/storylib/PLAN-ebooks-addition.md` as of commit `2d9b57f` (branch `docs/lighter-storylib-plan`, PR #42).
 **Date:** 2026-12-06.
 **Method:** I read every file under `src/`, `api/` and `public/` (the text files; I didn't
 inspect the PNG/ICO bytes), plus `index.html`, `vercel.json` and, for context, `vite.config.js`,
@@ -8,7 +8,7 @@ inspect the PNG/ICO bytes), plus `index.html`, `vercel.json` and, for context, `
 I checked every user-visible string, control, behaviour and data path against Part C (P-01…P-111)
 and Part E. Claims the plan makes about the code were checked against the code; four were checked
 against production with read-only `GET` requests. Facts from the R4 spike are cited as
-`docs/ebook-sources-spike.md`. The plan was not edited.
+`docs/storylib/ebook-sources-spike.md`. The plan was not edited.
 
 Severity: **high** = would ship a visible defect in StoryLib or change AudioLib, or would block
 an agent. **medium** = a real gap an agent would either get wrong or have to ask about.
@@ -30,7 +30,7 @@ safety-net steps are sound. But R0 is the only moment to capture some baselines,
 these findings need one:
 1. Record audiolib.io's HTTP status for unknown paths (RA-1).
 2. Export today's hosted auth email templates into the repo (RA-4).
-3. Give every parity row a concrete check name in `docs/parity-checklist.md` (CB-4).
+3. Give every parity row a concrete check name in `docs/storylib/parity-checklist.md` (CB-4).
 
 **Not ready for R3 onward** until the four high findings (MR-1, MR-2, RA-1, CB-1) have decisions,
 nor for R4 until the spike's open items (Google Books rerun, Kindle paste test) are recorded.

@@ -1,5 +1,5 @@
 // Verify the StoryLib schema migration before it goes to production
-// (PLAN-ebooks-addition.md R5-01, R5-03).
+// (docs/storylib/PLAN-ebooks-addition.md R5-01, R5-03).
 //
 //   npm run db:clone-prod          # production data into the LOCAL stack
 //   node scripts/verify-ebooks-migration.mjs
