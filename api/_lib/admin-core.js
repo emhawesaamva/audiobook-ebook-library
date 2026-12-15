@@ -27,6 +27,20 @@ async function verifyAdmin(supabaseUrl, secretKey, jwt) {
   return { caller, svc };
 }
 
+// PostgREST caps a response at 1000 rows by default, silently. Page through
+// until a short page, so counts keep growing past the cap.
+export const PAGE = 1000;
+export async function fetchAllRows(url, headers) {
+  const rows = [];
+  for (let offset = 0; ; offset += PAGE) {
+    const r = await fetch(`${url}${url.includes("?") ? "&" : "?"}limit=${PAGE}&offset=${offset}`, { headers });
+    if (!r.ok) throw new Error(`Row listing failed (${r.status})`);
+    const batch = await r.json();
+    rows.push(...batch);
+    if (batch.length < PAGE) return rows;
+  }
+}
+
 export async function handleAdminUsers(req, res, { supabaseUrl, secretKey }) {
   const json = makeJson(res);
 
@@ -57,9 +71,9 @@ export async function handleAdminUsers(req, res, { supabaseUrl, secretKey }) {
     }
 
     const [accounts, profiles, books] = await Promise.all([
-      fetch(`${supabaseUrl}/rest/v1/accounts?select=id,email,display_name,is_admin,created_at`, { headers: svc }).then((r) => r.json()),
-      fetch(`${supabaseUrl}/rest/v1/profiles?select=id,account_id&kind=eq.${encodeURIComponent(kind)}`, { headers: svc }).then((r) => r.json()),
-      fetch(`${supabaseUrl}/rest/v1/books?select=id,profile_id`, { headers: svc }).then((r) => r.json()),
+      fetchAllRows(`${supabaseUrl}/rest/v1/accounts?select=id,email,display_name,is_admin,created_at&order=id`, svc),
+      fetchAllRows(`${supabaseUrl}/rest/v1/profiles?select=id,account_id&kind=eq.${encodeURIComponent(kind)}&order=id`, svc),
+      fetchAllRows(`${supabaseUrl}/rest/v1/books?select=id,profile_id&order=id`, svc),
     ]);
 
     const profilesByAccount = new Map();

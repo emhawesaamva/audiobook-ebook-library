@@ -260,18 +260,3 @@ export async function repairImportRows(books, flagged, config = kindConfig(DEFAU
     return books; // best-effort; fall back to the (skipped/null) parsed rows
   }
 }
-
-// Quick identification of a book from a free-text description (Add form).
-export async function identifyBook(query, profileName, config = kindConfig(DEFAULT_KIND)) {
-  const d = await claudeFetch({
-    model: "claude-haiku-4-5-20251001",
-    max_tokens: 500,
-    system: config.prompts.identifyBookSystem(profileName),
-    messages: [{ role: "user", content: query }],
-  });
-  if (d.error) throw new Error(d.error.message);
-  const txt = d.content?.find((b) => b.type === "text")?.text ?? "";
-  const parsed = JSON.parse(txt.replace(/```json|```/g, "").trim());
-  if (parsed.error) return null;
-  return parsed;
-}

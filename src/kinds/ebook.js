@@ -153,15 +153,6 @@ Return JSON only, no markdown:
     : `Find me an ebook ${lovedAuthors.length ? `similar to books by these loved authors: ${lovedAuthors.join(", ")}` : "that is highly rated and popular"}. Already in my library — do not suggest these: ${excludeTitles.join(", ") || "none"}. Return one well-known match.`;
     },
 
-    identifyBookSystem(profileName) {
-      return `Identify the most likely book from the user's description. ${profileName} reads ebooks on Kindle. Return JSON only, no markdown:
-{"title":"","author":"","genre":"","subgenre":"","series":false,"seriesName":""}
-genre: one of Science Fiction, Fantasy, Horror, Thriller, Mystery, Romance, Historical Fiction, Literary Fiction, Nonfiction, Memoir, Biography, Young Adult, Children, Other.
-subgenre: short descriptor like "Cyberpunk", "Space Opera", "Grimdark", "High Fantasy", or similar.
-series/seriesName: whether the book is part of a series and its name.
-If you cannot identify the book, return {"error":"not found"}.`;
-    },
-
     identifyListSystem: `You convert messy pasted text into a structured list of books. The text may have numbering, bullets, emoji, dates, page numbers, half-remembered titles, or commentary mixed in. Extract every book you can identify.
 
 Return JSON only, no markdown:
