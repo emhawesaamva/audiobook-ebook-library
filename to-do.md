@@ -14,7 +14,8 @@ on production 2026-12-14, still noindex until #73).
 ### Waiting on Em
 - [ ] **Decide when StoryLib launches publicly**: merge #73 (removes noindex),
       then submit `storylib.io/sitemap.xml` in Google Search Console (F-08).
-- [ ] *(Optional, only if needed)* A role contact email for Open Library (F-11).
+- [x] Open Library contact email (F-11): the User-Agent already names
+      hello@storylib.io; nothing needed.
 
 ### Agent, in order
 1. Merge #75 (F-06 templates kept for later, docs) when green.
@@ -88,16 +89,16 @@ import steps (`paste-import-stubbed`, `import-ai-mapped-with-series`,
 
 ## 1. Known gaps and open questions
 
-### Series headers never show availability
-Only volumes are checked, since a header has no status of its own. A header for a
-series you want shows no badge at all. An aggregate ("3 of 5 available") would be
-better but needs a rule for mixed states.
+### Series headers never show availability — **done (2026-12-15)**
+`seriesLibbyBadge` sums up the volumes you are still deciding on: any available
+→ "Libby · 2 of 3 available"; else any hold → "Libby on hold"; else the shortest
+wait; else the store-only label.
 
-### The Anthropic → Gemini fallback has never actually run
-`app_settings` has no `ai_credit_exhausted` row, so the path has never fired in
-production. It has unit tests (`test/messages-core.test.js`), but the real
-Anthropic error shape has never been observed. Worth a deliberate test the next
-time credit is intentionally exhausted.
+### The Anthropic → Gemini fallback has never actually run — **verified (2026-12-15)**
+A forced-Gemini request to production `/v1/messages` returned a real Gemini
+answer in the Anthropic shape (`_provider: "gemini"`). The credit-exhausted
+trigger matches Anthropic's documented "credit balance is too low" message and
+is unit-tested; it will only be seen live when credit actually runs out.
 
 ***
 
@@ -122,13 +123,14 @@ time credit is intentionally exhausted.
     PostgREST's 1000-row cap the numbers will quietly stop growing.
   - AudioLib's Libby import guide says ebooks are skipped, but Libby's CSV export
     has no format column, so they can't be filtered out (pre-existing).
+    **Fixed:** the guide now points to the Data (JSON) export, as StoryLib's does.
 
 - **Bundle size.** The production build emits a >500KB chunk warning. Code-splitting
   the Admin tab and the import pipeline would be the obvious first cut.
 
-- **E2E does not cover** the drawer's hover/pin behaviour, or the
-  Admin tab (needs an admin-flagged account). OAuth and email-confirmation flows
-  are deliberately out of scope — see the header comment in `coverage.mjs`.
+- **E2E coverage — done:** `up-next-drawer-hover-and-pin` covers hover, pin,
+  Escape and click-away; `admin-tab` already covered Admin. OAuth and
+  email-confirmation flows stay out of scope (header comment in `coverage.mjs`).
 
 - **`libbySearchUrl`'s no-library fallback** points at `overdrive.com/search` with
   no language filter, while every other Libby link is pinned to `language-en`.
