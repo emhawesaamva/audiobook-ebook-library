@@ -31,7 +31,18 @@ no 14-day wait) and the backlog drafts #76–#78, in one release PR
    DOD-9 once the default is dropped).
 4. Merge #81 (backlog batch 2: series numbers, header availability, Libby
    guide, drawer e2e, StoryLib docs moved to `docs/storylib/`).
-5. After Em submits the sitemap: one browser check of OverDrive's language
+5. **Branch and worktree cleanup** (Em: "document this as an item we need
+   to do", 2026-12-15 — do it once #80 and #81 have merged, not before):
+   - GitHub: delete every branch whose PR is merged or closed (22 on
+     2026-12-15, plus #72/#73/#76–#81's once merged). GitHub can restore a
+     deleted PR branch from the PR page.
+   - This computer: remove the idle worktrees `AudioLib-io-int`, `-r2`, `-r3`,
+     `-r5m` (all clean on 2026-12-15; check `git status` again first), stop the
+     leftover dev server on :5173 (from `-r5m`), switch the main `AudioLib-io`
+     checkout from `storylib/r1-brand-theme` to `master`, prune local branches
+     (`git fetch --prune`, then delete those already merged), and finally
+     remove the `AudioLib-io-r5` worktree.
+6. After Em submits the sitemap: one browser check of OverDrive's language
    filter (overdrive.com blocks automated requests), then fix `libbySearchUrl`'s
    fallback.
 
