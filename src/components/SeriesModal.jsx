@@ -55,7 +55,7 @@ function SeriesQualityCurve({ books }) {
   );
 }
 
-export default function SeriesModal({ series, recommenders = [], allTags = [], libbyKey, affiliateTag, onLibbyHold, onClose, onSaveSub, onDeleteSub, onEditHeader, onDeleteSeries, onAddVolumes, onToast }) {
+export default function SeriesModal({ series, recommenders = [], allTags = [], libbyKey, affiliateTag, onLibbyHold, onQueueToggle, onClose, onSaveSub, onDeleteSub, onEditHeader, onDeleteSeries, onAddVolumes, onToast }) {
   const { t, config } = useKind();
   const secondary = fieldWithRole(config, "secondaryCreator");
   const [subForm, setSubForm] = useState(null);
@@ -187,6 +187,7 @@ export default function SeriesModal({ series, recommenders = [], allTags = [], l
                     onEdit={() => setSubForm(b)}
                     onDelete={async () => { await onDeleteSub(b.id); onToast?.({ text: `Deleted "${b.title}"` }); }}
                     onLibbyHold={onLibbyHold}
+                    onQueueToggle={onQueueToggle ? () => onQueueToggle(b) : undefined}
                     onClose={() => setOpenMenu(null)}
                   />
                 )}

@@ -321,7 +321,7 @@ try {
 
   // ---------- FILTERS / SEARCH / SORT ----------
   await step("filter-pills", async () => {
-    await page.getByRole("button", { name: "Read", exact: true }).click();
+    await page.getByRole("button", { name: S["status.read"], exact: true }).click();
     await page.getByText("Project Hail Mary").first().waitFor({ state: "visible" });
     if (await page.getByText(/^Dune$/).isVisible().catch(() => false)) throw new Error("Read filter should hide want-to-read Dune");
     await page.getByRole("button", { name: "All", exact: true }).click();
@@ -348,7 +348,7 @@ try {
     await page.getByRole("button", { name: /^Edit/ }).click();
     await page.locator('select:has(option[value="wanttoread"])').first().selectOption("reading");
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await page.getByRole("button", { name: "Reading", exact: true }).click(); // filter to in-progress
+    await page.getByRole("button", { name: S["status.reading"], exact: true }).click(); // filter to in-progress
     await page.getByText("Dune").first().waitFor({ state: "visible" });
     await page.getByRole("button", { name: "All", exact: true }).click();
   });
@@ -362,7 +362,7 @@ try {
   await step("up-next-drawer-hover-and-pin", async () => {
     // Desktop drawer: hovering the handle peeks it open and leaving closes it;
     // a click pins it open until Escape or a click elsewhere.
-    const handle = page.locator("[data-upnext-drawer] > button[aria-label^='Now Reading and Up Next']");
+    const handle = page.locator(`[data-upnext-drawer] > button[aria-label^='${S["upNext.nowTitle"]} and Up Next']`);
     const expanded = async () => (await handle.getAttribute("aria-expanded")) === "true";
     const away = async () => page.mouse.move(900, 40);
     await away();
@@ -704,7 +704,7 @@ try {
 
   await step("updated-book-status-advanced", async () => {
     await page.locator('button[aria-label="Close"]').first().click().catch(() => {});
-    await page.getByRole("button", { name: "Read", exact: true }).click(); // Recursion moved want-to-read -> read
+    await page.getByRole("button", { name: S["status.read"], exact: true }).click(); // Recursion moved want-to-read -> read
     await page.getByText("Recursion").first().waitFor({ state: "visible", timeout: 10000 });
     await page.getByRole("button", { name: "All", exact: true }).click().catch(() => {});
   });

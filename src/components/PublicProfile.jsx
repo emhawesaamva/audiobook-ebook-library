@@ -61,9 +61,9 @@ function assembleBooks(rows) {
 
 const FILTERS = [
   ["all", "All"],
-  ["read", "Read"],
-  ["reading", "Reading"],
-  ["wanttoread"], // no label here: the kind's status name is filled in at render
+  ["read"], // no label here: the kind's status names are filled in at render
+  ["reading"],
+  ["wanttoread"],
   ["crowd", null], // "Crowd 4.5+": the kind's crowd filter threshold, filled in at render
   ["loved", "Loved"],
 ];

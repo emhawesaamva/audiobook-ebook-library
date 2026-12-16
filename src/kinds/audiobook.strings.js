@@ -6,8 +6,8 @@
 // keys (TEST-03).
 export default {
   // ---- statuses (bookUtils STATUS_LABEL / STATUS_SHORT) ----
-  "status.read": "Read",
-  "status.reading": "Reading",
+  "status.read": "Listened",
+  "status.reading": "Listening",
   "status.wanttoread": "Want to Listen",
   "status.recommended": "Recommended",
   "status.dnf": "DNF",
@@ -86,6 +86,10 @@ export default {
   "upNext.startAria": "Start listening to {title}",
   "upNext.startTitle": "Start listening",
   "upNext.dualTitle": "Listening",
+  "upNext.nowTitle": "Now Listening",
+  "upNext.nowCount": "{n} listening",
+  "upNext.finishAria": "Mark {title} as listened",
+  "upNext.finishTitle": "Finished",
 
   // ---- book form ----
   "form.searchStore": "Search Audible",

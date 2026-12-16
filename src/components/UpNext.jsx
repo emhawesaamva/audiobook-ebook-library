@@ -12,10 +12,10 @@
 // already partway through.
 import { useState, useEffect, useRef } from "react";
 import { Cover } from "./shared.jsx";
-import { ChevronUp, ChevronDown, Play, X } from "lucide-react";
+import { ChevronUp, ChevronDown, Play, X, Check } from "lucide-react";
 import { useKind } from "../kinds/KindContext.jsx";
 
-export default function UpNext({ queue, reading = [], onReorder, onRemove, onStart }) {
+export default function UpNext({ queue, reading = [], onReorder, onRemove, onStart, onFinish }) {
   const { t, config, icons: { drawer: DrawerIcon, queue: QueueIcon } } = useKind();
   const [hovered, setHovered] = useState(false);
   const [pinned, setPinned] = useState(false);
@@ -91,6 +91,11 @@ export default function UpNext({ queue, reading = [], onReorder, onRemove, onSta
     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-500/20 text-accent-700 dark:text-accent-400">
       <DrawerIcon className="h-3 w-3" />
     </span>,
+    onFinish && (
+      <div className="flex shrink-0 items-center opacity-100 transition [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/q:opacity-100">
+        <button onClick={() => onFinish(b)} className="rounded p-1.5 text-zinc-500 hover:bg-accent-100 hover:text-accent-700 dark:hover:bg-accent-700/20 dark:hover:text-accent-400 cursor-pointer" aria-label={t("upNext.finishAria", { title: b.title })} title={t("upNext.finishTitle")}><Check className="h-3.5 w-3.5" /></button>
+      </div>
+    ),
   );
 
   const heading = (text, n) => (
@@ -111,7 +116,7 @@ export default function UpNext({ queue, reading = [], onReorder, onRemove, onSta
     <>
       {reading.length > 0 && (
         <>
-          {dual && heading("Now Reading", reading.length)}
+          {dual && heading(t("upNext.nowTitle"), reading.length)}
           {reading.map(readingRow)}
         </>
       )}
@@ -126,11 +131,11 @@ export default function UpNext({ queue, reading = [], onReorder, onRemove, onSta
 
   // The bar across the top names whatever is actually in there, so a drawer
   // holding only a queue still says "Up Next" the way it always has.
-  const title = dual ? t("upNext.dualTitle") : reading.length > 0 ? "Now Reading" : "Up Next";
+  const title = dual ? t("upNext.dualTitle") : reading.length > 0 ? t("upNext.nowTitle") : "Up Next";
   // Same two numbers on the bar and on the handle, so the drawer says the same
   // thing open or shut.
   const counts = [
-    reading.length > 0 && `${reading.length} reading`,
+    reading.length > 0 && t("upNext.nowCount", { n: reading.length }),
     queue.length > 0 && `${queue.length} queued`,
   ].filter(Boolean).join(" · ");
 
@@ -172,7 +177,7 @@ export default function UpNext({ queue, reading = [], onReorder, onRemove, onSta
         <button
           onClick={() => setPinned((p) => !p)}
           aria-expanded={open}
-          aria-label={`Now Reading and Up Next, ${counts}`}
+          aria-label={`${t("upNext.nowTitle")} and Up Next, ${counts}`}
           className="pointer-events-auto flex cursor-pointer items-center rounded-r-lg bg-accent-500 px-1 py-6 shadow-lg transition-colors hover:bg-accent-400"
         >
           <span className="flex items-center gap-2 text-sm font-bold uppercase leading-none tracking-wider text-zinc-900 [writing-mode:vertical-rl]">
