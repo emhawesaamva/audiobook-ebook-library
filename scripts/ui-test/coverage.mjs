@@ -321,7 +321,7 @@ try {
 
   // ---------- FILTERS / SEARCH / SORT ----------
   await step("filter-pills", async () => {
-    await page.getByRole("button", { name: "Read", exact: true }).click();
+    await page.getByRole("button", { name: S["status.read"], exact: true }).click();
     await page.getByText("Project Hail Mary").first().waitFor({ state: "visible" });
     if (await page.getByText(/^Dune$/).isVisible().catch(() => false)) throw new Error("Read filter should hide want-to-read Dune");
     await page.getByRole("button", { name: "All", exact: true }).click();
@@ -348,7 +348,7 @@ try {
     await page.getByRole("button", { name: /^Edit/ }).click();
     await page.locator('select:has(option[value="wanttoread"])').first().selectOption("reading");
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await page.getByRole("button", { name: "Reading", exact: true }).click(); // filter to in-progress
+    await page.getByRole("button", { name: S["status.reading"], exact: true }).click(); // filter to in-progress
     await page.getByText("Dune").first().waitFor({ state: "visible" });
     await page.getByRole("button", { name: "All", exact: true }).click();
   });
@@ -362,7 +362,7 @@ try {
   await step("up-next-drawer-hover-and-pin", async () => {
     // Desktop drawer: hovering the handle peeks it open and leaving closes it;
     // a click pins it open until Escape or a click elsewhere.
-    const handle = page.locator("[data-upnext-drawer] > button[aria-label^='Now Reading and Up Next']");
+    const handle = page.locator(`[data-upnext-drawer] > button[aria-label^='${S["upNext.nowTitle"]} and Up Next']`);
     const expanded = async () => (await handle.getAttribute("aria-expanded")) === "true";
     const away = async () => page.mouse.move(900, 40);
     await away();
@@ -704,7 +704,7 @@ try {
 
   await step("updated-book-status-advanced", async () => {
     await page.locator('button[aria-label="Close"]').first().click().catch(() => {});
-    await page.getByRole("button", { name: "Read", exact: true }).click(); // Recursion moved want-to-read -> read
+    await page.getByRole("button", { name: S["status.read"], exact: true }).click(); // Recursion moved want-to-read -> read
     await page.getByText("Recursion").first().waitFor({ state: "visible", timeout: 10000 });
     await page.getByRole("button", { name: "All", exact: true }).click().catch(() => {});
   });
@@ -1150,24 +1150,36 @@ try {
 
   await step("share-add-to-my-library", async () => {
     const [lib] = await kindLibraries();
-    await page.goto(`${BASE}/share/${lib.id}`, { waitUntil: "domcontentloaded" });
-    await page.locator('[data-book-card="book"]').first().waitFor({ state: "visible" });
-    const count = async () => {
-      const ids = (await kindLibraries()).map((l) => l.id).join(",");
-      return (await service.rest(`books?profile_id=in.(${ids})&select=id`)).length;
+    // An empty library of this kind to add into, so the add has somewhere it
+    // isn't already (adding a book back into its own shelf is refused).
+    await service.rest("profiles", { method: "POST", body: { account_id: await me(), name: "Share Target", kind: KIND.kind } });
+    const target = (await kindLibraries()).find((l) => l.name === "Share Target");
+    const inTarget = async () => (await service.rest(`books?profile_id=eq.${target.id}&select=id`)).length;
+    const addFirstBook = async () => {
+      await page.goto(`${BASE}/share/${lib.id}`, { waitUntil: "domcontentloaded" });
+      await page.locator('[data-book-card="book"]').first().waitFor({ state: "visible" });
+      // The book's dialog carries "Add to my library"; with more than one
+      // library of this kind the page asks which.
+      await page.locator('[data-book-card="book"]').first().click();
+      await page.getByRole("button", { name: "Add to my library" }).first().click();
+      await page.getByRole("radio").and(page.locator(`[value="${target.id}"]`)).check();
+      await page.getByRole("button", { name: "Add to Library", exact: true }).click();
     };
-    const before = await count();
-    // The book's dialog carries "Add to my library".
-    await page.locator('[data-book-card="book"]').first().click();
-    await page.getByRole("button", { name: "Add to my library" }).first().click();
-    // With more than one library of this kind, the page asks which.
-    const pick = page.getByRole("button", { name: "Add to Library", exact: true });
-    if (await pick.waitFor({ state: "visible", timeout: 3000 }).then(() => true, () => false)) await pick.click();
-    for (let i = 0; i < 20; i++) {
-      if ((await count()) > before) return;
-      await page.waitForTimeout(300);
+    try {
+      await addFirstBook();
+      let added = false;
+      for (let i = 0; i < 20 && !added; i++) {
+        added = (await inTarget()) === 1;
+        if (!added) await page.waitForTimeout(300);
+      }
+      if (!added) throw new Error("Add to my library added nothing");
+      // The same book again: refused, no second copy (A-SH-03 / S-SH-03).
+      await addFirstBook();
+      await page.getByText("Already in Share Target").waitFor({ state: "visible" });
+      if ((await inTarget()) !== 1) throw new Error("second add made a duplicate");
+    } finally {
+      await service.rest(`profiles?id=eq.${target.id}`, { method: "DELETE" });
     }
-    throw new Error("Add to my library added nothing");
   });
 
   await step("admin-tab", async () => {

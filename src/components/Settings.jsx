@@ -16,6 +16,7 @@ import { updateBook } from "../lib/db.js";
 import { runImport, diffImport, formatToSource } from "../lib/importBooks.js";
 import { useKind } from "../kinds/KindContext.jsx";
 import { fieldList } from "../kinds/fields.js";
+import { flattenBooks } from "../lib/bookUtils.js";
 
 const AGE_GROUPS = [
   { value: "adult", label: "Adult" },
@@ -30,6 +31,8 @@ export default function Settings({
   onLibbyKeyChange, onRefreshDone, onClose, onSignOut, onToast,
 }) {
   const { t, tRich, config } = useKind();
+  // Volumes, not entries: a series counts each of its books.
+  const bookCount = flattenBooks(books ?? []).length;
   const [name, setName] = useState(profile.name);
   const [confirming, setConfirming] = useState(false);
   const [libby, setLibby] = useState(libbyKey ?? "");
@@ -303,7 +306,7 @@ export default function Settings({
             <div className="flex flex-wrap gap-2">
               <button onClick={() => fileRef.current?.click()} className={btnSecondary}><Upload className="h-4 w-4" /> Import</button>
               <PasteImport onConfirm={(rows) => importParsed(rows, "your list")} onToast={onToast} />
-              <button onClick={() => download(`${profile.name}-library.csv`, booksToCSV(books), "text/csv")} className={btnSecondary}><Download className="h-4 w-4" /> Export CSV</button>
+              <button onClick={() => download(`${profile.name}-library.csv`, booksToCSV(books, config), "text/csv")} className={btnSecondary}><Download className="h-4 w-4" /> Export CSV</button>
               <button onClick={() => download(`${profile.name}-library.json`, JSON.stringify(books, null, 2), "application/json")} className={btnSecondary}><Download className="h-4 w-4" /> Export JSON</button>
               <input ref={fileRef} type="file" accept=".csv,.json" onChange={handleImport} className="hidden" />
             </div>
@@ -361,7 +364,7 @@ export default function Settings({
       <div className={section}>
         {confirming ? (
           <ConfirmRow
-            message={`Delete "${profile.name}" and all its books? This cannot be undone.`}
+            message={`Delete "${profile.name}" and all ${bookCount} book${bookCount === 1 ? "" : "s"} in it? This cannot be undone.`}
             onConfirm={onDeleteProfile}
             onCancel={() => setConfirming(false)}
           />

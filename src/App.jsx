@@ -91,7 +91,8 @@ export function LoadFailed({ message, onRetry }) {
 }
 
 const FILTERS = [
-  ["all", "All"], ["reading", "Reading"], ["read", "Read"], ["loved", "Loved"],
+  // "status": the kind's status name (Listening / Reading), filled in at render.
+  ["all", "All"], ["reading", "status"], ["read", "status"], ["loved", "Loved"],
   ["recommended", "Recommended"], ["want", "Want"], ["dnf", "DNF"],
   ["crowd", null], // "Crowd 4.5+": the kind's crowd filter threshold, filled in at render
 ];
@@ -261,6 +262,13 @@ export default function App({ session, onSignOut }) {
       setBanner({ text: `Couldn't load library: ${e.message}`, isError: true });
     }
     setBooksReady(true);
+  }, []);
+
+  // Signing out unmounts the app: put the page's own title back, so the
+  // landing page doesn't keep saying "<library> · StoryLib.io".
+  useEffect(() => {
+    const initial = document.title;
+    return () => { document.title = initial; };
   }, []);
 
   useEffect(() => {
@@ -539,7 +547,7 @@ export default function App({ session, onSignOut }) {
       queue_position: null,
     });
     await refreshBooks();
-    setToast({ text: `Borrowed "${book.title}" — it's in Now Reading` });
+    setToast({ text: `Borrowed "${book.title}" — it's in ${t("upNext.nowTitle")}` });
   });
 
   // ---- library holds ----
@@ -598,6 +606,14 @@ export default function App({ session, onSignOut }) {
     await db.updateBook(book.id, { status: "reading", date_started: today(), queue_position: null });
     await refreshBooks();
     setToast({ text: `Started "${book.title}"` });
+  });
+
+  // The drawer's Finished button: the same status change the edit form makes
+  // (finish date stamped, start date kept), without opening it. Rate it later.
+  const finishBook = guard(async (book) => {
+    await db.updateBook(book.id, withStatusEffects({ status: "read" }, book));
+    await refreshBooks();
+    setToast({ text: `Finished "${book.title}"` });
   });
 
   // ---- profiles ----
@@ -963,7 +979,7 @@ export default function App({ session, onSignOut }) {
 
         {tab === "library" && (
           <>
-            <UpNext queue={upNext} reading={nowReading} onReorder={async (entries) => { await db.setQueuePositions(entries); refreshBooks(); }} onRemove={queueToggle} onStart={startListening} />
+            <UpNext queue={upNext} reading={nowReading} onReorder={async (entries) => { await db.setQueuePositions(entries); refreshBooks(); }} onRemove={queueToggle} onStart={startListening} onFinish={finishBook} />
             {upNext.length === 0 && crowdPick && (
               <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-accent-200/70 bg-accent-50/50 px-3 py-2.5 text-sm dark:border-accent-700/30 dark:bg-accent-700/5">
                 <span className="flex items-center gap-2">
@@ -980,7 +996,7 @@ export default function App({ session, onSignOut }) {
             {/* toolbar */}
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <div className="flex flex-wrap gap-1">
-                {FILTERS.map(([f, label]) => [f, label ?? `Crowd ${config.crowd.absolute.filter}+`]).map(([f, label]) => (
+                {FILTERS.map(([f, label]) => [f, label === "status" ? t(`status.${f}`) : label ?? `Crowd ${config.crowd.absolute.filter}+`]).map(([f, label]) => (
                   <button
                     key={f}
                     onClick={() => setFilter(f)}
@@ -1183,6 +1199,7 @@ export default function App({ session, onSignOut }) {
           allTags={allTags}
           libbyKey={prefs.libby_key}
           onLibbyHold={promptHold}
+          onQueueToggle={queueToggle}
           affiliateTag={appSettings.affiliate_tag || null}
           onClose={() => setSeriesOpen(null)}
           onEditHeader={() => { setForm({ book: activeSeries }); setSeriesOpen(null); }}

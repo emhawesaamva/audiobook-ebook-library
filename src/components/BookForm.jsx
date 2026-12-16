@@ -237,7 +237,7 @@ export default function BookForm({
                       )}
                     </span>
                     <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">
-                      {r.author}{secondary && r[secondary.key] ? ` · ${r[secondary.key]}` : ""}{r.year ? ` · ${r.year}` : ""}
+                      {r.author}{secondary && r[secondary.key] ? ` · ${r[secondary.key]}` : ""}{r.year ? ` · ${r.year}` : ""}{config.effort.short(r) ? ` · ${config.effort.short(r)}` : ""}
                       {r.series ? ` · ${r.series.title}${r.series.position ? ` #${r.series.position}` : ""}` : ""}
                     </span>
                   </span>

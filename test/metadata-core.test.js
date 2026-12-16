@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { searchBooks, seriesVolumes, libbyAvailability, handleMetadataRequest } from "../api/_lib/metadata-core.js";
+import { searchBooks, seriesVolumes, libbyAvailability, handleMetadataRequest, categoriesToGenre } from "../api/_lib/metadata-core.js";
 
 function fakeReq(url) {
   return { url };
@@ -792,4 +792,40 @@ test("series drops dramatized editions and names the series from its volumes", a
     assert.equal(res.json.series, "Murderbot Diaries");
     assert.deepEqual(res.json.volumes.map((v) => [v.id, v.title]), [["N5", "Network Effect"]]);
   } finally { globalThis.fetch = realFetch; }
+});
+
+// Real ladders from Audible (2026-12-15). Audible lists them alphabetically, so
+// the first one used to decide the genre (Thriller, Fantasy, Romance, Classics).
+test("categoriesToGenre: the genre most ladders agree on wins", () => {
+  const L = (...paths) => paths.map((p) => ({ ladder: p.split(" > ").map((name) => ({ name })) }));
+  const cases = [
+    ["Project Hail Mary", L(
+      "Mystery, Thriller & Suspense > Thriller & Suspense > Suspense",
+      "Science Fiction & Fantasy > Science Fiction > Adventure",
+      "Science Fiction & Fantasy > Science Fiction > Hard Science Fiction",
+      "Science Fiction & Fantasy > Science Fiction > Space Opera"), "Science Fiction", "Adventure"],
+    ["All Systems Red", L(
+      "Science Fiction & Fantasy > Fantasy",
+      "Science Fiction & Fantasy > Science Fiction > Adventure",
+      "Science Fiction & Fantasy > Science Fiction > Hard Science Fiction"), "Science Fiction", "Adventure"],
+    ["Gideon the Ninth (tie → pattern order)", L(
+      "LGBTQ+ > Romance",
+      "Science Fiction & Fantasy > Fantasy",
+      "Science Fiction & Fantasy > Fantasy > Epic",
+      "Science Fiction & Fantasy > Science Fiction > Adventure",
+      "Science Fiction & Fantasy > Science Fiction > Space Opera"), "Science Fiction", "Adventure"],
+    ["The Night Circus", L(
+      "Literature & Fiction > Genre Fiction > Literary Fiction",
+      "Romance > Fantasy",
+      "Science Fiction & Fantasy > Fantasy > Historical"), "Fantasy", "Historical"],
+    ["Legends & Lattes", L(
+      "Literature & Fiction > Classics",
+      "Science Fiction & Fantasy > Fantasy > Action & Adventure",
+      "Science Fiction & Fantasy > Fantasy > Gaslamp"), "Fantasy", "Gaslamp"],
+  ];
+  for (const [name, ladders, genre, subgenre] of cases) {
+    assert.deepEqual(categoriesToGenre(ladders), { genre, subgenre }, name);
+  }
+  assert.deepEqual(categoriesToGenre([]), { genre: null, subgenre: null });
+  assert.deepEqual(categoriesToGenre(undefined), { genre: null, subgenre: null });
 });

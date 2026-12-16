@@ -175,15 +175,22 @@ const safeName = (name) => name.replace(/[^a-z0-9._-]/gi, "_");
 // other). So for the screenshot only, the pointer is parked in the top-right
 // corner, over the header's empty edge, and then put back where it was, so the
 // suite carries on exactly as before. Returns the function that puts it back.
+//
+// It parks even when the page has seen no pointer move yet. After a reload
+// the pointer still sits wherever the last step left it, and Chrome hovers
+// whatever lands under it once the page lays out (seen 2026-12-16: the
+// "Switch B" tab hovered in one run, a book card's border in the other). With
+// no known position there is nothing to put back; Playwright moves the
+// pointer itself before its next click or hover.
 async function parkPointer(page) {
   const was = await page.evaluate(() => window.__capturePointer ?? null);
   const vp = page.viewportSize();
-  if (!was || !vp) return async () => {};
+  if (!vp) return async () => {};
   await page.mouse.move(vp.width - 2, 2);
   // Let Chrome render the un-hovered state. A real wait, in Node: the page's
   // own timers and animation frames run on the fake clock.
   await new Promise((r) => setTimeout(r, 150));
-  return async () => { await page.mouse.move(was[0], was[1]); };
+  return async () => { if (was) await page.mouse.move(was[0], was[1]); };
 }
 
 // Call after a step passes.

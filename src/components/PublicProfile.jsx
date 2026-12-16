@@ -9,9 +9,9 @@ import Stats from "./Stats.jsx";
 import { Stars, StatusChip, Cover, selectArrowStyle } from "./shared.jsx";
 import {
   getStatus, calcSeriesRating,
-  goodreadsSearchUrl, flattenBooks,
+  goodreadsSearchUrl, flattenBooks, sameTitle,
 } from "../lib/bookUtils.js";
-import { createBook, listProfiles, getAppSettings } from "../lib/db.js";
+import { createBook, listProfiles, getAppSettings, loadBooks } from "../lib/db.js";
 import {
   Library, X, Check, Grid3x3, LayoutGrid, List,
   BookOpen, Plus, BarChart3,
@@ -61,9 +61,9 @@ function assembleBooks(rows) {
 
 const FILTERS = [
   ["all", "All"],
-  ["read", "Read"],
-  ["reading", "Reading"],
-  ["wanttoread"], // no label here: the kind's status name is filled in at render
+  ["read"], // no label here: the kind's status names are filled in at render
+  ["reading"],
+  ["wanttoread"],
   ["crowd", null], // "Crowd 4.5+": the kind's crowd filter threshold, filled in at render
   ["loved", "Loved"],
 ];
@@ -228,8 +228,10 @@ export default function PublicProfile({ profileId }) {
     async function load() {
       try {
         const { data: prof, error: pe } = await anonClient
-          .from("profiles").select("*").eq("id", profileId).single();
+          .from("profiles").select("*").eq("id", profileId).maybeSingle();
         if (pe) throw pe;
+        // No such library: leave profile null for the "Library not found" page.
+        if (!prof) return;
         setProfile(prof);
         const { data: rows, error: be } = await anonClient
           .from("books").select("*").eq("profile_id", profileId).order("created_at");
@@ -282,6 +284,16 @@ export default function PublicProfile({ profileId }) {
 
   async function doAdd(book, targetProfileId) {
     try {
+      // Already on that shelf (any status, series volumes included): don't
+      // make a second copy.
+      const have = flattenBooks(await loadBooks(targetProfileId));
+      if (have.some((b) => sameTitle(b.title, book.title))) {
+        const lib = viewerProfiles.find((p) => p.id === targetProfileId);
+        setAddingBook(null);
+        setAddError(`Already in ${lib?.name ?? "that library"}`);
+        setTimeout(() => setAddError(null), 4000);
+        return;
+      }
       await createBook({
         profile_id: targetProfileId,
         // What the shelf's book carries over: the registry's "shareCopy" fields.

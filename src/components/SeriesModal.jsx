@@ -55,7 +55,7 @@ function SeriesQualityCurve({ books }) {
   );
 }
 
-export default function SeriesModal({ series, recommenders = [], allTags = [], libbyKey, affiliateTag, onLibbyHold, onClose, onSaveSub, onDeleteSub, onEditHeader, onDeleteSeries, onAddVolumes, onToast }) {
+export default function SeriesModal({ series, recommenders = [], allTags = [], libbyKey, affiliateTag, onLibbyHold, onQueueToggle, onClose, onSaveSub, onDeleteSub, onEditHeader, onDeleteSeries, onAddVolumes, onToast }) {
   const { t, config } = useKind();
   const secondary = fieldWithRole(config, "secondaryCreator");
   const [subForm, setSubForm] = useState(null);
@@ -141,6 +141,8 @@ export default function SeriesModal({ series, recommenders = [], allTags = [], l
               {missing.map((v) => (
                 <li key={v[config.series.volumeKey]} className="text-zinc-600 dark:text-zinc-300">
                   {v.position != null && <span className="text-xs text-zinc-500 dark:text-zinc-400">#{v.position}</span>} {v.title}
+                  {" "}<a href={config.links.store({ title: v.title, author: v.author ?? series.author }, affiliateTag)} target="_blank" rel="noopener noreferrer"
+                    className="text-xs font-medium text-accent-600 hover:underline">{config.links.storeName} ↗</a>
                 </li>
               ))}
             </ul>
@@ -185,6 +187,7 @@ export default function SeriesModal({ series, recommenders = [], allTags = [], l
                     onEdit={() => setSubForm(b)}
                     onDelete={async () => { await onDeleteSub(b.id); onToast?.({ text: `Deleted "${b.title}"` }); }}
                     onLibbyHold={onLibbyHold}
+                    onQueueToggle={onQueueToggle ? () => onQueueToggle(b) : undefined}
                     onClose={() => setOpenMenu(null)}
                   />
                 )}

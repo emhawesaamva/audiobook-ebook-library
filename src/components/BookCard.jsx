@@ -57,7 +57,7 @@ export function ActionMenu({ book, libbyKey, affiliateTag, onEdit, onDelete, onQ
   const holdable = onLibbyHold && ["recommended", "wanttoread"].includes(getStatus(book));
   // Phone-width cards have no room for the wait estimate on the pill, so it
   // rides here instead — the same fact, one tap further in.
-  const wait = libbyBadge(book)?.wait;
+  const wait = libbyBadge(book, t)?.wait;
   const libbyLink = (
     <a
       className={item}
@@ -156,7 +156,8 @@ export function ActionMenu({ book, libbyKey, affiliateTag, onEdit, onDelete, onQ
 // Cached Libby availability, shown only where it answers a live question —
 // books you are considering, not ones you have already read.
 export function LibbyChip({ book, className = "" }) {
-  const badge = libbyBadge(book);
+  const { t } = useKind();
+  const badge = libbyBadge(book, t);
   if (!badge) return null;
   const tone = {
     hold: "bg-accent-500 text-zinc-900",
