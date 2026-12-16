@@ -1150,24 +1150,36 @@ try {
 
   await step("share-add-to-my-library", async () => {
     const [lib] = await kindLibraries();
-    await page.goto(`${BASE}/share/${lib.id}`, { waitUntil: "domcontentloaded" });
-    await page.locator('[data-book-card="book"]').first().waitFor({ state: "visible" });
-    const count = async () => {
-      const ids = (await kindLibraries()).map((l) => l.id).join(",");
-      return (await service.rest(`books?profile_id=in.(${ids})&select=id`)).length;
+    // An empty library of this kind to add into, so the add has somewhere it
+    // isn't already (adding a book back into its own shelf is refused).
+    await service.rest("profiles", { method: "POST", body: { account_id: await me(), name: "Share Target", kind: KIND.kind } });
+    const target = (await kindLibraries()).find((l) => l.name === "Share Target");
+    const inTarget = async () => (await service.rest(`books?profile_id=eq.${target.id}&select=id`)).length;
+    const addFirstBook = async () => {
+      await page.goto(`${BASE}/share/${lib.id}`, { waitUntil: "domcontentloaded" });
+      await page.locator('[data-book-card="book"]').first().waitFor({ state: "visible" });
+      // The book's dialog carries "Add to my library"; with more than one
+      // library of this kind the page asks which.
+      await page.locator('[data-book-card="book"]').first().click();
+      await page.getByRole("button", { name: "Add to my library" }).first().click();
+      await page.getByRole("radio").and(page.locator(`[value="${target.id}"]`)).check();
+      await page.getByRole("button", { name: "Add to Library", exact: true }).click();
     };
-    const before = await count();
-    // The book's dialog carries "Add to my library".
-    await page.locator('[data-book-card="book"]').first().click();
-    await page.getByRole("button", { name: "Add to my library" }).first().click();
-    // With more than one library of this kind, the page asks which.
-    const pick = page.getByRole("button", { name: "Add to Library", exact: true });
-    if (await pick.waitFor({ state: "visible", timeout: 3000 }).then(() => true, () => false)) await pick.click();
-    for (let i = 0; i < 20; i++) {
-      if ((await count()) > before) return;
-      await page.waitForTimeout(300);
+    try {
+      await addFirstBook();
+      let added = false;
+      for (let i = 0; i < 20 && !added; i++) {
+        added = (await inTarget()) === 1;
+        if (!added) await page.waitForTimeout(300);
+      }
+      if (!added) throw new Error("Add to my library added nothing");
+      // The same book again: refused, no second copy (A-SH-03 / S-SH-03).
+      await addFirstBook();
+      await page.getByText("Already in Share Target").waitFor({ state: "visible" });
+      if ((await inTarget()) !== 1) throw new Error("second add made a duplicate");
+    } finally {
+      await service.rest(`profiles?id=eq.${target.id}`, { method: "DELETE" });
     }
-    throw new Error("Add to my library added nothing");
   });
 
   await step("admin-tab", async () => {
