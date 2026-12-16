@@ -448,7 +448,8 @@ try {
     await page.getByText("Piranesi").first().waitFor({ state: "visible" });
     // Saved today, so the full 10 weeks should still be outstanding.
     await page.getByText("10", { exact: true }).first().waitFor({ state: "visible" });
-    await page.getByText(/weeks left/i).first().waitFor({ state: "visible" });
+    // visible: the row also carries a phone-only copy of the countdown, hidden here.
+    await page.getByText(/weeks left/i).filter({ visible: true }).first().waitFor({ state: "visible" });
   });
 
   await step("hold-edit-updates-the-countdown", async () => {

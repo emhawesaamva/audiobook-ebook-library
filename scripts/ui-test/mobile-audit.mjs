@@ -1,5 +1,5 @@
-// Mobile usability audit (iPhone portrait 390x844) for the audiobook-library app.
-// Run: node scripts/ui-test/mobile-audit.mjs
+// Mobile usability audit (iPhone portrait, 390x844 by default) for the audiobook-library app.
+// Run: node scripts/ui-test/mobile-audit.mjs   (MOBILE_WIDTH=320 for the smallest phones)
 import { chromium } from 'playwright';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -8,7 +8,12 @@ import { assertNotProductionUrl } from '../production-refs.js';
 import { captureContextOptions, captureLaunchOptions, setupCapture, captureStep } from './capture.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const SHOTS = path.join(__dirname, 'mobile-shots');
+// The phone width the whole flow runs at. 390 is today's iPhone; 320 is the
+// narrowest phone still in use (iPhone SE 1st gen, small Androids at 319-320).
+// Other widths keep their shots apart, so the 390 set the invariance check
+// compares is never overwritten.
+const W = Number(process.env.MOBILE_WIDTH) || 390;
+const SHOTS = path.join(__dirname, W === 390 ? 'mobile-shots' : `mobile-shots-${W}`);
 const FIXTURES = path.join(__dirname, 'fixtures');
 mkdirSync(SHOTS, { recursive: true });
 mkdirSync(FIXTURES, { recursive: true });
@@ -135,6 +140,7 @@ async function ensureTestAccount() {
 }
 
 const results = [];
+const pageOverflows = [];
 const findings = []; // { area, note }
 const consoleErrors = [];
 const shots = [];
@@ -147,7 +153,7 @@ function note(area, msg) {
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true, ...captureLaunchOptions });
 const ctx = await browser.newContext({
-  viewport: { width: 390, height: 844 },
+  viewport: { width: W, height: 844 },
   deviceScaleFactor: 2,
   isMobile: true,
   hasTouch: true,
@@ -235,6 +241,7 @@ async function overflowCheck(label) {
   });
   console.log(`  [overflow @ ${label}] scrollWidth=${r.sw} innerWidth=${r.vw} -> overflow=${r.overflowPx}px`);
   if (r.overflowPx > 1) {
+    pageOverflows.push(label);
     note(label, `HORIZONTAL OVERFLOW ${r.overflowPx}px (scrollWidth ${r.sw} vs innerWidth ${r.vw})`);
     for (const o of r.offenders) note(label, `  offender <${o.tag}> w=${o.width} left=${o.left} right=${o.right} "${o.text}" cls=${o.cls}`);
   } else if (r.offenders.length) {
@@ -765,7 +772,7 @@ await step('21-narrow-320', async () => {
 
 // ---------- 15. public profile (read-only) ----------
 await step('22-public-profile', async () => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: W, height: 844 });
   if (!shareId) throw new Error('no share id was captured from the share dialog');
   await page.goto(`${BASE}/share/${shareId}`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1500);
@@ -773,6 +780,68 @@ await step('22-public-profile', async () => {
   await shot('22-public-profile-full', { fullPage: true });
   await overflowCheck('public-profile');
   await tapTargetScan('public-profile');
+});
+
+// ---------- 16. holds, contrarian takes, admin (seeded) ----------
+// Screens the flow above never fills: a Libby hold, authors you rate well off
+// the crowd (Stats > Contrarian takes needs two books each), and the Admin tab.
+// Seeded through the REST API with the local secret key; the long names are
+// deliberate, as with the stub fixtures.
+await step('23-seeded-holds-contrarian-admin', async () => {
+  if (!SUPA_URL || !SECRET) throw new Error('needs SUPABASE_SECRET_KEY to seed');
+  const h = { apikey: SECRET, Authorization: `Bearer ${SECRET}`, 'Content-Type': 'application/json', Prefer: 'return=representation' };
+  const rest = (path, init = {}) => fetch(`${SUPA_URL}/rest/v1/${path}`, { headers: h, ...init }).then(async (r) => {
+    if (!r.ok) throw new Error(`${path} -> ${r.status} ${(await r.text()).slice(0, 160)}`);
+    return r.json();
+  });
+  const users = await fetch(`${SUPA_URL}/auth/v1/admin/users?per_page=200`, { headers: h }).then((r) => r.json());
+  const uid = (users.users ?? users).find((u) => (u.email ?? '').toLowerCase() === EMAIL)?.id;
+  const [prof] = await rest(`profiles?account_id=eq.${uid}&select=id&order=created_at&limit=1`);
+  const today = new Date().toISOString().slice(0, 10);
+  const LONG_AUTHOR = 'Alexandra Bartholomew-Worthington';
+  const books = [
+    { title: LONG_TITLE, author: LONG_AUTHOR, status: 'wanttoread', hold_weeks: 6, hold_date: today },
+    { title: 'Consider Phlebas', author: 'Iain M. Banks', status: 'wanttoread', hold_weeks: 14, hold_date: today },
+    { title: 'Contrarian One', author: LONG_AUTHOR, status: 'read', rating: 2, goodreads_rating: 4.6, date_finished: today },
+    { title: 'Contrarian Two', author: LONG_AUTHOR, status: 'read', rating: 1.5, goodreads_rating: 4.4, date_finished: today },
+    { title: 'Loved Three', author: 'Christopher Buehlman-Abercrombie', status: 'read', rating: 5, goodreads_rating: 3.6, date_finished: today },
+    { title: 'Loved Four', author: 'Christopher Buehlman-Abercrombie', status: 'read', rating: 5, goodreads_rating: 3.7, date_finished: today },
+  // created_at a second apart: one bulk insert stamps every row with the same
+  // now(), and books load ordered by created_at, so the Library list's order
+  // would be up to the database (seen 2026-12-16: the two Want books swapped).
+  ].map((b, i) => ({ profile_id: prof.id, genre: 'Science Fiction', created_at: new Date(Date.now() - (60 - i) * 1000).toISOString(), ...b }));
+  // PostgREST's bulk insert wants the same keys on every row.
+  const keys = [...new Set(books.flatMap((b) => Object.keys(b)))];
+  for (const b of books) for (const k of keys) if (!(k in b)) b[k] = null;
+  await rest('books', { method: 'POST', body: JSON.stringify(books) });
+  await rest(`accounts?id=eq.${uid}`, { method: 'PATCH', body: JSON.stringify({ is_admin: true }) });
+
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Libby Holds', exact: true }).waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: 'Libby Holds', exact: true }).click();
+  await page.getByText('Consider Phlebas').first().waitFor({ state: 'visible' });
+  await page.waitForTimeout(500);
+  await shot('23-holds');
+  await overflowCheck('holds');
+  await tapTargetScan('holds');
+
+  await page.getByRole('button', { name: 'Stats', exact: true }).click();
+  await page.getByText('Contrarian takes').first().waitFor({ state: 'visible' });
+  await page.getByText('Contrarian takes').first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await shot('23-stats-contrarian');
+  await overflowCheck('stats-contrarian');
+
+  await page.getByRole('button', { name: 'Admin', exact: true }).click();
+  await page.waitForTimeout(1500);
+  await shot('23-admin');
+  await shot('23-admin-full', { fullPage: true });
+  await overflowCheck('admin');
+  // Leave on the library: the StoryLib leak check runs when the step ends, and
+  // the Admin users table lists account emails (test@audiolib.io locally),
+  // which are data, not brand copy.
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await page.waitForTimeout(400);
 });
 
 await browser.close();
@@ -786,5 +855,9 @@ console.log(`\nConsole errors: ${consoleErrors.length}`);
 for (const c of consoleErrors) console.log(`  [${c.step}] ${c.text}`);
 console.log(`\nScreenshots (${shots.length}):`);
 for (const s of shots) console.log(`  ${s}`);
-if (process.env.UI_TEST_BRAND === 'storylib' && !reportBrandChecks()) process.exit(1);
-process.exit(0);
+const brandOk = process.env.UI_TEST_BRAND !== 'storylib' || reportBrandChecks();
+// A gate, not just a report: a step that failed or a page that scrolls
+// sideways at this width fails the run (CI runs 390 and 320).
+const failed = results.filter((r) => r.status === 'FAIL');
+console.log(`\n${W}px: ${failed.length} failed step(s), ${pageOverflows.length} page(s) with horizontal overflow${pageOverflows.length ? `: ${pageOverflows.join(', ')}` : ''}`);
+process.exit(brandOk && !failed.length && !pageOverflows.length ? 0 : 1);

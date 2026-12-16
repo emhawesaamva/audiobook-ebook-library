@@ -221,15 +221,18 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
 
       {res?.recommendations?.map((r, i) => (
         <div key={i} className="rounded-xl border border-zinc-300/90 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <span className="text-base font-semibold">{r.title}</span>
-              <span className="ml-2 text-sm text-zinc-600 dark:text-zinc-400">{r.author}</span>
+          {/* Phones stack title, details and badges; from sm up they sit side by
+              side as before. At 320px the badges beside the title squeezed it
+              to a word per line and pushed the store link off the card. */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+            <div className="min-w-0">
+              <span className="block text-base font-semibold sm:inline">{r.title}</span>
+              <span className="text-sm text-zinc-600 sm:ml-2 dark:text-zinc-400">{r.author}</span>
               {r.year && <span className="ml-2 text-xs text-zinc-500 dark:text-zinc-400">{r.year}</span>}
               {publicRatings[r.title] && (
-                <span className="ml-2 inline-flex items-center gap-1 whitespace-nowrap align-middle">
+                <span className="ml-2 inline-flex flex-wrap items-center gap-1 align-middle">
                   <Stars rating={publicRatings[r.title].average} size="text-xs" />
-                  <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                  <span className="whitespace-nowrap text-xs text-zinc-500 dark:text-zinc-400">
                     {publicRatings[r.title].average} ({publicRatings[r.title].count.toLocaleString()})
                   </span>
                   {publicRatings[r.title].polarizing && (
@@ -243,7 +246,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
                 </span>
               )}
             </div>
-            <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:justify-end">
               {libbyKey ? (
                 <LibbyBadge status={libbyStatus[r.title]} book={r} libbyKey={libbyKey} onHold={onLibbyHold} />
               ) : (
@@ -268,7 +271,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <a
               href={`https://www.goodreads.com/search?q=${encodeURIComponent(`${r.title} ${r.author}`)}`}
-              target="_blank" rel="noopener noreferrer" className={btnSecondary}
+              target="_blank" rel="noopener noreferrer" className={`${btnSecondary} w-full whitespace-nowrap min-[360px]:w-auto min-[360px]:flex-1 sm:flex-none`}
             >
               <BookOpen className="h-4 w-4" /> Goodreads
             </a>
@@ -277,7 +280,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
             ) : added[r.title] === "adding" ? (
               <Spinner className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
             ) : (
-              <button onClick={() => handleAdd(r)} className={btnPrimary}>
+              <button onClick={() => handleAdd(r)} className={`${btnPrimary} w-full whitespace-nowrap min-[360px]:w-auto min-[360px]:flex-1 sm:flex-none`}>
                 <Plus className="h-4 w-4" /> {t("recommend.addWant")}
               </button>
             )}

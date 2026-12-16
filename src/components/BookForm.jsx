@@ -310,7 +310,7 @@ export default function BookForm({
               </label>
             ))}
           </div>
-          <div className="mb-3 grid grid-cols-2 gap-3">
+          <div className="mb-3 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
             <Field label="Genre">
               <select value={f.genre} onChange={(e) => s("genre", e.target.value)} className={selectCls} style={selectArrowStyle}>
                 {Object.entries(genreGroups(t)).map(([group, list]) => group ? <optgroup key={group} label={group}>{list.map((g) => <option key={g}>{g}</option>)}</optgroup> : list.map((g) => <option key={g}>{g}</option>))}
@@ -328,7 +328,7 @@ export default function BookForm({
         /* ---- regular form ---- */
         <div className="space-y-3">
           <div className="flex gap-3">
-            {(f.cover_url || f.title) && <Cover book={f} className="h-24 w-16 shrink-0" />}
+            {(f.cover_url || f.title) && <Cover book={f} className="h-20 w-14 shrink-0 sm:h-24 sm:w-16" />}
             <div className="flex-1 space-y-3">
               <Field label="Title">
                 <input value={f.title} onChange={(e) => s("title", e.target.value)} className={inputCls} />
@@ -339,7 +339,7 @@ export default function BookForm({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
             <Field label="Genre">
               <select value={f.genre ?? "Other"} onChange={(e) => s("genre", e.target.value)} className={selectCls} style={selectArrowStyle}>
                 {Object.entries(genreGroups(t)).map(([group, list]) => group ? <optgroup key={group} label={group}>{list.map((g) => <option key={g}>{g}</option>)}</optgroup> : list.map((g) => <option key={g}>{g}</option>))}
@@ -351,7 +351,7 @@ export default function BookForm({
           </div>
 
           {!f.is_series && (
-            <div className={secondary ? "grid grid-cols-2 gap-3" : "grid gap-3"}>
+            <div className={secondary ? "grid grid-cols-1 gap-3 min-[360px]:grid-cols-2" : "grid gap-3"}>
               <Field label="Status">
                 <select value={f.status ?? "wanttoread"} onChange={(e) => s("status", e.target.value)} className={selectCls} style={selectArrowStyle}>
                   {Object.entries(statusLabels(t)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -407,7 +407,7 @@ export default function BookForm({
 
           {more && (
             <div className="space-y-3 rounded-lg border border-zinc-100 p-3 dark:border-zinc-800">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
                 <Field label="Started">
                   <input type="date" value={f.date_started ?? ""} onChange={(e) => s("date_started", e.target.value || null)} className={inputCls} />
                 </Field>
@@ -415,7 +415,7 @@ export default function BookForm({
                   <input type="date" value={f.date_finished ?? ""} onChange={(e) => s("date_finished", e.target.value || null)} className={inputCls} />
                 </Field>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
                 {config.effort.column !== "duration_minutes" ? (
                 <Field label={fieldLabels(config, "form")[config.effort.column] ?? "Length"}>
                   <input

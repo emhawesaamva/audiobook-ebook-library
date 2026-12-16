@@ -49,7 +49,11 @@ const EXPECT = {
   audiolib: { accent500: "rgb(245, 158, 11)", chips: { read: pal("emerald"), reading: pal("sky"), wanttoread: pal("violet"), recommended: acc(AMBER, "amber"), dnf: DNF } },
   storylib: { accent500: "rgb(59, 130, 246)", chips: { read: pal("emerald"), reading: pal("cyan"), wanttoread: pal("violet"), recommended: acc(BLUE, "blue"), dnf: DNF } },
 };
-const CHIP_TEXT = { read: "READ", reading: "NOW", wanttoread: "WANT", recommended: "REC", dnf: "DNF" };
+// Per brand: AudioLib's finished chip says DONE (its books are listened to).
+const CHIP_TEXT_BY = {
+  audiolib: { read: "DONE", reading: "NOW", wanttoread: "WANT", recommended: "REC", dnf: "DNF" },
+  storylib: { read: "READ", reading: "NOW", wanttoread: "WANT", recommended: "REC", dnf: "DNF" },
+};
 
 let failures = 0;
 const check = (name, actual, expected) => {
@@ -154,12 +158,12 @@ async function runBrand(browser, brand) {
 
   // Chip colours, against reference elements styled with the palette class.
   for (const [status, exp] of Object.entries(want.chips)) {
-    const chip = page.locator("span", { hasText: new RegExp(`^${CHIP_TEXT[status]}$`) }).first();
+    const chip = page.locator("span", { hasText: new RegExp(`^${CHIP_TEXT_BY[brand][status]}$`) }).first();
     await chip.waitFor();
     const got = await chip.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color }));
     const ref = await computed(page, exp.bg, exp.text);
-    reading("chip colours", `${brand}: ${CHIP_TEXT[status]} chip background (${exp.name})`, got.bg, ref.bg);
-    reading("chip colours", `${brand}: ${CHIP_TEXT[status]} chip text (${exp.name})`, got.color, ref.color);
+    reading("chip colours", `${brand}: ${CHIP_TEXT_BY[brand][status]} chip background (${exp.name})`, got.bg, ref.bg);
+    reading("chip colours", `${brand}: ${CHIP_TEXT_BY[brand][status]} chip text (${exp.name})`, got.color, ref.color);
   }
 
   // Sparkline in the series modal: stroke and point fill are accent-500.

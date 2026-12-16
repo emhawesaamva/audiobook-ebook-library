@@ -272,7 +272,7 @@ export function BookCoverTile({ book, libbyKey, affiliateTag, onEdit, onDelete, 
         {book.loved && <Heart className="absolute right-1.5 top-1.5 h-4 w-4 fill-accent-500 text-accent-500 drop-shadow" />}
       </div>
       {menu && <ActionMenu book={book} libbyKey={libbyKey} affiliateTag={affiliateTag} onEdit={onEdit} onDelete={onDelete} onQueueToggle={onQueueToggle} onAdd={onAdd} onLibbyHold={onLibbyHold} onBorrowed={onBorrowed} readOnly={readOnly} onClose={() => setMenu(false)} />}
-      <div className="mt-1.5 truncate text-xs font-medium">{book.title}</div>
+      <div className="mt-1.5 line-clamp-2 text-xs font-medium sm:line-clamp-none sm:truncate">{book.title}</div>
       <div className="flex items-center justify-between">
         <span className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">{book.author}</span>
         {rating > 0 && <span className="text-[11px] text-accent-600 font-semibold shrink-0 ml-1">★ {rating}</span>}

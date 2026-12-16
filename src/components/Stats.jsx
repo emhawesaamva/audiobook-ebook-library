@@ -179,7 +179,9 @@ export default function Stats({ books, goals, onSetGoal, readOnly = false, title
         </div>
       )}
 
-      {/* hidden gems + contrarian authors */}
+      {/* hidden gems + contrarian authors. Phones stack the name over its
+          detail: side by side, the detail never shrank and the name truncated
+          to nothing. */}
       {(stats.gems.length > 0 || stats.contrarians.length > 0) && (
         <div className="grid gap-3 lg:grid-cols-2">
           {stats.gems.length > 0 && (
@@ -190,9 +192,9 @@ export default function Stats({ books, goals, onSetGoal, readOnly = false, title
               <p className="mb-2 text-xs text-zinc-500 dark:text-zinc-400">{possessive === "My" ? "I" : "You"} loved these well beyond the crowd — {poss} best personal recommendations.</p>
               <div className="space-y-1.5 text-sm">
                 {stats.gems.map((b) => (
-                  <div key={b.id} className="flex items-baseline justify-between gap-2">
+                  <div key={b.id} className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                     <span className="truncate font-medium">{b.title}</span>
-                    <span className="shrink-0 text-xs text-zinc-500 dark:text-zinc-400">you {Number(b.rating)}★ · crowd {Number(b.goodreads_rating)}★</span>
+                    <span className="text-xs text-zinc-500 sm:shrink-0 dark:text-zinc-400">you {Number(b.rating)}★ · crowd {Number(b.goodreads_rating)}★</span>
                   </div>
                 ))}
               </div>
@@ -206,9 +208,9 @@ export default function Stats({ books, goals, onSetGoal, readOnly = false, title
               <p className="mb-2 text-xs text-zinc-500 dark:text-zinc-400">Authors where {poss} taste consistently diverges from the world's (2+ books).</p>
               <div className="space-y-1.5 text-sm">
                 {stats.contrarians.map((a) => (
-                  <div key={a.author} className="flex items-baseline justify-between gap-2">
+                  <div key={a.author} className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                     <span className="truncate font-medium">{a.author}</span>
-                    <span className="shrink-0 text-xs text-zinc-500 dark:text-zinc-400">
+                    <span className="text-xs text-zinc-500 sm:shrink-0 dark:text-zinc-400">
                       you like them {Math.abs(a.delta)}★ {a.delta > 0 ? "more" : "less"} than the world ({a.n} books)
                     </span>
                   </div>
