@@ -121,17 +121,21 @@ export function Dialog({ title, onClose, children, wide = false, elevated = fals
   }, [onClose, elevated]);
   return (
     <div
-      className={`fixed inset-0 ${elevated ? "z-[55]" : "z-50"} flex items-start justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-4 pt-[8vh]`}
+      className={`fixed inset-0 ${elevated ? "z-[55]" : "z-50"} flex items-start justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-2 pt-[8vh] sm:p-4 sm:pt-[8vh]`}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div className={`animate-fade-up w-full ${wide ? "max-w-3xl" : "max-w-lg"} rounded-xl border border-zinc-300/90 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900`}>
-        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
-          <h2 className="text-lg font-semibold">{title}</h2>
+        {/* Sticky: on a dialog taller than the screen, the title and the close
+            button stay in view while the form scrolls under them. -8vh cancels
+            the overlay's pt-[8vh], which sticky positioning otherwise keeps
+            clear, leaving a strip of scrolled form showing above the title. */}
+        <div className="sticky -top-[8vh] z-10 flex items-center justify-between gap-2 rounded-t-xl border-b border-zinc-100 bg-white px-4 py-3.5 sm:px-5 dark:border-zinc-800 dark:bg-zinc-900">
+          <h2 className="min-w-0 text-lg font-semibold">{title}</h2>
           <button onClick={onClose} className="rounded p-1 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-300" aria-label="Close">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
         </div>
-        <div className="px-5 py-4">{children}</div>
+        <div className="px-4 py-4 sm:px-5">{children}</div>
       </div>
     </div>
   );

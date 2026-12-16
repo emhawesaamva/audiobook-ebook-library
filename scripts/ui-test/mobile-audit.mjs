@@ -1,5 +1,5 @@
-// Mobile usability audit (iPhone portrait 390x844) for the audiobook-library app.
-// Run: node scripts/ui-test/mobile-audit.mjs
+// Mobile usability audit (iPhone portrait, 390x844 by default) for the audiobook-library app.
+// Run: node scripts/ui-test/mobile-audit.mjs   (MOBILE_WIDTH=320 for the smallest phones)
 import { chromium } from 'playwright';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +35,9 @@ const S = kindConfig(brandConfig(process.env.UI_TEST_BRAND || 'audiolib').defaul
 const EMAIL = 'mobile-test@library-integration.test';
 const PASSWORD = 'mobile-test-1234';
 const T = 30000;
+// The phone width the whole flow runs at. 390 is today's iPhone; 320 is the
+// narrowest phone still in use (iPhone SE 1st gen, small Androids at 319-320).
+const W = Number(process.env.MOBILE_WIDTH) || 390;
 
 // Default to STUBBED, deterministic external APIs (Claude + Audible metadata) so
 // the audit is reproducible and free. Unlike the functional suite, a *layout*
@@ -147,7 +150,7 @@ function note(area, msg) {
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true, ...captureLaunchOptions });
 const ctx = await browser.newContext({
-  viewport: { width: 390, height: 844 },
+  viewport: { width: W, height: 844 },
   deviceScaleFactor: 2,
   isMobile: true,
   hasTouch: true,
@@ -765,7 +768,7 @@ await step('21-narrow-320', async () => {
 
 // ---------- 15. public profile (read-only) ----------
 await step('22-public-profile', async () => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: W, height: 844 });
   if (!shareId) throw new Error('no share id was captured from the share dialog');
   await page.goto(`${BASE}/share/${shareId}`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1500);
@@ -773,6 +776,65 @@ await step('22-public-profile', async () => {
   await shot('22-public-profile-full', { fullPage: true });
   await overflowCheck('public-profile');
   await tapTargetScan('public-profile');
+});
+
+// ---------- 16. holds, contrarian takes, admin (seeded) ----------
+// Screens the flow above never fills: a Libby hold, authors you rate well off
+// the crowd (Stats > Contrarian takes needs two books each), and the Admin tab.
+// Seeded through the REST API with the local secret key; the long names are
+// deliberate, as with the stub fixtures.
+await step('23-seeded-holds-contrarian-admin', async () => {
+  if (!SUPA_URL || !SECRET) throw new Error('needs SUPABASE_SECRET_KEY to seed');
+  const h = { apikey: SECRET, Authorization: `Bearer ${SECRET}`, 'Content-Type': 'application/json', Prefer: 'return=representation' };
+  const rest = (path, init = {}) => fetch(`${SUPA_URL}/rest/v1/${path}`, { headers: h, ...init }).then(async (r) => {
+    if (!r.ok) throw new Error(`${path} -> ${r.status} ${(await r.text()).slice(0, 160)}`);
+    return r.json();
+  });
+  const users = await fetch(`${SUPA_URL}/auth/v1/admin/users?per_page=200`, { headers: h }).then((r) => r.json());
+  const uid = (users.users ?? users).find((u) => (u.email ?? '').toLowerCase() === EMAIL)?.id;
+  const [prof] = await rest(`profiles?account_id=eq.${uid}&select=id&order=created_at&limit=1`);
+  const today = new Date().toISOString().slice(0, 10);
+  const LONG_AUTHOR = 'Alexandra Bartholomew-Worthington';
+  const books = [
+    { title: LONG_TITLE, author: LONG_AUTHOR, status: 'wanttoread', hold_weeks: 6, hold_date: today },
+    { title: 'Consider Phlebas', author: 'Iain M. Banks', status: 'wanttoread', hold_weeks: 14, hold_date: today },
+    { title: 'Contrarian One', author: LONG_AUTHOR, status: 'read', rating: 2, goodreads_rating: 4.6, date_finished: today },
+    { title: 'Contrarian Two', author: LONG_AUTHOR, status: 'read', rating: 1.5, goodreads_rating: 4.4, date_finished: today },
+    { title: 'Loved Three', author: 'Christopher Buehlman-Abercrombie', status: 'read', rating: 5, goodreads_rating: 3.6, date_finished: today },
+    { title: 'Loved Four', author: 'Christopher Buehlman-Abercrombie', status: 'read', rating: 5, goodreads_rating: 3.7, date_finished: today },
+  ].map((b) => ({ profile_id: prof.id, genre: 'Science Fiction', ...b }));
+  // PostgREST's bulk insert wants the same keys on every row.
+  const keys = [...new Set(books.flatMap((b) => Object.keys(b)))];
+  for (const b of books) for (const k of keys) if (!(k in b)) b[k] = null;
+  await rest('books', { method: 'POST', body: JSON.stringify(books) });
+  await rest(`accounts?id=eq.${uid}`, { method: 'PATCH', body: JSON.stringify({ is_admin: true }) });
+
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Libby Holds', exact: true }).waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: 'Libby Holds', exact: true }).click();
+  await page.getByText('Consider Phlebas').first().waitFor({ state: 'visible' });
+  await page.waitForTimeout(500);
+  await shot('23-holds');
+  await overflowCheck('holds');
+  await tapTargetScan('holds');
+
+  await page.getByRole('button', { name: 'Stats', exact: true }).click();
+  await page.getByText('Contrarian takes').first().waitFor({ state: 'visible' });
+  await page.getByText('Contrarian takes').first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await shot('23-stats-contrarian');
+  await overflowCheck('stats-contrarian');
+
+  await page.getByRole('button', { name: 'Admin', exact: true }).click();
+  await page.waitForTimeout(1500);
+  await shot('23-admin');
+  await shot('23-admin-full', { fullPage: true });
+  await overflowCheck('admin');
+  // Leave on the library: the StoryLib leak check runs when the step ends, and
+  // the Admin users table lists account emails (test@audiolib.io locally),
+  // which are data, not brand copy.
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await page.waitForTimeout(400);
 });
 
 await browser.close();

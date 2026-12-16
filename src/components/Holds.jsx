@@ -84,7 +84,10 @@ function HoldRow({ book, weeksLeft, libbyKey, onEditHold, onBorrowed }) {
   const elapsed = Math.max(0, Math.round((Date.now() - placed) / 86_400_000 / 7));
 
   return (
-    <div className="group flex items-center gap-3 border-b border-zinc-100 px-2 py-2 transition last:border-b-0 hover:bg-zinc-50 dark:border-zinc-800/60 dark:hover:bg-zinc-900/60">
+    // Phones: the countdown joins the meta line and the actions drop to their
+    // own row under the text (ml-12 = cover + gap), because cover, countdown
+    // column and three buttons alone are wider than a 320px screen.
+    <div className="group flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-zinc-100 px-2 py-2 transition last:border-b-0 hover:bg-zinc-50 dark:border-zinc-800/60 dark:hover:bg-zinc-900/60">
       <Cover book={book} className="h-14 w-9 shrink-0" rounded="rounded" />
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-semibold">{book.title}</div>
@@ -94,12 +97,18 @@ function HoldRow({ book, weeksLeft, libbyKey, onEditHold, onBorrowed }) {
         </div>
         <div className="mt-0.5 text-[11px] text-zinc-400 dark:text-zinc-500">
           {book.hold_weeks}-week hold · placed {elapsed === 0 ? "this week" : `${elapsed} week${elapsed === 1 ? "" : "s"} ago`}
+          <span className="sm:hidden">
+            {" · "}
+            {weeksLeft === 0
+              ? <span className="font-bold uppercase text-accent-600">Maybe ready</span>
+              : <span className="font-semibold text-zinc-600 dark:text-zinc-300">{weeksLeft} week{weeksLeft === 1 ? "" : "s"} left</span>}
+          </span>
         </div>
       </div>
 
       <div className="hidden shrink-0 sm:block"><StatusChip status={getStatus(book)} /></div>
 
-      <div className="w-24 shrink-0 text-right">
+      <div className="hidden w-24 shrink-0 text-right sm:block">
         {weeksLeft === 0 ? (
           <span className="text-xs font-bold uppercase tracking-wide text-accent-600">Maybe ready</span>
         ) : (
@@ -112,7 +121,7 @@ function HoldRow({ book, weeksLeft, libbyKey, onEditHold, onBorrowed }) {
         )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex shrink-0 basis-full items-center gap-1 pl-12 sm:basis-auto sm:pl-0">
         {/* Labelled, not another icon: a hold coming through is the only reason
             anyone opens this page, and this is the action that resolves it. */}
         <button

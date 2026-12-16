@@ -39,7 +39,7 @@ function ToolbarButton({ icon, label, onClick }) {
       className="group flex cursor-pointer items-center rounded-lg p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
     >
       {icon}
-      <span className="max-w-0 overflow-hidden whitespace-nowrap text-sm font-medium transition-[max-width,margin] duration-300 ease-out group-hover:ml-1.5 group-hover:max-w-[8rem]">
+      <span className="max-w-0 overflow-hidden whitespace-nowrap text-sm font-medium transition-[max-width,margin] duration-300 ease-out [@media(hover:hover)]:group-hover:ml-1.5 [@media(hover:hover)]:group-hover:max-w-[8rem]">
         {label}
       </span>
     </button>
@@ -836,7 +836,7 @@ export default function App({ session, onSignOut }) {
   return (
     <div className="min-h-screen pb-16">
       {/* ---- top bar ---- */}
-      <header className="sticky top-0 z-40 border-b border-zinc-300/90 bg-white/85 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/85">
+      <header className="sticky top-0 z-40 border-b border-zinc-300/90 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-2.5">
           <BrandIcon className="h-5 w-5 text-accent-500" />
           {/* library switcher — tabs extend down to the header's bottom border:
@@ -936,7 +936,7 @@ export default function App({ session, onSignOut }) {
           {/* overflow-x alone computes overflow-y to `auto` too, and the active tab's
               -mb-px overhang gives it exactly 1px to scroll — enough to jiggle under
               a thumb. The strip is a horizontal scroller only. */}
-          <nav className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-zinc-200 dark:border-zinc-800">
+          <nav className="flex max-w-full gap-1 overflow-x-auto overflow-y-hidden border-b border-zinc-200 [scrollbar-width:none] dark:border-zinc-800 [&::-webkit-scrollbar]:hidden">
             {tabBtn("library", "Library")}
             {tabBtn("recommend", "Recommend")}
             {tabBtn("holds", "Libby Holds")}
@@ -982,10 +982,14 @@ export default function App({ session, onSignOut }) {
             <UpNext queue={upNext} reading={nowReading} onReorder={async (entries) => { await db.setQueuePositions(entries); refreshBooks(); }} onRemove={queueToggle} onStart={startListening} onFinish={finishBook} />
             {upNext.length === 0 && crowdPick && (
               <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-accent-200/70 bg-accent-50/50 px-3 py-2.5 text-sm dark:border-accent-700/30 dark:bg-accent-700/5">
-                <span className="flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 shrink-0 text-accent-600" />
-                  Your queue is empty — the crowd says start with{" "}
-                  <strong>{crowdPick.title}</strong> ({Number(crowdPick.goodreads_rating)}★)
+                {/* The sentence is one span: as loose children of the flex row,
+                    its pieces each became a squeezed column of their own. */}
+                <span className="flex min-w-0 flex-1 items-start gap-2">
+                  <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-accent-600" />
+                  <span>
+                    Your queue is empty — the crowd says start with{" "}
+                    <strong>{crowdPick.title}</strong> ({Number(crowdPick.goodreads_rating)}★)
+                  </span>
                 </span>
                 <button onClick={() => queueToggle(crowdPick)} className="ml-auto shrink-0 rounded-md bg-accent-500 px-2.5 py-1 text-xs font-bold text-zinc-900 hover:bg-accent-400 cursor-pointer">
                   Add to Up Next
@@ -1008,12 +1012,13 @@ export default function App({ session, onSignOut }) {
                   </button>
                 ))}
               </div>
-              <div className="ml-auto flex flex-wrap items-center gap-2">
-                <div className="relative">
+              {/* Phones: search on its own row, the selects sharing rows evenly. */}
+              <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
+                <div className="relative w-full sm:w-auto">
                   <input
                     value={search} onChange={(e) => setSearch(e.target.value)}
                     placeholder={t("library.searchPlaceholder")}
-                    className={`${inputCls} !w-56 !py-1.5 ${search ? "!pr-7" : ""}`}
+                    className={`${inputCls} !py-1.5 sm:!w-56 ${search ? "!pr-7" : ""}`}
                   />
                   {search && (
                     <button
@@ -1024,13 +1029,13 @@ export default function App({ session, onSignOut }) {
                     </button>
                   )}
                 </div>
-                <select value={genre} onChange={(e) => setGenre(e.target.value)} className={`${selectCls} !w-auto !py-1.5`} style={selectArrowStyle}>
+                <select value={genre} onChange={(e) => setGenre(e.target.value)} className={`${selectCls} !py-1.5 min-w-0 grow basis-[calc(50%-0.25rem)] sm:!w-auto sm:grow-0 sm:basis-auto`} style={selectArrowStyle}>
                   {genres.map((g) => <option key={g} value={g}>{g === "all" ? "All genres" : g}</option>)}
                 </select>
-                <select value={minRating} onChange={(e) => setMinRating(Number(e.target.value))} className={`${selectCls} !w-auto !py-1.5`} style={selectArrowStyle}>
+                <select value={minRating} onChange={(e) => setMinRating(Number(e.target.value))} className={`${selectCls} !py-1.5 min-w-0 grow basis-[calc(50%-0.25rem)] sm:!w-auto sm:grow-0 sm:basis-auto`} style={selectArrowStyle}>
                   <option value={0}>Any rating</option><option value={4.5}>4.5★+</option><option value={4}>4★+</option><option value={3}>3★+</option>
                 </select>
-                <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className={`${selectCls} !w-auto !py-1.5`} style={selectArrowStyle}>
+                <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className={`${selectCls} !py-1.5 min-w-0 grow basis-[calc(50%-0.25rem)] sm:!w-auto sm:grow-0 sm:basis-auto`} style={selectArrowStyle}>
                   {SORTS.map(([v, l]) => <option key={v} value={v}>Sort: {l}</option>)}
                 </select>
                 {(filter !== "all" || genre !== "all" || minRating !== 0 || sortBy !== "status" || search) && (
@@ -1075,7 +1080,9 @@ export default function App({ session, onSignOut }) {
               </div>
             ) : view === "covers" ? (
               <>
-                <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7">
+                {/* Two columns below 400px: at 320 three left ~85px covers, too narrow
+                    for their chips and more than a few letters of title. */}
+                <div className="grid grid-cols-2 gap-3 min-[400px]:grid-cols-3 min-[400px]:gap-4 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7">
                   {mcpPromo("covers")}
                   {pageRows.map((row) =>
                     row.type === "heading"
