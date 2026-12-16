@@ -806,7 +806,10 @@ await step('23-seeded-holds-contrarian-admin', async () => {
     { title: 'Contrarian Two', author: LONG_AUTHOR, status: 'read', rating: 1.5, goodreads_rating: 4.4, date_finished: today },
     { title: 'Loved Three', author: 'Christopher Buehlman-Abercrombie', status: 'read', rating: 5, goodreads_rating: 3.6, date_finished: today },
     { title: 'Loved Four', author: 'Christopher Buehlman-Abercrombie', status: 'read', rating: 5, goodreads_rating: 3.7, date_finished: today },
-  ].map((b) => ({ profile_id: prof.id, genre: 'Science Fiction', ...b }));
+  // created_at a second apart: one bulk insert stamps every row with the same
+  // now(), and books load ordered by created_at, so the Library list's order
+  // would be up to the database (seen 2026-12-16: the two Want books swapped).
+  ].map((b, i) => ({ profile_id: prof.id, genre: 'Science Fiction', created_at: new Date(Date.now() - (60 - i) * 1000).toISOString(), ...b }));
   // PostgREST's bulk insert wants the same keys on every row.
   const keys = [...new Set(books.flatMap((b) => Object.keys(b)))];
   for (const b of books) for (const k of keys) if (!(k in b)) b[k] = null;
