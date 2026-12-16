@@ -489,6 +489,17 @@ books rather than entries ("N finished", 13 steps). Every other invariance
 difference on those PRs was checked and is nil. Em delegated the approval
 ("You take care of it").
 
+*Re-baselined 2026-12-16 (Em approved):* for #84, the fixes from the
+2026-12-15 test runs, which change AudioLib on purpose. The tag moved from
+`95927b7` to #84's head so its own check compared like with like, and moves
+to #84's merge commit once it lands. The run against `95927b7` had 90
+differences in 45 steps (25 new steps not compared), all checked against the
+diff images: the statuses now read Listened / Listening / Now Listening (every
+text difference, and the 4137 px desktop / 5559 px phone filter-row shift),
+the Settings steps show only that same filter row behind the dialog
+(~10,240 px), the search result row gains its length ("· 16h 10m"), and the
+share page's filter chips carry the new words. Nothing else moved.
+
 **R0-03 Contract snapshots.** Add `test/invariance.test.js`, which snapshots into
 `test/fixtures/audiobook/`:
 - the MCP `initialize` result, `tools/list`, `prompts/list` and instructions
