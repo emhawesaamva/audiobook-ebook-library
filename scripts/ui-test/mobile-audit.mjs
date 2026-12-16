@@ -8,7 +8,12 @@ import { assertNotProductionUrl } from '../production-refs.js';
 import { captureContextOptions, captureLaunchOptions, setupCapture, captureStep } from './capture.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const SHOTS = path.join(__dirname, 'mobile-shots');
+// The phone width the whole flow runs at. 390 is today's iPhone; 320 is the
+// narrowest phone still in use (iPhone SE 1st gen, small Androids at 319-320).
+// Other widths keep their shots apart, so the 390 set the invariance check
+// compares is never overwritten.
+const W = Number(process.env.MOBILE_WIDTH) || 390;
+const SHOTS = path.join(__dirname, W === 390 ? 'mobile-shots' : `mobile-shots-${W}`);
 const FIXTURES = path.join(__dirname, 'fixtures');
 mkdirSync(SHOTS, { recursive: true });
 mkdirSync(FIXTURES, { recursive: true });
@@ -35,9 +40,6 @@ const S = kindConfig(brandConfig(process.env.UI_TEST_BRAND || 'audiolib').defaul
 const EMAIL = 'mobile-test@library-integration.test';
 const PASSWORD = 'mobile-test-1234';
 const T = 30000;
-// The phone width the whole flow runs at. 390 is today's iPhone; 320 is the
-// narrowest phone still in use (iPhone SE 1st gen, small Androids at 319-320).
-const W = Number(process.env.MOBILE_WIDTH) || 390;
 
 // Default to STUBBED, deterministic external APIs (Claude + Audible metadata) so
 // the audit is reproducible and free. Unlike the functional suite, a *layout*
@@ -138,6 +140,7 @@ async function ensureTestAccount() {
 }
 
 const results = [];
+const pageOverflows = [];
 const findings = []; // { area, note }
 const consoleErrors = [];
 const shots = [];
@@ -238,6 +241,7 @@ async function overflowCheck(label) {
   });
   console.log(`  [overflow @ ${label}] scrollWidth=${r.sw} innerWidth=${r.vw} -> overflow=${r.overflowPx}px`);
   if (r.overflowPx > 1) {
+    pageOverflows.push(label);
     note(label, `HORIZONTAL OVERFLOW ${r.overflowPx}px (scrollWidth ${r.sw} vs innerWidth ${r.vw})`);
     for (const o of r.offenders) note(label, `  offender <${o.tag}> w=${o.width} left=${o.left} right=${o.right} "${o.text}" cls=${o.cls}`);
   } else if (r.offenders.length) {
@@ -848,5 +852,9 @@ console.log(`\nConsole errors: ${consoleErrors.length}`);
 for (const c of consoleErrors) console.log(`  [${c.step}] ${c.text}`);
 console.log(`\nScreenshots (${shots.length}):`);
 for (const s of shots) console.log(`  ${s}`);
-if (process.env.UI_TEST_BRAND === 'storylib' && !reportBrandChecks()) process.exit(1);
-process.exit(0);
+const brandOk = process.env.UI_TEST_BRAND !== 'storylib' || reportBrandChecks();
+// A gate, not just a report: a step that failed or a page that scrolls
+// sideways at this width fails the run (CI runs 390 and 320).
+const failed = results.filter((r) => r.status === 'FAIL');
+console.log(`\n${W}px: ${failed.length} failed step(s), ${pageOverflows.length} page(s) with horizontal overflow${pageOverflows.length ? `: ${pageOverflows.join(', ')}` : ''}`);
+process.exit(brandOk && !failed.length && !pageOverflows.length ? 0 : 1);

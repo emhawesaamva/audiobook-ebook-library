@@ -140,12 +140,16 @@ jobs:
           npm run dev &
           npx wait-on -t 60000 http://localhost:5173
           npm run test:mobile
+          # The smallest phones too (Em, 2026-12-16: both widths must work).
+          MOBILE_WIDTH=320 npm run test:mobile
       - name: Upload mobile screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: mobile-audit-shots
-          path: scripts/ui-test/mobile-shots/
+          path: |
+            scripts/ui-test/mobile-shots/
+            scripts/ui-test/mobile-shots-320/
           if-no-files-found: ignore
           retention-days: 14
       - name: Supabase logs on failure
@@ -269,12 +273,16 @@ jobs:
           npm run dev &
           npx wait-on -t 60000 http://localhost:5173
           npm run test:mobile
+          # The smallest phones too (Em, 2026-12-16: both widths must work).
+          MOBILE_WIDTH=320 npm run test:mobile
       - name: Upload mobile screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: mobile-audit-shots-storylib
-          path: scripts/ui-test/mobile-shots/
+          path: |
+            scripts/ui-test/mobile-shots/
+            scripts/ui-test/mobile-shots-320/
           if-no-files-found: ignore
           retention-days: 14
       - name: Supabase logs on failure
