@@ -11,7 +11,7 @@ export default {
   "status.wanttoread": "Want to Listen",
   "status.recommended": "Recommended",
   "status.dnf": "DNF",
-  "statusShort.read": "READ",
+  "statusShort.read": "DONE",
   "statusShort.reading": "NOW",
   "statusShort.wanttoread": "WANT",
   "statusShort.recommended": "REC",
