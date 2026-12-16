@@ -123,7 +123,7 @@ export default function McpTokens({ profile, onToast }) {
           </li>
           <li>
             <strong className="text-zinc-700 dark:text-zinc-300">2. In Claude,</strong> open
-            Settings → Connectors → <em>Add</em> → <em>Add custom connector</em>. Name it
+            Settings → Connectors → <em>Add</em> → <em>Add custom connector</em>. Name it{" "}
             {/* No full stop after the URL — it sits flush against the address and
                 gets selected along with it when someone copies by hand. */}
             anything; the server URL is <code className="font-mono">{MCP_URL}</code>

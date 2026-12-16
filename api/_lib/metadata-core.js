@@ -7,9 +7,14 @@ const AUDIBLE = "https://api.audible.com/1.0/catalog/products";
 const RESPONSE_GROUPS = "contributors,media,product_attrs,series,category_ladders,rating";
 const UA = { "User-Agent": "Mozilla/5.0 (AudiobookLibrary/2.0)" };
 
-// Map Audible category ladders onto the app's genre list. Deepest rungs are
-// checked first so "Epic Fantasy" wins over the "Science Fiction & Fantasy"
-// umbrella; the deepest non-umbrella leaf becomes the subgenre.
+// Map Audible category ladders onto the app's genre list. Each ladder votes
+// for one genre, its deepest rung that matches (so "Epic Fantasy" wins over
+// the "Science Fiction & Fantasy" umbrella), and the most votes win; a tie goes
+// to the genre listed first in GENRE_PATTERNS. Audible lists ladders
+// alphabetically, so taking the first ladder's genre let one stray shelf
+// decide: Project Hail Mary came out Thriller (Mystery, Thriller & Suspense)
+// against three Science Fiction ladders. The subgenre is the deepest
+// non-umbrella leaf of a ladder that voted for the winner.
 const GENRE_PATTERNS = [
   [/science fiction/, "Science Fiction"],
   [/fantasy/, "Fantasy"],
@@ -28,7 +33,9 @@ const GENRE_PATTERNS = [
   [/western/, "Westerns"],
   [/short stor|antholog/, "Short Stories"],
   [/poetry|drama/, "Poetry & Drama"],
-  [/action & adventure|adventure/, "Action & Adventure"],
+  // Not bare "adventure": Audible uses it as a leaf under other genres
+  // ("Science Fiction > Adventure"), where it would outvote the genre itself.
+  [/action & adventure/, "Action & Adventure"],
   [/contemporary/, "Contemporary Fiction"],
   [/literary|literature & fiction|women's fiction|lgbtq/, "Literary Fiction"],
   [/memoir/, "Memoir"],
@@ -45,16 +52,26 @@ const GENRE_PATTERNS = [
   [/history/, "History"],
 ];
 
-function categoriesToGenre(ladders) {
-  const names = (ladders ?? []).flatMap((l) => [...(l.ladder ?? [])].reverse().map((c) => c.name));
-  let genre = null;
-  outer: for (const n of names) {
-    const ln = n.toLowerCase();
-    for (const [re, g] of GENRE_PATTERNS) {
-      if (re.test(ln)) { genre = g; break outer; }
-    }
+const GENRE_ORDER = GENRE_PATTERNS.map(([, g]) => g);
+
+function ladderGenre(ladder) {
+  for (const c of [...(ladder ?? [])].reverse()) {
+    const ln = String(c.name ?? "").toLowerCase();
+    for (const [re, g] of GENRE_PATTERNS) if (re.test(ln)) return g;
   }
-  const leaves = (ladders ?? []).map((l) => l.ladder?.[l.ladder.length - 1]?.name).filter(Boolean);
+  return null;
+}
+
+export function categoriesToGenre(ladders) {
+  const list = (ladders ?? []).map((l) => ({ ladder: l.ladder ?? [], genre: ladderGenre(l.ladder) }));
+  const votes = new Map();
+  for (const { genre: g } of list) if (g) votes.set(g, (votes.get(g) ?? 0) + 1);
+  let genre = null;
+  for (const [g, n] of votes) {
+    const best = votes.get(genre) ?? 0;
+    if (n > best || (n === best && GENRE_ORDER.indexOf(g) < GENRE_ORDER.indexOf(genre))) genre = g;
+  }
+  const leaves = list.filter((x) => x.genre === genre).map((x) => x.ladder[x.ladder.length - 1]?.name).filter(Boolean);
   const subgenre = leaves.find((n) => n !== genre && !n.includes("&")) ?? null;
   return { genre, subgenre };
 }

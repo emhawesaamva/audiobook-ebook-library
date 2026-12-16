@@ -1,6 +1,5 @@
-// StoryLib's chrome (D-01). Same shape as audiolib.js. Nothing serves this
-// brand in production until R8; until then it is reachable on preview hosts
-// with ?app=storylib.
+// StoryLib's chrome (D-01). Same shape as audiolib.js. Served on storylib.io
+// since R8; preview hosts reach it with ?app=storylib.
 export default {
   id: "storylib",
   name: "StoryLib",
@@ -10,8 +9,9 @@ export default {
   recommenderName: "StoryLib",
   affiliateDisclosure: "As an Amazon Associate, StoryLib.io earns from qualifying purchases.",
   defaultKind: "ebook",
-  // storylib.io goes live in R8, which sets this to true (D-16).
-  live: false,
+  // Live since R8 (D-16): audiobook share links on storylib.io and ebook ones
+  // on audiolib.io redirect here.
+  live: true,
   // D-13: Google's consent screen names AudioLib, so say up front that the
   // account is shared.
   signInNote: "StoryLib and AudioLib share one account — sign in with the same email or Google account you use on AudioLib.",

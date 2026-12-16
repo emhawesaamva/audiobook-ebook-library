@@ -263,6 +263,13 @@ export default function App({ session, onSignOut }) {
     setBooksReady(true);
   }, []);
 
+  // Signing out unmounts the app: put the page's own title back, so the
+  // landing page doesn't keep saying "<library> · StoryLib.io".
+  useEffect(() => {
+    const initial = document.title;
+    return () => { document.title = initial; };
+  }, []);
+
   useEffect(() => {
     if (activeProfile) document.title = pageTitle(activeProfile.name, brand);
   }, [activeProfile, brand]);
