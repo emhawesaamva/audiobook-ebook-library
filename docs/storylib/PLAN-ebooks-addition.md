@@ -500,6 +500,19 @@ the Settings steps show only that same filter row behind the dialog
 (~10,240 px), the search result row gains its length ("· 16h 10m"), and the
 share page's filter chips carry the new words. Nothing else moved.
 
+*Re-baselined 2026-12-16, again (Em approved):* #84 landed as `069ea5b` and the
+tag moved there. Then for #85, the 320 px mobile fixes plus AudioLib's finished
+chip saying DONE: the tag moves from `069ea5b` to #85's head, then to #85's
+merge commit. The run against `069ea5b` had 146 differences in 81 steps (1 new
+step not compared), all checked against the diff images: READ became DONE (60
+of the 65 text differences); on phones the Recommend title and author sit on
+their own lines above the badges (the other 5, "HyperionDan Simmons2015" now
+"Hyperion"); the header is more opaque (`/95`), which is the whole header band
+in light mode (~90,000 px desktop, ~175,000 px phone) and its blurred edge
+behind dialogs; on phones, the full-width search and even filter dropdowns,
+the two-column covers grid with two-line titles, Recommend's stacked buttons
+and the dialogs' sticky title bar. Nothing else moved.
+
 **R0-03 Contract snapshots.** Add `test/invariance.test.js`, which snapshots into
 `test/fixtures/audiobook/`:
 - the MCP `initialize` result, `tools/list`, `prompts/list` and instructions
