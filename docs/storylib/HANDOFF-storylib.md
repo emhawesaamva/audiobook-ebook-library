@@ -40,7 +40,7 @@ they share one CI run; merging it marks each source PR merged.
 ## After each merge: production smoke check (plan E.0)
 
 1. Wait for the Production deployment of the new `master` SHA
-   (`gh api "repos/emhawesaamva/audiobook-library/deployments?environment=Production&per_page=1"`).
+   (`gh api "repos/emhawesaamva/audiobook-ebook-library/deployments?environment=Production&per_page=1"`).
 2. `node scripts/verify-hosts.mjs` (audiolib.io: P-01, P-94, P-95, host files,
    route baseline) and, once R8 is live, `node scripts/verify-hosts.mjs --host https://storylib.io`.
 3. Open Em's public share page signed out: books render, no page errors.

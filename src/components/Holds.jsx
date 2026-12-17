@@ -79,7 +79,7 @@ export default function Holds({ books, libbyKey, onEditHold, onBorrowed }) {
 }
 
 function HoldRow({ book, weeksLeft, libbyKey, onEditHold, onBorrowed }) {
-  const { t } = useKind();
+  const { t, config } = useKind();
   const placed = new Date(`${book.hold_date}T00:00:00`);
   const elapsed = Math.max(0, Math.round((Date.now() - placed) / 86_400_000 / 7));
 
@@ -132,7 +132,7 @@ function HoldRow({ book, weeksLeft, libbyKey, onEditHold, onBorrowed }) {
           <BookCheck className="mr-1 inline h-3.5 w-3.5" />Borrowed
         </button>
         <a
-          href={libbySearchUrl(book, libbyKey)}
+          href={libbySearchUrl(book, libbyKey, config.libby.searchSegment)}
           target="_blank"
           rel="noopener noreferrer"
           className="rounded-md p-1.5 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-300"
