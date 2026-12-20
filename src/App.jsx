@@ -22,6 +22,7 @@ import AudiblePromo from "./components/AudiblePromo.jsx";
 const OnboardingWizard = lazy(() => import("./components/OnboardingWizard.jsx"));
 import ContactModal from "./components/ContactModal.jsx";
 import { useBrand } from "./kinds/BrandContext.jsx";
+import SiblingLink from "./components/SiblingLink.jsx";
 import { recommendationFields, pageTitle } from "./brand/index.js";
 import { crowdRating, sortGroupLabel, compareEntries } from "./lib/sorting.js";
 import { fieldWithRole } from "./kinds/fields.js";
@@ -874,6 +875,7 @@ export default function App({ session, onSignOut }) {
           </div>
 
           <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+            <SiblingLink />
             <ToolbarButton
               label={theme === "dark" ? "Light mode" : "Dark mode"}
               icon={theme === "dark" ? <Sun className="h-4 w-4 shrink-0" /> : <Moon className="h-4 w-4 shrink-0" />}

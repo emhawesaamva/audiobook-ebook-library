@@ -48,6 +48,12 @@ export function brandForKind(kind) {
   return Object.values(BRANDS).find((b) => b.defaultKind === kind) ?? BRANDS[DEFAULT_BRAND];
 }
 
+// The other product, for the header link between the two sites. Null if it
+// isn't live yet.
+export function siblingBrand(brand) {
+  return Object.values(BRANDS).find((b) => b.id !== brand.id && b.live) ?? null;
+}
+
 // A production host is one of the brands' own domains (with or without www).
 export function isProductionHost(hostname = "") {
   const h = hostname.replace(/^www\./, "");

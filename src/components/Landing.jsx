@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { btnPrimary, btnSecondary, Stars, StatusChip, Cover } from "./shared.jsx";
 import { useBrand } from "../kinds/BrandContext.jsx";
+import SiblingLink from "./SiblingLink.jsx";
 import { useKind } from "../kinds/KindContext.jsx";
 
 const FEATURES = [
@@ -155,6 +156,7 @@ export default function Landing({ onSignIn }) {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <Logo />
           <div className="flex items-center gap-2">
+            <SiblingLink />
             <button
               onClick={toggleDark}
               aria-label={dark ? "Light mode" : "Dark mode"}
