@@ -40,7 +40,7 @@ function ToolbarButton({ icon, label, onClick }) {
       className="group flex cursor-pointer items-center rounded-lg p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
     >
       {icon}
-      <span className="max-w-0 overflow-hidden whitespace-nowrap text-sm font-medium transition-[max-width,margin] duration-300 ease-out [@media(hover:hover)]:group-hover:ml-1.5 [@media(hover:hover)]:group-hover:max-w-[8rem]">
+      <span className="max-w-0 overflow-hidden whitespace-nowrap text-sm font-medium transition-[max-width,margin] duration-300 ease-out sm:[@media(hover:hover)]:group-hover:ml-1.5 sm:[@media(hover:hover)]:group-hover:max-w-[8rem]">
         {label}
       </span>
     </button>
