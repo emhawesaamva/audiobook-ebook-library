@@ -875,7 +875,7 @@ export default function App({ session, onSignOut }) {
           </div>
 
           <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-            <SiblingLink />
+            <SiblingLink expand />
             <ToolbarButton
               label={theme === "dark" ? "Light mode" : "Dark mode"}
               icon={theme === "dark" ? <Sun className="h-4 w-4 shrink-0" /> : <Moon className="h-4 w-4 shrink-0" />}
