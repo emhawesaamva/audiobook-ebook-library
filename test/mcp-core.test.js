@@ -269,6 +269,28 @@ test("a library bigger than one PostgREST page is read in full", async () => {
   assert.equal(out.counts.total, total);
 });
 
+test("get_library gives a share URL only for a library its owner shared", async () => {
+  const profile = (extra) => stubFetch((url) => {
+    if (url.includes("profiles")) return [{ id: MINE, name: "Em", age_group: "adult", account_id: ACCOUNT, ...extra }];
+    if (url.includes("user_settings")) return [{ settings: {} }];
+    return [];
+  });
+  const get = () => TOOLS_BY_NAME.get("get_library").handler(scopeFor(), {});
+
+  profile({ shared: false });
+  let out = await get();
+  assert.equal(out.shared, false);
+  assert.equal(out.share_url, null);
+
+  profile({});
+  assert.equal((await get()).share_url, null, "a missing flag is private, not shared");
+
+  profile({ shared: true });
+  out = await get();
+  assert.equal(out.shared, true);
+  assert.match(out.share_url, new RegExp(`/share/${MINE}$`));
+});
+
 // ---- tool registry --------------------------------------------------------
 
 test("every tool has a usable schema and a handler", () => {

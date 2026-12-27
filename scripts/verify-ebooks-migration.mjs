@@ -87,14 +87,17 @@ for (const [table, { expect }] of Object.entries(TABLES)) {
   if (Object.keys(expect).length) check(`${table}: new columns at their defaults (${JSON.stringify(expect)})`, wrongDefault === 0, `${wrongDefault} not`);
 }
 
-// /share/<id> reads profiles and books as anon.
+// Since 20261229000000_opt_in_sharing.sql anon reads neither table; share
+// pages go through shared_library(). (When this script was written, /share/<id>
+// read both as anon.)
 const anonHeaders = { apikey: ANON };
 const someProfile = [...after.profiles.values()][0]?.row;
 if (someProfile) {
   const p = await fetch(`${BASE}/rest/v1/profiles?id=eq.${someProfile.id}&select=id,name,kind`, { headers: anonHeaders }).then((r) => r.json());
-  check("share page: anon reads the profile, kind included", p?.[0]?.kind === "audiobook", JSON.stringify(p).slice(0, 120));
+  check("anon cannot read the profile", !Array.isArray(p) || p.length === 0, JSON.stringify(p).slice(0, 120));
   const books = await fetch(`${BASE}/rest/v1/books?profile_id=eq.${someProfile.id}&select=id,page_count&limit=1`, { headers: anonHeaders });
-  check("share page: anon reads books, page_count included", books.ok, `status ${books.status}`);
+  const bookRows = books.ok ? await books.json() : [];
+  check("anon cannot read books", bookRows.length === 0, `status ${books.status}, ${bookRows.length} rows`);
 } else {
   check("share page: there is a profile to read", false, "no profiles in the local database; clone production first");
 }

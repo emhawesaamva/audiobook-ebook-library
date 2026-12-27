@@ -396,7 +396,7 @@ export const TOOLS = [
   {
     name: "get_library",
     write: false,
-    description: "The library this token is bound to: name, age group, book counts by status, the genres/tags/recommenders already in use, Libby settings, and its public share URL.",
+    description: "The library this token is bound to: name, age group, book counts by status, the genres/tags/recommenders already in use, Libby settings, and its public share URL if the owner has turned sharing on.",
     inputSchema: { type: "object", properties: {} },
     async handler(scope) {
       const [profile, rows, settings] = await Promise.all([
@@ -429,7 +429,12 @@ export const TOOLS = [
             : { audible_subscriber: !!settings?.settings?.audible_subscriber }),
           note: "Libby settings are account-wide, not per library.",
         },
-        share_url: `${brandForKind(cfgOf(scope).kind).mcp.websiteUrl}/share/${profile.id}`,
+        // Sharing is opt-in and only the owner turns it on, in the app. A
+        // private library has no page, so it has no URL to hand out.
+        shared: profile.shared === true,
+        share_url: profile.shared === true
+          ? `${brandForKind(cfgOf(scope).kind).mcp.websiteUrl}/share/${profile.id}`
+          : null,
       };
     },
   },

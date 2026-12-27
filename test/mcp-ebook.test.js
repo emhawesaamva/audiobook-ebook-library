@@ -63,7 +63,7 @@ function stub() {
     const method = init.method ?? "GET";
     if (method !== "GET" && u.includes("/rest/v1/")) writes.push({ url: u, method, body: init.body ? JSON.parse(init.body) : null });
     let reply = [];
-    if (u.includes("/rest/v1/profiles")) reply = [{ id: PROFILE, name: "Sam's Shelf", age_group: "adult", account_id: ACCOUNT, kind: "ebook", created_at: "2026-01-01T00:00:00Z" }];
+    if (u.includes("/rest/v1/profiles")) reply = [{ id: PROFILE, name: "Sam's Shelf", age_group: "adult", account_id: ACCOUNT, kind: "ebook", shared: true, created_at: "2026-01-01T00:00:00Z" }];
     else if (u.includes("/rest/v1/books")) {
       if (method === "POST") reply = (JSON.parse(init.body)).map((r, i) => ({ id: id(100 + i), ...r }));
       else if (method === "PATCH") reply = [{ ...ROWS[0], ...JSON.parse(init.body) }];
@@ -166,6 +166,8 @@ test("R7-02 every read tool on an ebook library: ebook fields, Kindle links, no 
     assert.equal(out.get_taste_profile.data.counts.pages_read, 272 + 160);
 
     assert.deepEqual(out.get_library.settings, { libby_key: "lapl", kindle_unlimited_subscriber: true, note: "Libby settings are account-wide, not per library." });
+    // The seed library is shared; a private one has no URL (mcp-core.test.js).
+    assert.equal(out.get_library.shared, true);
     assert.equal(out.get_library.share_url, `https://storylib.io/share/${PROFILE}`);
 
     assert.deepEqual(out.list_books.items.map((b) => b.title), ["Dune", "The Martian", "Piranesi"]);

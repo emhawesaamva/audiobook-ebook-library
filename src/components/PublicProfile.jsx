@@ -227,16 +227,16 @@ export default function PublicProfile({ profileId }) {
   useEffect(() => {
     async function load() {
       try {
-        const { data: prof, error: pe } = await anonClient
-          .from("profiles").select("*").eq("id", profileId).maybeSingle();
-        if (pe) throw pe;
-        // No such library: leave profile null for the "Library not found" page.
-        if (!prof) return;
-        setProfile(prof);
-        const { data: rows, error: be } = await anonClient
-          .from("books").select("*").eq("profile_id", profileId).order("created_at");
-        if (be) throw be;
-        setBooks(assembleBooks(rows ?? []));
+        // One call, answered only for a library whose owner turned sharing on
+        // (supabase/migrations/20261229000000_opt_in_sharing.sql). anon can't
+        // read the tables themselves.
+        const { data, error: e } = await anonClient.rpc("shared_library", { p_id: profileId });
+        if (e) throw e;
+        // No such library, or not shared: leave profile null for the
+        // "Library not found" page. The two look the same on purpose.
+        if (!data?.profile) return;
+        setProfile(data.profile);
+        setBooks(assembleBooks(data.books ?? []));
       } catch (e) {
         setError(e.message || "Failed to load library.");
       } finally {
@@ -353,7 +353,7 @@ export default function PublicProfile({ profileId }) {
       <div className="flex min-h-screen items-center justify-center p-4 text-center">
         <div>
           <p className="font-medium text-zinc-700 dark:text-zinc-300">Library not found</p>
-          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{error ?? "This link may be invalid."}</p>
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{error ?? "This link may be invalid, or the library is no longer shared."}</p>
           <a href="/" className="mt-4 inline-block text-sm text-accent-600 hover:underline">Go to home</a>
         </div>
       </div>

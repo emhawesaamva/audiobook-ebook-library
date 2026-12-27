@@ -812,6 +812,10 @@ try {
     await page.locator('button[aria-label="Share library"]').click();
     // ShareModal is a custom modal (no Escape close); "Done" is unique to it.
     await page.getByRole("button", { name: "Done", exact: true }).waitFor({ state: "visible" });
+    // Sharing is off until the owner turns it on; the link appears with it.
+    if (await page.locator("span.font-mono").count()) throw new Error("share link shown while sharing is off");
+    await page.getByRole("switch", { name: "Share this library" }).click();
+    await page.locator("span.font-mono").first().waitFor({ state: "visible" });
     const url = await page.locator("span.font-mono").first().textContent();
     if (!/\/share\//.test(url || "")) throw new Error("share URL missing");
     await page.getByRole("button", { name: "Done", exact: true }).click(); // close it
@@ -949,6 +953,13 @@ try {
     // Signed out after the sign-out step. On localhost the share page takes its
     // brand from the library's kind (D-16), so no ?app= is needed.
     const [lib] = await kindLibraries();
+    // A private library has no page: the link answers "Library not found".
+    await service.rest(`profiles?id=eq.${lib.id}`, { method: "PATCH", body: { shared: false } });
+    await page.goto(`${BASE}/share/${lib.id}`, { waitUntil: "domcontentloaded" });
+    await page.getByText("Library not found").waitFor({ state: "visible" });
+    if (await page.locator("[data-book-card]").count()) throw new Error("a private library's books are on its share page");
+    // Shared by its owner, the same link shows the library.
+    await service.rest(`profiles?id=eq.${lib.id}`, { method: "PATCH", body: { shared: true } });
     await page.goto(`${BASE}/share/${lib.id}`, { waitUntil: "domcontentloaded" });
     await page.locator("[data-book-card]").first().waitFor({ state: "visible" });
     if (!(await page.getByText(BRAND_NAME).first().isVisible())) throw new Error("share page brand not shown");
