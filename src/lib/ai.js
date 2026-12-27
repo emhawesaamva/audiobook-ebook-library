@@ -1,7 +1,7 @@
 // Claude integration: book recommendations and quick book identification.
 // Requests go to /v1/messages, proxied server-side so the API key never
 // reaches the browser (Vite dev proxy locally, Vercel function in prod).
-import { getStatus, audienceInstruction, flattenBooks, titleKey } from "./bookUtils.js";
+import { buildTasteProfile, renderTasteBlock, ownedTitles, flatRows } from "./tasteProfile.js";
 import { kindConfig, DEFAULT_KIND } from "../kinds/index.js";
 import { fieldList, mappingFieldText } from "../kinds/fields.js";
 import { VALID_STATUSES } from "./csv.js";
@@ -79,44 +79,42 @@ export function friendlyAiError(message) {
 }
 
 // Shared recommendation engine used by the manual search UI and the
-// auto-recommend background job. Returns { recommendations: [...], note }.
+// auto-recommend background job. Returns { recommendations: [...], note,
+// headline }. The picks are candidates: nothing here has checked that they
+// exist. src/lib/recommend.js verifies them against the catalogue before any
+// is shown or saved.
+
 // How many owned titles go into the prompt. Same default as the MCP's
 // get_taste_profile, and for the same reason: past a few hundred titles the
 // prompt grows without the picks getting better.
 export const OWNED_TITLES_CAP = 400;
 
-// Every title already on the shelf, series and their volumes included, once
-// each. Over the cap, favourites are always kept and the rest are the most
-// recently added. Without this the model happily suggested books the listener
-// already owned, the app dropped them after the fact, and a big library could
-// end up with one pick on screen (bug triage item 12).
+// The owned titles for a library in the app's nested shape (series carry
+// .books). The rule itself lives with the taste profile.
 export function ownedTitlesForPrompt(books, cap = OWNED_TITLES_CAP) {
-  const all = [...books, ...flattenBooks(books)];
-  const seen = new Set();
-  const uniq = (list) => list.filter((b) => {
-    const k = titleKey(b.title);
-    if (!k || seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
-  const favourites = uniq(all.filter((b) => b.loved || Number(b.rating) >= 5));
-  const rest = uniq([...all].sort((a, b) => ((a.created_at ?? "") < (b.created_at ?? "") ? 1 : -1)));
-  return [...favourites, ...rest].slice(0, Math.max(cap, favourites.length)).map((b) => b.title);
+  return ownedTitles(flatRows(books), cap).titles;
 }
 
-// Picks asked for when the request doesn't name a number.
+// Picks shown per request, and candidates asked for to get them. Candidates
+// that aren't in the catalogue, or are already owned, are dropped, so the
+// model is asked for more than the screen needs.
 export const DEFAULT_PICKS = 6;
+export const CANDIDATES = 15;
 
-export async function fetchRecommendations({ books, profileName, ageGroup, query, model, maxTokens = 4000, config = kindConfig(DEFAULT_KIND) }) {
-  const lovedBooks = books.filter((b) => b.loved || Number(b.rating) >= 5);
-  const loved = lovedBooks.map((b) => b.title).join(", ");
-  const lovedAuthors = [...new Set(lovedBooks.map((b) => b.author).filter(Boolean))];
-  const lovedGenres = [...new Set(lovedBooks.map((b) => b.subgenre || b.genre).filter(Boolean))];
-  const reading = books.filter((b) => getStatus(b) === "reading").map((b) => b.title).join(", ");
-  const audience = audienceInstruction(ageGroup, config) ?? config.prompts.audience.adult;
-  const owned = ownedTitlesForPrompt(books);
-
-  const sys = config.prompts.recommenderSystem({ profileName, audience, loved, lovedAuthors, lovedGenres, reading, owned, picks: DEFAULT_PICKS });
+// rejected: titles of recommendations this reader turned down.
+export async function fetchRecommendations({
+  books, profileName, ageGroup, query, model, rejected = [],
+  candidates = CANDIDATES, maxTokens = 4000, config = kindConfig(DEFAULT_KIND),
+}) {
+  const profile = buildTasteProfile(
+    { name: profileName, age_group: ageGroup || "adult" },
+    flatRows(books),
+    { config, rejected, maxTitles: OWNED_TITLES_CAP },
+  );
+  const sys = config.prompts.recommenderSystem({
+    tasteBlock: renderTasteBlock(profile, config, { instructions: false }),
+    candidates,
+  });
 
   const d = await claudeFetch({
     model: model || "claude-sonnet-5",
@@ -134,10 +132,11 @@ export async function fetchRecommendations({ books, profileName, ageGroup, query
   return { recommendations: recs, note: parsed.note ?? "", headline: parsed.headline ?? "" };
 }
 
-// The auto-recommender's one-book query (App.jsx keeps 2 "recommended" books
-// per library). Cold start (empty library): no assumptions about taste — pull
+// The auto-recommender's request (App.jsx keeps 2 "recommended" books per
+// library). Cold start (empty library): no assumptions about taste — pull
 // highly rated crowd-pleasers, each from a different genre, with some
-// randomness so every new library starts differently.
+// randomness so every new library starts differently. Otherwise the taste
+// profile in the system prompt says everything the request needs.
 export function autoRecommendQuery(args, config = kindConfig(DEFAULT_KIND)) {
   return config.prompts.autoRecommendQuery(args);
 }

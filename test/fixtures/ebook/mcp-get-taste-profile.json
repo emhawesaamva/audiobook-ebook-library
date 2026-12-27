@@ -1,9 +1,9 @@
 {
-  "prompt_block": "=== Reader profile: \"Sam's Shelf\" (adult library, 6 books) ===\n\nAUDIENCE RULE — must be honoured:\nIMPORTANT: Recommend adult fiction ebooks only. Interpret all queries in the context of adult literature — never recommend children's books, picture books, or middle-grade fiction unless explicitly requested.\n\nFAVOURITES — loved or rated 5★ (1): Piranesi — Susanna Clarke (5★)\nFAVOURITE AUTHORS: Susanna Clarke\nENJOYED GENRES: Fantasy\nREADING NOW: The Martian — Andy Weir (40%)\nRECENTLY FINISHED: All Systems Red (4★) · Piranesi (5★)\nRATED LOW — avoid this register: Dune (2★)\nABANDONED: Dune — \"Slow\"\n\nALREADY OWNED — do not recommend any of these (6):\nPiranesi · The Martian · Dune · The Murderbot Diaries · All Systems Red · Artificial Condition\n\nHOW TO USE THIS\nGround every pick in a specific loved title or author above, and say which.\nNever recommend anything on the owned list.\nThen: verify every pick with search_catalog, and call check_availability on the\nsurvivors before presenting anything. Present each pick with its Kindle link\nand, where the library stocks it, its Libby link and current wait.\nDo not write recommendations back — present them in the conversation.",
+  "prompt_block": "=== Reader profile: \"Sam's Shelf\" (adult library, 6 books) ===\n\nAUDIENCE RULE — must be honoured:\nIMPORTANT: This library belongs to an adult. Recommend ebooks written for adults, fiction or nonfiction as the request and their taste suggest. Never recommend children's books, picture books, or middle-grade fiction unless explicitly requested.\n\nFAVOURITES — loved or rated 5★ (1): Piranesi — Susanna Clarke (5★)\nFAVOURITE AUTHORS: Susanna Clarke\nENJOYED GENRES: Fantasy\nALSO LIKED — rated 4★ or 4.5★: All Systems Red — Martha Wells (4★)\nREADING NOW: The Martian — Andy Weir (40%)\nRECENTLY FINISHED: All Systems Red (4★) · Piranesi (5★)\nSERIES IN PROGRESS: The Murderbot Diaries (1 of 2 on the shelf finished; next: Artificial Condition)\nRE-READ: Piranesi (×2)\nRATED LOW — avoid this register: Dune (2★)\nABANDONED: Dune — \"Slow\"\n\nALREADY OWNED — do not recommend any of these (6):\nPiranesi · Artificial Condition · All Systems Red · The Murderbot Diaries · Dune · The Martian\n\nHOW TO USE THIS\nGround every pick in a specific loved title or author above, and say which.\nNever recommend anything on the owned list.\nThen: verify every pick with search_catalog, and call check_availability on the\nsurvivors before presenting anything. Present each pick with its Kindle link\nand, where the library stocks it, its Libby link and current wait.\nDo not write recommendations back — present them in the conversation.",
   "data": {
     "profile_name": "Sam's Shelf",
     "age_group": "adult",
-    "guidance": "IMPORTANT: Recommend adult fiction ebooks only. Interpret all queries in the context of adult literature — never recommend children's books, picture books, or middle-grade fiction unless explicitly requested.",
+    "guidance": "IMPORTANT: This library belongs to an adult. Recommend ebooks written for adults, fiction or nonfiction as the request and their taste suggest. Never recommend children's books, picture books, or middle-grade fiction unless explicitly requested.",
     "favourites": [
       {
         "title": "Piranesi",
@@ -18,6 +18,15 @@
     "favourite_genres": [
       "Fantasy"
     ],
+    "favourite_tags": [],
+    "liked": [
+      {
+        "title": "All Systems Red",
+        "author": "Martha Wells",
+        "rating": 4
+      }
+    ],
+    "middling": [],
     "reading_now": [
       {
         "title": "The Martian",
@@ -55,6 +64,24 @@
         1
       ]
     ],
+    "typical_length": null,
+    "relistened": [
+      {
+        "title": "Piranesi",
+        "times": 1
+      }
+    ],
+    "series_in_progress": [
+      {
+        "title": "The Murderbot Diaries",
+        "author": "Martha Wells",
+        "finished": 1,
+        "on_shelf": 2,
+        "next": "Artificial Condition"
+      }
+    ],
+    "above_crowd": [],
+    "below_crowd": [],
     "disliked": [
       {
         "title": "Dune",
@@ -67,21 +94,22 @@
         "dnf_reason": "Slow"
       }
     ],
+    "rejected": [],
     "exclude_titles": [
       "Piranesi",
-      "The Martian",
-      "Dune",
-      "The Murderbot Diaries",
+      "Artificial Condition",
       "All Systems Red",
-      "Artificial Condition"
+      "The Murderbot Diaries",
+      "Dune",
+      "The Martian"
     ],
     "exclude_keys": [
       "piranesi",
-      "martian",
-      "dune",
-      "murderbot diaries",
+      "artificial condition",
       "all systems red",
-      "artificial condition"
+      "murderbot diaries",
+      "dune",
+      "martian"
     ],
     "counts": {
       "total": 6,

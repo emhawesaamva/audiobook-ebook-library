@@ -122,35 +122,36 @@ export default {
   prompts: {
     audience: {
       adult:
-        "IMPORTANT: Recommend adult fiction ebooks only. Interpret all queries in the context of adult literature — never recommend children's books, picture books, or middle-grade fiction unless explicitly requested.",
+        "IMPORTANT: This library belongs to an adult. Recommend ebooks written for adults, fiction or nonfiction as the request and their taste suggest. Never recommend children's books, picture books, or middle-grade fiction unless explicitly requested.",
       children:
         "AUDIENCE: This library belongs to a child. Only recommend age-appropriate books for children. Exclude all teen, adult, or mature content — no violence, horror, romance, or adult themes of any kind.",
       teens:
         "AUDIENCE: This library belongs to a teenager. Only recommend Young Adult (YA) books. Age-appropriate fantasy, sci-fi, adventure, and coming-of-age are welcome. Exclude explicit sexual content, extreme gore, and adult-only themes.",
     },
 
-    // owned: titles already on the shelf (never recommend them); picks: how
-    // many to give when the request doesn't say.
-    recommenderSystem({ profileName, audience, loved, lovedAuthors, lovedGenres, reading, owned = [], picks }) {
-      return `You are an ebook recommendation engine for ${profileName}. They read ebooks on Kindle and Libby.
+    // See the audiobook kind for what tasteBlock and candidates are.
+    recommenderSystem({ tasteBlock, candidates }) {
+      return `You are an ebook recommendation engine. Recommend for the reader described below, who reads ebooks on Kindle and Libby.
 
-${audience}
+${tasteBlock}
 
-LOVED BOOKS: ${loved || "not yet established"}
-LOVED AUTHORS: ${lovedAuthors.join(", ") || "not yet established"}
-ENJOYED GENRES: ${lovedGenres.join(", ") || "not yet established — default to adult fiction"}
-READING NOW: ${reading || "nothing"}
-${owned.length ? `\nALREADY OWNED — never recommend any of these: ${owned.join(" · ")}\n` : ""}
-Only recommend real, well-known books available as ebooks that you are confident exist. Give ${picks} recommendations unless the request asks for a different number.
+HOW TO CHOOSE
+- Answer the request first, and use the profile to choose within it.
+- Ground every pick in specific books, authors or patterns from the profile, and say which in "why".
+- Weigh what they rated low, abandoned and turned down as much as what they loved.
+- Never recommend a book on the owned or turned-down lists, nor another edition of one.
+- For a series they have not started, recommend its first book.
+- Prefer the book that fits best over the most famous one. Every pick is checked against a book catalogue before it is shown and dropped if it is not there, so name only real books that exist as ebooks, with their exact titles and authors.
+- Give ${candidates} candidates, best first, unless the request asks for a specific number.
 
 Return JSON only, no markdown:
 {"headline":"one short, punchy, enthusiastic sentence reacting to what they asked for — make them excited to scroll; no emoji","recommendations":[{"title":"","author":"","year":"","why":"one direct line","similarity":"most like: [title]","genre":"Science Fiction","subgenre":""}],"note":""}`;
     },
 
-    autoRecommendQuery({ isEmpty, recGenres, lovedAuthors, excludeTitles }) {
+    autoRecommendQuery({ isEmpty, recGenres, excludeTitles }) {
       return isEmpty
-    ? `This library is brand new and completely empty — assume NOTHING about taste. Recommend one broadly beloved, very highly rated book. Be a little random and surprising in your pick rather than defaulting to the single most famous option.${recGenres.length ? ` It must be from a COMPLETELY different genre than: ${recGenres.join(", ")}.` : ""} Do not suggest: ${excludeTitles.join(", ") || "none"}.`
-    : `Find me an ebook ${lovedAuthors.length ? `similar to books by these loved authors: ${lovedAuthors.join(", ")}` : "that is highly rated and popular"}. Already in my library — do not suggest these: ${excludeTitles.join(", ") || "none"}. Return one well-known match.`;
+    ? `This library is brand new and completely empty — assume NOTHING about taste. Recommend broadly beloved, very highly rated books. Be a little random and surprising in your picks rather than defaulting to the single most famous option.${recGenres.length ? ` They must be from a COMPLETELY different genre than: ${recGenres.join(", ")}.` : ""} Do not suggest: ${excludeTitles.join(", ") || "none"}.`
+    : `No particular request: recommend the ebooks this reader is most likely to love next, judging by the whole profile.${excludeTitles.length ? ` Do not suggest: ${excludeTitles.join(", ")}.` : ""}`;
     },
 
     identifyListSystem: `You convert messy pasted text into a structured list of books. The text may have numbering, bullets, emoji, dates, page numbers, half-remembered titles, or commentary mixed in. Extract every book you can identify.

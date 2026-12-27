@@ -38,6 +38,14 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-27: finding, first part (plan "Phase 1: the engine"). One taste
+  profile for the app and the MCP server (`src/lib/tasteProfile.js`): every
+  rating band, abandoned books, turned-down picks, tags, length, series in
+  progress, where the reader parts from the crowd. Picks are checked against
+  the catalogue before they are shown (`src/lib/recommend.js`) and carry its
+  cover, narrator, length, series and description. "Not for me" and "Already
+  finished" on every pick. Adult libraries get nonfiction too. The
+  auto-recommender saves only catalogue-checked books.
 - 2026-12-27: Em retired the "AudioLib must not change" rule (INV-1). Removed
   the `invariance` CI job, `npm run test:invariance` and the comparison
   scripts; `test/invariance.test.js` became `test/contract-snapshots.test.js`.

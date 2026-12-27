@@ -640,7 +640,7 @@ test("the taste profile uses the app's own definition of loved", () => {
 });
 
 test("the taste profile carries the right audience rule for each age group", () => {
-  assert.match(buildTasteProfile({ ...PROFILE, age_group: "adult" }, LIBRARY).guidance, /adult fiction audiobooks only/);
+  assert.match(buildTasteProfile({ ...PROFILE, age_group: "adult" }, LIBRARY).guidance, /audiobooks written for adults, fiction or nonfiction/);
   assert.match(buildTasteProfile({ ...PROFILE, age_group: "teens" }, LIBRARY).guidance, /Young Adult/);
   assert.match(buildTasteProfile({ ...PROFILE, age_group: "children" }, LIBRARY).guidance, /belongs to a child/);
 });
@@ -658,7 +658,7 @@ test("truncating the exclusion list never drops a loved book", () => {
 test("the rendered block is a usable prompt, not a data dump", () => {
   const block = renderTasteBlock(buildTasteProfile(PROFILE, LIBRARY));
   assert.match(block, /AUDIENCE RULE — must be honoured:/);
-  assert.match(block, /adult fiction audiobooks only/);
+  assert.match(block, /audiobooks written for adults/);
   assert.match(block, /FAVOURITES — loved or rated 5★ \(1\): Project Hail Mary — Andy Weir \(5★\)/);
   assert.match(block, /ALREADY OWNED — do not recommend any of these/);
   assert.match(block, /HOW TO USE THIS/);
