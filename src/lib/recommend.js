@@ -86,6 +86,23 @@ export async function verifyPicks(picks, { search, kind, source, concurrency = 4
   return { checked: true, picks: verified };
 }
 
+// What of a pick is kept when its search is saved: the model's reason and the
+// catalogue fields the card and the add button use, nothing else.
+// The kind's own fields (narrator and length, or page count) come from its
+// config, as everywhere else.
+const CATALOG_KEPT = ["title", "author", "cover_url", "year", "asin", "isbn", "google_id", "series",
+  "description", "public_rating", "genre", "subgenre"];
+export function pickForSaving(pick, config) {
+  const c = pick.catalog;
+  const kept = [...CATALOG_KEPT, ...config.fields.map((f) => f.key)];
+  return {
+    title: pick.title, author: pick.author ?? null, year: pick.year ?? null,
+    why: pick.why ?? "", similarity: pick.similarity ?? "", genre: pick.genre ?? "", subgenre: pick.subgenre ?? "",
+    verified: pick.verified !== false,
+    catalog: c ? Object.fromEntries(kept.filter((k) => c[k] != null).map((k) => [k, c[k]])) : null,
+  };
+}
+
 // Is a pick already on the shelf, or turned down? Checked on the model's title
 // and, once verified, on the catalogue's title and id too: "The Martian
 // (Unabridged)" and a different ASIN can both be the book the reader owns.

@@ -8,7 +8,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Dialog, Spinner, Stars, Cover, btnPrimary, btnSecondary, inputCls, labelCls } from "./shared.jsx";
 import { fetchRecommendations, friendlyAiError, tasteBlockFor, DEFAULT_PICKS, PROMPT_VERSION, DEFAULT_MODEL } from "../lib/ai.js";
-import { verifyPicks, makeExcluder } from "../lib/recommend.js";
+import { verifyPicks, makeExcluder, pickForSaving } from "../lib/recommend.js";
 import { searchBooks, resultToBook, libbyAvailability } from "../lib/metadata.js";
 import { flattenBooks, libbySearchUrl, sameTitle } from "../lib/bookUtils.js";
 import { fieldWithRole } from "../kinds/fields.js";
@@ -91,7 +91,9 @@ const REJECT_REASONS = ["Not my kind of book", "Too long", "Don't like the narra
 // rejected: [{ title, reason }], the recommendations this library turned down.
 // onLogPicks / onPickOutcome record what was shown and what became of it;
 // both are best-effort and never hold up the screen.
-export default function Recommend({ books, profileName, ageGroup, model, libbyKey, affiliateTag, rejected = [], onLibbyKeyChange, onAdd, onReject, onRejectReason, onLogPicks, onPickOutcome, onLibbyHold, onToast }) {
+// searches: this library's saved searches, newest first; onSaveSearch /
+// onDeleteSearch keep them. Best-effort, like the event log.
+export default function Recommend({ books, profileName, ageGroup, model, libbyKey, affiliateTag, rejected = [], searches = [], onSaveSearch, onDeleteSearch, onLibbyKeyChange, onAdd, onReject, onRejectReason, onLogPicks, onPickOutcome, onLibbyHold, onToast }) {
   const brand = useBrand();
   const { t, config } = useKind();
   const [q, setQ] = useState("");
@@ -208,6 +210,9 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
         shown: picks.slice(0, DEFAULT_PICKS), reserve: picks.slice(DEFAULT_PICKS),
       });
       log(picks.slice(0, DEFAULT_PICKS), "search", searchId);
+      if (checked && picks.length) {
+        Promise.resolve(onSaveSearch?.({ id: searchId, query: q, filters, headline: result.headline, picks: picks.map((r) => pickForSaving(r, config)) })).catch(() => {});
+      }
     } catch (e) {
       const friendly = friendlyAiError(e.message);
       setRes({ error: true, msg: friendly.text, retryable: friendly.retryable });
@@ -239,6 +244,19 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
       onToast?.({ text: friendlyAiError(e.message).text, isError: true });
     }
     setLoadingMore(false);
+  };
+
+  // A saved search, back on screen: its picks minus anything since added or
+  // turned down. Nothing is asked of the model or the catalogue.
+  const reopen = (s) => {
+    const excluded = makeExcluder({ owned, rejected: [...rejectedTitles, ...dismissed] });
+    const picks = (s.picks ?? []).filter((r) => !excluded(r));
+    setQ(s.query);
+    setLastQ(s.query);
+    setFilters({ maxLength: null, firstOnly: false, availableNow: false, ...(s.filters ?? {}) });
+    setLibbyStatus({});
+    setLastRejected(null);
+    setRes({ headline: s.headline ?? "", note: "", checked: true, searchId: s.id, shown: picks.slice(0, DEFAULT_PICKS), reserve: picks.slice(DEFAULT_PICKS) });
   };
 
   // The book to save for a pick: the catalogue's own record when it was
@@ -479,6 +497,30 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
           onSave={(code) => { onLibbyKeyChange?.(code); setLibbySetup(null); onToast?.({ text: "Libby library saved — checking availability" }); }}
           onClose={() => setLibbySetup(null)}
         />
+      )}
+
+      {searches.length > 0 && (
+        <div data-saved-searches className="rounded-xl border border-zinc-300/90 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Your recent searches</div>
+          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {searches.map((s) => (
+              <li key={s.id} className="flex items-center gap-2 py-1.5">
+                <button onClick={() => reopen(s)} className="min-w-0 flex-1 cursor-pointer text-left text-sm hover:underline">
+                  <span className="block truncate">{s.query}</span>
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                    {new Date(s.created_at).toLocaleDateString()} · {(s.picks ?? []).length} picks
+                  </span>
+                </button>
+                <button
+                  onClick={() => onDeleteSearch?.(s.id)} aria-label={`Forget the search: ${s.query}`}
+                  className="shrink-0 cursor-pointer rounded-md px-2 py-1 text-xs text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                >
+                  Forget
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       <Discover books={books} rejected={rejected} onAdd={onAdd} onReject={onReject} />

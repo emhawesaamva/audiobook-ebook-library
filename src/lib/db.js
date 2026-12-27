@@ -192,6 +192,37 @@ export async function setRejectedReason(profileId, title, reason) {
   throwOn(error);
 }
 
+// ---- saved searches (Recommend-tab requests and their picks) ----
+
+export const SAVED_SEARCHES = 20;
+
+// Newest first: [{ id, query, filters, headline, picks, created_at }].
+export async function listSearches(profileId) {
+  const { data, error } = await supabase
+    .from("recommendation_searches").select("id, query, filters, headline, picks, created_at")
+    .eq("profile_id", profileId).order("created_at", { ascending: false }).limit(SAVED_SEARCHES);
+  throwOn(error);
+  return data;
+}
+
+// Saves (or, with the same id, replaces) a search, then drops all but the
+// newest SAVED_SEARCHES of the library.
+export async function saveSearch(profileId, { id, query, filters, headline, picks }) {
+  const { error } = await supabase
+    .from("recommendation_searches")
+    .upsert({ id, profile_id: profileId, query: query.slice(0, 1000), filters, headline, picks });
+  throwOn(error);
+  const { data: old } = await supabase
+    .from("recommendation_searches").select("id")
+    .eq("profile_id", profileId).order("created_at", { ascending: false }).range(SAVED_SEARCHES, SAVED_SEARCHES + 50);
+  if (old?.length) await supabase.from("recommendation_searches").delete().in("id", old.map((r) => r.id));
+}
+
+export async function deleteSearch(id) {
+  const { error } = await supabase.from("recommendation_searches").delete().eq("id", id);
+  throwOn(error);
+}
+
 // ---- recommendation events (what was shown, and what became of it) ----
 
 // rows: [{ search_id, source, title, author, asin, rank, verified, model,

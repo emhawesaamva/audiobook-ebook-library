@@ -2,7 +2,8 @@
 // against the catalogue before any is shown.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { verifyPicks, matchPick, authorsAgree, makeExcluder } from "../src/lib/recommend.js";
+import { kindConfig } from "../src/kinds/index.js";
+import { verifyPicks, matchPick, authorsAgree, makeExcluder, pickForSaving } from "../src/lib/recommend.js";
 
 const hit = (title, author, extra = {}) => ({ title, author, asin: `B0${title.replace(/\W/g, "").slice(0, 8)}`, narrator: "Ray Porter", duration_minutes: 600, ...extra });
 // A catalogue that has exactly these books, and answers anything else with
@@ -114,4 +115,23 @@ test("owned and turned-down books are excluded by title, catalogue title and cat
   assert.ok(excluded({ title: "Some Other Edition", catalog: { title: "Different Words", asin: "B0OWNED" } }));
   assert.ok(!excluded({ title: "Artemis", catalog: { title: "Artemis", asin: "B0ART" } }));
   assert.ok(!makeExcluder({})({ title: "Anything" }));
+});
+
+test("a saved pick keeps the reason and the catalogue fields a card needs, and nothing else", () => {
+  const AUDIO = kindConfig("audiobook");
+  const saved = pickForSaving({
+    title: "Artemis", author: "Andy Weir", why: "the heist you asked for", similarity: "most like: The Martian", verified: true,
+    catalog: { title: "Artemis", author: "Andy Weir", narrator: "Rosario Dawson", duration_minutes: 539, asin: "B0ART", cover_url: "https://x/c.jpg",
+      series: null, language: "english", subtitle: null, public_rating: { average: 4.3, count: 9, polarizing: false }, internal: "dropped", page_count: 300 },
+  }, AUDIO);
+  assert.deepEqual(Object.keys(saved.catalog).sort(), ["asin", "author", "cover_url", "duration_minutes", "narrator", "public_rating", "title"]);
+  assert.equal(saved.why, "the heist you asked for");
+  assert.equal(saved.verified, true);
+  // It round-trips through JSON and still counts as owned once the book is added.
+  const back = JSON.parse(JSON.stringify(saved));
+  assert.ok(makeExcluder({ owned: [{ title: "Artemis", asin: "B0ART" }] })(back));
+  assert.equal(pickForSaving({ title: "Unchecked", verified: false, catalog: null }, AUDIO).catalog, null);
+  // An ebook keeps its page count and has no narrator or runtime to keep.
+  const ebook = pickForSaving({ title: "Piranesi", catalog: { title: "Piranesi", page_count: 272, narrator: "x", duration_minutes: 1 } }, kindConfig("ebook"));
+  assert.deepEqual(ebook.catalog, { title: "Piranesi", page_count: 272 });
 });

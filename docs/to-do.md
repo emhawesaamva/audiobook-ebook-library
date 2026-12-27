@@ -43,8 +43,11 @@ When an item is finished, move it to "Done" below with the date.
   and narrators you rate well (`/api/metadata?by=author|narrator&name=`,
   `src/lib/shelves.js`, `src/components/Discover.jsx`). Limits on picks:
   longest length, standalone or first in series, available now at the library.
-  A setting turns the automatic suggestions off. Not done: saved searches, a
-  "crowd favourites in your genres" shelf, several library cards.
+  A setting turns the automatic suggestions off. Searches are saved
+  (`recommendation_searches`, newest 20 per library; migration
+  `20261231000000_recommendation_searches.sql` goes to production before the
+  code) and can be reopened. Not done: a "crowd favourites in your genres"
+  shelf, several library cards.
 - 2026-12-27: finding, first part (plan "Phase 1: the engine"). One taste
   profile for the app and the MCP server (`src/lib/tasteProfile.js`): every
   rating band, abandoned books, turned-down picks, tags, length, series in

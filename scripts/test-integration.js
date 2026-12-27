@@ -294,6 +294,36 @@ mcpServer.close();
   check("the anon key cannot read recommendation events", anonEventRows.length === 0);
 }
 
+// 11c. Saved searches (20261231000000_recommendation_searches.sql): owner-only.
+{
+  const id = "33333333-3333-4333-8333-333333333333";
+  const saved = await a.rest("recommendation_searches", { method: "POST", body: {
+    id, profile_id: profileId, query: "space opera", filters: { maxLength: 600 }, headline: "Go!",
+    picks: [{ title: "Hyperion", author: "Dan Simmons", why: "epic", catalog: { title: "Hyperion", asin: "B0HYP" } }],
+  } });
+  check("A saves a search with its picks", saved.status === 201 && saved.data?.[0]?.picks?.[0]?.title === "Hyperion");
+  const again = await a.rest("recommendation_searches?on_conflict=id", { method: "POST", headers: { Prefer: "return=representation,resolution=merge-duplicates" }, body: {
+    id, profile_id: profileId, query: "space opera", filters: {}, headline: "Again", picks: [],
+  } });
+  check("saving the same search again replaces it", again.data?.[0]?.headline === "Again" && again.data?.[0]?.picks?.length === 0, `status ${again.status}`);
+  const notArray = await a.rest("recommendation_searches", { method: "POST", body: { id: "44444444-4444-4444-8444-444444444444", profile_id: profileId, query: "x", picks: { nope: true } } });
+  check("picks must be a list", notArray.status >= 400, `status ${notArray.status}`);
+  const empty = await a.rest("recommendation_searches", { method: "POST", body: { id: "55555555-5555-4555-8555-555555555555", profile_id: profileId, query: "" } });
+  check("an empty query is refused", empty.status >= 400, `status ${empty.status}`);
+
+  const crossRead = await b.rest("recommendation_searches?select=id");
+  check("B sees none of A's searches", crossRead.data?.length === 0);
+  const crossWrite = await b.rest("recommendation_searches", { method: "POST", body: { id: "66666666-6666-4666-8666-666666666666", profile_id: profileId, query: "intruder" } });
+  check("B cannot save a search into A's library", crossWrite.status >= 400, `status ${crossWrite.status}`);
+  const crossDelete = await b.rest(`recommendation_searches?id=eq.${id}`, { method: "DELETE" });
+  check("B cannot delete A's search", (crossDelete.data?.length ?? 0) === 0);
+  const anonSearches = await fetch(`${BASE}/rest/v1/recommendation_searches?select=id`, { headers: { apikey: ANON } });
+  const anonSearchRows = anonSearches.ok ? await anonSearches.json() : [];
+  check("the anon key cannot read saved searches", anonSearchRows.length === 0);
+  const gone = await a.rest(`recommendation_searches?id=eq.${id}`, { method: "DELETE" });
+  check("A forgets a search", gone.data?.length === 1);
+}
+
 // 12. StoryLib schema (plan R5): additive columns, names unique per kind,
 // feedback brand, and the same mechanisms on an ebook library.
 {

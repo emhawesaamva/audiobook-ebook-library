@@ -296,6 +296,24 @@ export default function App({ session, onSignOut }) {
     setRejected((r) => [...r, { title, reason: null }]);
     db.addRejected(activeId, title).catch(() => {});
   };
+  // ---- this library's saved searches (Recommend tab), newest first ----
+  const [searches, setSearches] = useState([]);
+  useEffect(() => {
+    setSearches([]);
+    if (!activeId) return;
+    let cancelled = false;
+    db.listSearches(activeId).then((list) => !cancelled && setSearches(list)).catch(() => {});
+    return () => { cancelled = true; };
+  }, [activeId]);
+  const saveSearch = async (search) => {
+    await db.saveSearch(activeId, search);
+    setSearches((list) => [{ ...search, created_at: new Date().toISOString() }, ...list.filter((s) => s.id !== search.id)].slice(0, db.SAVED_SEARCHES));
+  };
+  const forgetSearch = (id) => {
+    setSearches((list) => list.filter((s) => s.id !== id));
+    db.deleteSearch(id).catch(() => {});
+  };
+
   // The reason arrives after the rejection, if the reader gives one.
   const setRejectReason = (title, reason) => {
     setRejected((r) => [...r, { title, reason }]);
@@ -1195,6 +1213,9 @@ export default function App({ session, onSignOut }) {
             rejected={rejected}
             onReject={rejectTitle}
             onRejectReason={setRejectReason}
+            searches={searches}
+            onSaveSearch={saveSearch}
+            onDeleteSearch={forgetSearch}
             onLogPicks={(rows) => db.logRecommendations(activeId, rows)}
             onPickOutcome={db.setRecommendationOutcome}
             onLibbyKeyChange={(k) => savePrefs({ libby_key: k })}

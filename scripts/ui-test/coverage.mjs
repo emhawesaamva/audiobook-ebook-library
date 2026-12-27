@@ -627,6 +627,16 @@ try {
         if (!(sent ?? "").includes(want)) throw new Error(`the visible profile is missing "${want}"`);
       }
       await page.getByRole("button", { name: /What the recommender knows about you/ }).click();
+      // The search was saved: after a reload it is listed, and reopening it
+      // brings its picks back without the one turned down.
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: "Recommend", exact: true }).click();
+      const savedSearch = page.locator("[data-saved-searches]").getByRole("button", { name: /space opera/ }).first();
+      await savedSearch.waitFor({ state: "visible" });
+      await page.waitForTimeout(800); // the turned-down list loads alongside
+      await savedSearch.click();
+      await page.locator("[data-pick]").first().waitFor({ state: "visible" });
+      if (await page.locator("[data-pick]").filter({ hasText: first }).count()) throw new Error("a reopened search brought back a turned-down pick");
     }
   });
 
