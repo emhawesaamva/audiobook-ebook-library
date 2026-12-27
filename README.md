@@ -258,7 +258,8 @@ Tests run automatically in a pipeline ([GitHub Actions](.github/workflows/ci.yml
 
 | Trigger | Suite | Why |
 |---|---|---|
-| Push to `dev` / `master` | `npm test` (unit + import logic) | Fast feedback (~15s); these are pure functions, no network |
+| Push to `dev` | `npm test` (unit + import logic) | Fast feedback (~15s); these are pure functions, no network |
+| Push to `master` | `npm test`, plus the E2E and mobile audit suites | Catches what a direct push (`deploy:quick`) skipped, after the fact |
 | PR into `master` | `npm test`, `npm run test:e2e`, **and** `npm run test:mobile` (Playwright) | Full gate before anything can deploy |
 
 **Two layers of testing.**

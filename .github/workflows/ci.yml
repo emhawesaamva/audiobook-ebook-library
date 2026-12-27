@@ -4,8 +4,9 @@ name: CI
 #
 # The PR-into-master run is the gate: branch protection blocks the merge — and
 # therefore the Vercel auto-deploy of master — until the tests pass. Pushes to
-# dev get the same fast feedback while iterating; pushes to master re-run so the
-# branch tip always has a recorded status.
+# dev get the fast unit tests while iterating. Pushes to master also run the
+# browser suites (not the invariance comparison): a direct push skips the PR
+# gate, and without this a broken one looks green until the next PR.
 #
 # Nightly still separately covers test:integration (RLS/auth/admin — not a UI
 # concern) on a schedule, but test:mobile gates every PR now: it used to run
@@ -43,7 +44,7 @@ jobs:
     # step runs to the 6-hour default, which is how a flaky Chrome install
     # sat for 28 minutes looking like a slow test rather than a stuck one.
     timeout-minutes: 25
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/master'
     needs: test
     steps:
       - uses: actions/checkout@v4
@@ -105,7 +106,7 @@ jobs:
     # step runs to the 6-hour default, which is how a flaky Chrome install
     # sat for 28 minutes looking like a slow test rather than a stuck one.
     timeout-minutes: 25
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/master'
     needs: test
     steps:
       - uses: actions/checkout@v4
@@ -174,7 +175,7 @@ jobs:
     # step runs to the 6-hour default, which is how a flaky Chrome install
     # sat for 28 minutes looking like a slow test rather than a stuck one.
     timeout-minutes: 25
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/master'
     needs: test
     steps:
       - uses: actions/checkout@v4
@@ -238,7 +239,7 @@ jobs:
     # step runs to the 6-hour default, which is how a flaky Chrome install
     # sat for 28 minutes looking like a slow test rather than a stuck one.
     timeout-minutes: 25
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/master'
     needs: test
     steps:
       - uses: actions/checkout@v4

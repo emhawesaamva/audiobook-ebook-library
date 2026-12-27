@@ -1248,7 +1248,11 @@ try {
     await page.getByRole("button", { name: "Delete", exact: true }).last().click();
     for (let i = 0; i < 20; i++) {
       if (!(await service.rest(`books?profile_id=eq.${lib.id}&title=eq.Deletable%20Stub&select=id`)).length) {
-        await page.getByText("Deletable Stub").waitFor({ state: "hidden" });
+        // The card and the "Deleted …" toast both carry the title, and either
+        // can outlast the other, so wait until neither is left.
+        const titled = page.getByText("Deletable Stub");
+        for (let j = 0; j < 40 && (await titled.count()); j++) await page.waitForTimeout(250);
+        if (await titled.count()) throw new Error("deleted book still on screen");
         return;
       }
       await page.waitForTimeout(300);
