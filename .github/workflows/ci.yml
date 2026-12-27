@@ -311,13 +311,21 @@ jobs:
         with:
           # The baseline tag has to be present to be checked out.
           fetch-depth: 0
+      # A PR that only touches docs/ or Markdown can't change the app, so it
+      # skips the comparison. The job still runs and passes, because branch
+      # protection requires it by name. HEAD^1 is the base branch (HEAD is the
+      # PR's merge commit); --no-renames lists both ends of a moved file.
       # The tag is created when R0 merges. Until then there is nothing to
       # compare against, so the job says so and passes rather than failing
       # every PR, including the one that adds it.
       - name: Find the baseline
         id: baseline
         run: |
-          if git rev-parse --verify --quiet "ebooks-baseline^{commit}" >/dev/null; then
+          changed=$(git diff --no-renames --name-only HEAD^1 HEAD)
+          if [ -n "$changed" ] && ! grep -qvE '^docs/|\.md$' <<< "$changed"; then
+            echo "::notice::Only documentation changed; invariance not checked."
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          elif git rev-parse --verify --quiet "ebooks-baseline^{commit}" >/dev/null; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::Tag ebooks-baseline does not exist yet; invariance not checked."
