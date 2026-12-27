@@ -1,7 +1,8 @@
 // Admin tab (owner only): user list with usage counts, app settings.
 import { useState, useEffect } from "react";
 import supabase from "../lib/supabase.js";
-import { setAppSetting, listFeedback } from "../lib/db.js";
+import { setAppSetting, listFeedback, listRecommendationEvents } from "../lib/db.js";
+import { summariseRecommendations, summariseByVersion } from "../lib/recStats.js";
 import { Spinner, labelCls, inputCls, btnSecondary } from "./shared.jsx";
 import { claudeFetch } from "../lib/ai.js";
 import { Trash2 } from "lucide-react";
@@ -21,6 +22,8 @@ export default function Admin({ appSettings, onSettingsChange, onToast }) {
   const [tests, setTests] = useState({}); // { claude|gemini: { loading, ok, text, answered, error } }
   const [feedback, setFeedback] = useState(null);
   const [feedbackError, setFeedbackError] = useState(null);
+  const [recEvents, setRecEvents] = useState(null);
+  const [recError, setRecError] = useState(null);
 
   // Send a one-line "hello" through the /v1/messages proxy. "claude" uses the
   // normal path (and will reveal if it fell back to Gemini); "gemini" forces
@@ -66,6 +69,13 @@ export default function Admin({ appSettings, onSettingsChange, onToast }) {
         setFeedback(await listFeedback(brand.id));
       } catch (e) {
         setFeedbackError(e.message);
+      }
+    })();
+    (async () => {
+      try {
+        setRecEvents(await listRecommendationEvents());
+      } catch (e) {
+        setRecError(e.message);
       }
     })();
   }, []);
@@ -196,6 +206,8 @@ export default function Admin({ appSettings, onSettingsChange, onToast }) {
         </div>
       </div>
 
+      <RecommendationReport events={recEvents} error={recError} />
+
       <div className="rounded-xl border border-zinc-300/90 bg-white dark:border-zinc-800 dark:bg-zinc-900">
         <div className="border-b border-zinc-100 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 dark:border-zinc-800">
           Users {users && `(${users.length})`}
@@ -298,6 +310,59 @@ export default function Admin({ appSettings, onSettingsChange, onToast }) {
           )
         )}
       </div>
+    </div>
+  );
+}
+
+// How recommendations are doing, across every library and both apps: what
+// share of the picks shown were added or turned down, and how the added ones
+// were rated once finished. One row per prompt version and model, so a change
+// to either can be judged against what came before.
+function RecommendationReport({ events, error }) {
+  const th = "px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400";
+  const td = "px-3 py-2 text-sm tabular-nums";
+  const share = (n, pct) => (pct == null ? "—" : `${pct}% (${n})`);
+  const all = events ? summariseRecommendations(events) : null;
+  return (
+    <div data-rec-report className="rounded-xl border border-zinc-300/90 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="border-b border-zinc-100 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 dark:border-zinc-800">
+        Recommendations {all && `(${all.shown} shown)`}
+      </div>
+      {error && <div className="px-4 py-3 text-sm text-red-600">{error}</div>}
+      {!events && !error && <div className="flex justify-center py-8"><Spinner className="h-5 w-5 text-zinc-500 dark:text-zinc-400" /></div>}
+      {all && all.shown === 0 && <div className="px-4 py-3 text-sm text-zinc-500 dark:text-zinc-400">No recommendations recorded yet.</div>}
+      {all && all.shown > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-zinc-100 dark:border-zinc-800">
+                <th className={th}>Prompt</th>
+                <th className={th}>Model</th>
+                <th className={th}>Shown</th>
+                <th className={th}>Added</th>
+                <th className={th}>Already finished</th>
+                <th className={th}>Turned down</th>
+                <th className={th}>Rated later</th>
+                <th className={th}>Unchecked</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[{ promptVersion: "All", model: "", ...all }, ...summariseByVersion(events)].map((g) => (
+                <tr key={`${g.promptVersion}|${g.model}`} className="border-b border-zinc-100 last:border-0 dark:border-zinc-800">
+                  <td className={`${td} font-medium`}>{g.promptVersion}</td>
+                  <td className={td}>{g.model}</td>
+                  <td className={td}>{g.shown}</td>
+                  <td className={td}>{share(g.added, g.addedPct)}</td>
+                  <td className={td}>{share(g.finished, g.finishedPct)}</td>
+                  <td className={td}>{share(g.rejected, g.rejectedPct)}</td>
+                  <td className={td}>{g.avgLaterRating == null ? "—" : `${g.avgLaterRating}★ avg of ${g.ratedLater}`}</td>
+                  <td className={td}>{g.unchecked}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

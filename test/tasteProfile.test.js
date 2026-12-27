@@ -85,9 +85,13 @@ test("flatRows keeps a series' volumes under it, with or without database ids", 
 });
 
 test("turned-down recommendations are in the profile, newest first, once each", () => {
-  const p = buildTasteProfile(PROFILE, LIBRARY, { rejected: ["Old No", "Dune", "Dune", "Latest No"] });
-  assert.deepEqual(p.rejected, ["Latest No", "Dune", "Old No"]);
-  assert.match(renderTasteBlock(p), /RECOMMENDATIONS THEY TURNED DOWN — never suggest these again: Latest No · Dune · Old No/);
+  // A title alone, or { title, reason }; a reason added later joins its title.
+  const rejected = ["Old No", { title: "Dune", reason: null }, { title: "dune", reason: "Too long" }, { title: "Latest No", reason: null }];
+  const p = buildTasteProfile(PROFILE, LIBRARY, { rejected });
+  assert.deepEqual(p.rejected, [
+    { title: "Latest No", reason: null }, { title: "dune", reason: "Too long" }, { title: "Old No", reason: null },
+  ]);
+  assert.match(renderTasteBlock(p), /RECOMMENDATIONS THEY TURNED DOWN — never suggest these again, and learn from the reasons: Latest No · dune — "Too long" · Old No/);
   // The MCP server has no access to that table, and says nothing about it.
   assert.doesNotMatch(renderTasteBlock(buildTasteProfile(PROFILE, LIBRARY)), /TURNED DOWN/);
 });

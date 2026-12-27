@@ -5,9 +5,9 @@
 // rating. With a Libby library code configured, each pick also shows live
 // library availability. "Not for me" is remembered and fed back into the
 // profile.
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Dialog, Spinner, Stars, Cover, btnPrimary, btnSecondary, inputCls, labelCls } from "./shared.jsx";
-import { fetchRecommendations, friendlyAiError, DEFAULT_PICKS } from "../lib/ai.js";
+import { fetchRecommendations, friendlyAiError, tasteBlockFor, DEFAULT_PICKS, PROMPT_VERSION, DEFAULT_MODEL } from "../lib/ai.js";
 import { verifyPicks, makeExcluder } from "../lib/recommend.js";
 import { searchBooks, resultToBook, libbyAvailability } from "../lib/metadata.js";
 import { flattenBooks, libbySearchUrl, sameTitle } from "../lib/bookUtils.js";
@@ -82,7 +82,15 @@ function LibbyBadge({ status, book, libbyKey, onHold }) {
 // How many picks "More recommendations" reveals at a time.
 const MORE_PICKS = 5;
 
-export default function Recommend({ books, profileName, ageGroup, model, libbyKey, affiliateTag, rejected = [], onLibbyKeyChange, onAdd, onReject, onLibbyHold, onToast }) {
+// Reasons offered after "Not for me". The narrator one only where the kind
+// has narrators. Free text is not offered: the reasons go into a prompt, and
+// a fixed list keeps them short and comparable.
+const REJECT_REASONS = ["Not my kind of book", "Too long", "Don't like the narrator", "Heard bad things about it"];
+
+// rejected: [{ title, reason }], the recommendations this library turned down.
+// onLogPicks / onPickOutcome record what was shown and what became of it;
+// both are best-effort and never hold up the screen.
+export default function Recommend({ books, profileName, ageGroup, model, libbyKey, affiliateTag, rejected = [], onLibbyKeyChange, onAdd, onReject, onRejectReason, onLogPicks, onPickOutcome, onLibbyHold, onToast }) {
   const brand = useBrand();
   const { t, config } = useKind();
   const [q, setQ] = useState("");
@@ -98,6 +106,29 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
   const [lastQ, setLastQ] = useState("");
   // Titles turned down in this session, on top of the saved ones.
   const [dismissed, setDismissed] = useState([]);
+  // The pick just turned down, while its "why?" row is on screen.
+  const [lastRejected, setLastRejected] = useState(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const rejectedTitles = rejected.map((r) => r.title);
+  // Pick title -> its recommendation_events id, once logged.
+  const events = useRef(new Map());
+
+  // Record picks as they reach the screen. offset: how many were already there.
+  const log = (picks, source, searchId, offset = 0) => {
+    if (!onLogPicks || !picks.length) return;
+    const rows = picks.map((r, i) => ({
+      search_id: searchId, source, rank: offset + i, verified: r.verified !== false,
+      title: r.catalog?.title || r.title, author: r.catalog?.author || r.author || null, asin: r.catalog?.asin ?? null,
+      model: model || DEFAULT_MODEL, prompt_version: PROMPT_VERSION,
+    }));
+    Promise.resolve(onLogPicks(rows))
+      .then((saved) => (saved ?? []).forEach((e, i) => picks[i] && events.current.set(picks[i].title, e.id)))
+      .catch(() => {});
+  };
+  const outcome = (r, what, bookId = null) => {
+    const id = events.current.get(r.title);
+    if (id && onPickOutcome) Promise.resolve(onPickOutcome(id, what, bookId)).catch(() => {});
+  };
 
   const shown = res?.shown ?? [];
   const shownKey = shown.map((r) => r.title).join("|");
@@ -123,7 +154,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
   // The model's candidates, checked against the catalogue and stripped of
   // anything owned or turned down. Returns { checked, picks }.
   const screen = async (candidates, alsoSkip = []) => {
-    const excluded = makeExcluder({ owned, rejected: [...rejected, ...dismissed, ...alsoSkip] });
+    const excluded = makeExcluder({ owned, rejected: [...rejectedTitles, ...dismissed, ...alsoSkip] });
     const fresh = candidates.filter((r) => !excluded(r));
     const { checked, picks } = await verifyPicks(fresh, { search: searchBooks, kind: config.kind, source: config.metadata.source });
     // Again, now that each pick has its catalogue title and id.
@@ -136,13 +167,16 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     setRes(null);
     setLastQ(q);
     setLibbyStatus({});
+    setLastRejected(null);
     try {
-      const result = await fetchRecommendations({ books, profileName, ageGroup, query: q, model, rejected: [...rejected, ...dismissed], config });
+      const result = await fetchRecommendations({ books, profileName, ageGroup, query: q, model, rejected, config });
       const { checked, picks } = await screen(result.recommendations);
+      const searchId = crypto.randomUUID();
       setRes({
-        headline: result.headline, note: result.note, checked,
+        headline: result.headline, note: result.note, checked, searchId,
         shown: picks.slice(0, DEFAULT_PICKS), reserve: picks.slice(DEFAULT_PICKS),
       });
+      log(picks.slice(0, DEFAULT_PICKS), "search", searchId);
     } catch (e) {
       const friendly = friendlyAiError(e.message);
       setRes({ error: true, msg: friendly.text, retryable: friendly.retryable });
@@ -154,6 +188,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     if (loadingMore || !res?.shown) return;
     // Verified picks held back from the last answer come first: no new request.
     if (res.reserve.length) {
+      log(res.reserve.slice(0, MORE_PICKS), "search", res.searchId, res.shown.length);
       setRes((p) => ({ ...p, shown: [...p.shown, ...p.reserve.slice(0, MORE_PICKS)], reserve: p.reserve.slice(MORE_PICKS) }));
       return;
     }
@@ -161,11 +196,13 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     const seen = res.shown.map((r) => r.title);
     try {
       const result = await fetchRecommendations({
-        books, profileName, ageGroup, model, rejected: [...rejected, ...dismissed], config,
+        books, profileName, ageGroup, model, rejected, config,
         query: `${lastQ}\n\nGive me MORE recommendations for the same request. Do not repeat any of these already-suggested titles: ${seen.join(", ")}.`,
       });
       const { picks } = await screen(result.recommendations, seen);
-      setRes((p) => ({ ...p, shown: [...p.shown, ...picks.slice(0, MORE_PICKS)], reserve: picks.slice(MORE_PICKS) }));
+      const searchId = crypto.randomUUID();
+      log(picks.slice(0, MORE_PICKS), "more", searchId);
+      setRes((p) => ({ ...p, searchId, shown: [...p.shown, ...picks.slice(0, MORE_PICKS)], reserve: picks.slice(MORE_PICKS) }));
       if (!picks.length) onToast?.({ text: "No new suggestions this round — try refining the search" });
     } catch (e) {
       onToast?.({ text: friendlyAiError(e.message).text, isError: true });
@@ -188,7 +225,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     setAdded((a) => ({ ...a, [r.title]: "adding" }));
     const enriched = await bookFor(r);
     try {
-      await onAdd({
+      const row = await onAdd({
         author: r.author,
         // The catalogue's genre wins (spread below); the model's is the fallback.
         genre: r.genre || "",
@@ -200,6 +237,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
         title: enriched.title || r.title, // prefer canonical metadata title
       });
       setAdded((a) => ({ ...a, [r.title]: status }));
+      outcome(r, status === "read" ? "finished" : "added", row?.id ?? null);
     } catch (e) {
       setAdded((a) => ({ ...a, [r.title]: false }));
       onToast?.({ text: `Add failed: ${e.message}`, isError: true });
@@ -212,6 +250,12 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     setDismissed((d) => [...d, title, r.title]);
     setRes((p) => ({ ...p, shown: p.shown.filter((x) => x !== r) }));
     onReject?.(title);
+    outcome(r, "rejected");
+    setLastRejected({ title, hasNarrator: !!(secondary && r.catalog?.[secondary.key]) });
+  };
+  const giveReason = (reason) => {
+    onRejectReason?.(lastRejected.title, reason);
+    setLastRejected(null);
   };
 
   return (
@@ -243,6 +287,17 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
               Try again
             </button>
           )}
+        </div>
+      )}
+      {lastRejected && (
+        <div data-reject-reason className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-300/90 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-800 dark:bg-zinc-900/60">
+          <span className="text-zinc-600 dark:text-zinc-300">
+            Won't suggest <span className="font-medium">{lastRejected.title}</span> again. Why not?
+          </span>
+          {REJECT_REASONS.filter((why) => lastRejected.hasNarrator || !/narrator/.test(why)).map((why) => (
+            <button key={why} onClick={() => giveReason(why)} className={`${btnSecondary} !py-1 text-xs`}>{why}</button>
+          ))}
+          <button onClick={() => setLastRejected(null)} className="cursor-pointer px-1 text-xs text-zinc-500 hover:underline dark:text-zinc-400">Skip</button>
         </div>
       )}
       {res?.headline && <p className="text-base font-bold">{res.headline}</p>}
@@ -369,6 +424,28 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
           onClose={() => setLibbySetup(null)}
         />
       )}
+
+      {/* Exactly what the model is told about this reader, word for word. */}
+      <div className="rounded-xl border border-zinc-300/90 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+        <button
+          onClick={() => setProfileOpen((o) => !o)} aria-expanded={profileOpen}
+          className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+        >
+          What the recommender knows about you
+          <span aria-hidden="true">{profileOpen ? "−" : "+"}</span>
+        </button>
+        {profileOpen && (
+          <div className="border-t border-zinc-100 px-4 py-3 dark:border-zinc-800">
+            <p className="mb-2 text-sm text-zinc-600 dark:text-zinc-400">
+              This is sent with every request, word for word, and nothing else about you is. It is built from your
+              ratings, statuses, tags and the picks you turned down. Your notes are never included.
+            </p>
+            <pre data-taste-profile className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-zinc-50 p-3 text-xs text-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
+              {tasteBlockFor({ books, profileName, ageGroup, rejected, config })}
+            </pre>
+          </div>
+        )}
+      </div>
 
       {lovedAuthors.length > 0 && (
         <div className="rounded-xl border border-zinc-300/90 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">

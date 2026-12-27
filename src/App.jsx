@@ -2,7 +2,7 @@
 // tabs (Library / Stats / Recommend / Admin), and all data orchestration.
 import { useState, useMemo, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import * as dbModule from "./lib/db.js";
-import { fetchRecommendations, autoRecommendQuery } from "./lib/ai.js";
+import { fetchRecommendations, autoRecommendQuery, PROMPT_VERSION, DEFAULT_MODEL } from "./lib/ai.js";
 import { verifyPicks, makeExcluder } from "./lib/recommend.js";
 import { searchBooks as metaSearch, resultToBook, libbyAvailability } from "./lib/metadata.js";
 import { getStatus, calcSeriesRating, flattenBooks, sameTitle, hasHold, today, withStatusEffects, libraryCounts } from "./lib/bookUtils.js";
@@ -283,17 +283,23 @@ export default function App({ session, onSignOut }) {
 
   // ---- recommendations this library turned down ----
   // Fed into the taste profile so the recommender never suggests them again.
+  // Each { title, reason }, oldest first.
   const [rejected, setRejected] = useState([]);
   useEffect(() => {
     setRejected([]);
     if (!activeId) return;
     let cancelled = false;
-    db.listRejected(activeId).then((titles) => !cancelled && setRejected(titles)).catch(() => {});
+    db.listRejected(activeId).then((list) => !cancelled && setRejected(list)).catch(() => {});
     return () => { cancelled = true; };
   }, [activeId]);
   const rejectTitle = (title) => {
-    setRejected((r) => [...r, title]);
+    setRejected((r) => [...r, { title, reason: null }]);
     db.addRejected(activeId, title).catch(() => {});
+  };
+  // The reason arrives after the rejection, if the reader gives one.
+  const setRejectReason = (title, reason) => {
+    setRejected((r) => [...r, { title, reason }]);
+    db.setRejectedReason(activeId, title, reason).catch(() => {});
   };
 
   // ---- auto-recommend: keep 2 "recommended" books per library ----
@@ -312,6 +318,7 @@ export default function App({ session, onSignOut }) {
     (async () => {
       try {
         const turnedDown = await db.listRejected(profileId);
+        const turnedDownTitles = turnedDown.map((r) => r.title);
         let current = [...books];
         for (let i = 0; i < needed; i++) {
           if (activeIdRef.current !== profileId) return;
@@ -319,9 +326,9 @@ export default function App({ session, onSignOut }) {
           const excludeTitles = [
             ...current.map((b) => b.title),
             ...flattenBooks(current).map((b) => b.title),
-            ...turnedDown,
+            ...turnedDownTitles,
           ];
-          const excluded = makeExcluder({ owned: [...current, ...flattenBooks(current)], rejected: turnedDown });
+          const excluded = makeExcluder({ owned: [...current, ...flattenBooks(current)], rejected: turnedDownTitles });
           // Cold start (empty library): no assumptions about taste — pull
           // highly rated crowd-pleasers, each from a different genre, with
           // some randomness so every new library starts differently.
@@ -353,6 +360,12 @@ export default function App({ session, onSignOut }) {
             status: "recommended", ...recommendationFields(brand),
             ...enriched, title: enriched.title || rec.title,
           });
+          // For the record of how recommendations do; never worth failing over.
+          db.logRecommendations(profileId, [{
+            search_id: crypto.randomUUID(), source: "auto", title: row.title, author: row.author ?? null,
+            asin: row.asin ?? null, rank: 0, verified: true, outcome: "added", book_id: row.id,
+            model: appSettings.default_model || DEFAULT_MODEL, prompt_version: PROMPT_VERSION,
+          }]).catch(() => {});
           current = [...current, row];
           if (activeIdRef.current === profileId) {
             setBanner({ text: `Added "${row.title}" as a recommendation` });
@@ -1179,9 +1192,12 @@ export default function App({ session, onSignOut }) {
             affiliateTag={appSettings.affiliate_tag || null}
             rejected={rejected}
             onReject={rejectTitle}
+            onRejectReason={setRejectReason}
+            onLogPicks={(rows) => db.logRecommendations(activeId, rows)}
+            onPickOutcome={db.setRecommendationOutcome}
             onLibbyKeyChange={(k) => savePrefs({ libby_key: k })}
             onLibbyHold={promptHold}
-            onAdd={async (fields) => { await db.createBook({ ...fields, profile_id: activeId }); refreshBooks(); maybePromoteAudible(fields); }}
+            onAdd={async (fields) => { const row = await db.createBook({ ...fields, profile_id: activeId }); refreshBooks(); maybePromoteAudible(fields); return row; }}
             onToast={setToast}
           />
         )}

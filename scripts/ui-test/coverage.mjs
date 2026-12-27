@@ -600,6 +600,18 @@ try {
       await cards.first().getByRole("button", { name: "Not for me" }).click();
       await page.waitForTimeout(300);
       if (await cards.filter({ hasText: first }).count()) throw new Error("a rejected pick stayed on screen");
+      // The optional "why?" row: giving a reason closes it.
+      const why = page.locator("[data-reject-reason]");
+      await why.waitFor({ state: "visible" });
+      await why.getByRole("button", { name: "Too long" }).click();
+      await why.waitFor({ state: "hidden" });
+      // The reader can read the profile the model is sent, turned-down pick and reason included.
+      await page.getByRole("button", { name: /What the recommender knows about you/ }).click();
+      const sent = await page.locator("[data-taste-profile]").textContent();
+      for (const want of ["AUDIENCE RULE", "ALREADY OWNED", `${first} — "Too long"`]) {
+        if (!(sent ?? "").includes(want)) throw new Error(`the visible profile is missing "${want}"`);
+      }
+      await page.getByRole("button", { name: /What the recommender knows about you/ }).click();
     }
   });
 

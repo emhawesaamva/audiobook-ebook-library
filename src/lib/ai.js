@@ -101,23 +101,35 @@ export function ownedTitlesForPrompt(books, cap = OWNED_TITLES_CAP) {
 export const DEFAULT_PICKS = 6;
 export const CANDIDATES = 15;
 
-// rejected: titles of recommendations this reader turned down.
-export async function fetchRecommendations({
-  books, profileName, ageGroup, query, model, rejected = [],
-  candidates = CANDIDATES, maxTokens = 4000, config = kindConfig(DEFAULT_KIND),
-}) {
+// Stamped on every recommendation event, so results can be compared across
+// changes to the prompts or the profile. Bump it when either changes what the
+// model is told.
+export const PROMPT_VERSION = "2026-12-27";
+export const DEFAULT_MODEL = "claude-sonnet-5";
+
+// The taste profile exactly as the model receives it. The Recommend tab shows
+// this to the reader, so what is said about them is never hidden.
+// rejected: recommendations this reader turned down (title or { title, reason }).
+export function tasteBlockFor({ books, profileName, ageGroup, rejected = [], config = kindConfig(DEFAULT_KIND) }) {
   const profile = buildTasteProfile(
     { name: profileName, age_group: ageGroup || "adult" },
     flatRows(books),
     { config, rejected, maxTitles: OWNED_TITLES_CAP },
   );
+  return renderTasteBlock(profile, config, { instructions: false });
+}
+
+export async function fetchRecommendations({
+  books, profileName, ageGroup, query, model, rejected = [],
+  candidates = CANDIDATES, maxTokens = 4000, config = kindConfig(DEFAULT_KIND),
+}) {
   const sys = config.prompts.recommenderSystem({
-    tasteBlock: renderTasteBlock(profile, config, { instructions: false }),
+    tasteBlock: tasteBlockFor({ books, profileName, ageGroup, rejected, config }),
     candidates,
   });
 
   const d = await claudeFetch({
-    model: model || "claude-sonnet-5",
+    model: model || DEFAULT_MODEL,
     max_tokens: maxTokens,
     system: sys,
     messages: [{ role: "user", content: query }],

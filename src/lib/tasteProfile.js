@@ -49,6 +49,18 @@ const tally = (values) => {
   for (const v of values) if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
   return [...counts.entries()].sort((a, b) => b[1] - a[1]);
 };
+// Turned-down picks as { title, reason }, once each; a later entry for the
+// same title (a reason added afterwards) replaces the earlier one in place.
+function turnedDown(list) {
+  const byKey = new Map();
+  for (const r of list) {
+    const item = typeof r === "string" ? { title: r, reason: null } : { title: r?.title, reason: r?.reason ?? null };
+    if (!item.title) continue;
+    const key = item.title.toLowerCase();
+    byKey.set(key, { ...item, reason: item.reason ?? byKey.get(key)?.reason ?? null });
+  }
+  return [...byKey.values()];
+}
 const quantile = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
 
 // How many titles a list carries into the prompt. The lists are evidence, not
@@ -79,8 +91,9 @@ export function ownedTitles(rows, cap = 400) {
 }
 
 // rows: every book row of the library, flat (volumes carry parent_id).
-// rejected: titles of recommendations the reader turned down (the app knows
-// these; the MCP server's scope does not reach that table).
+// rejected: recommendations the reader turned down, oldest first, each a
+// title or { title, reason } (the app knows these; the MCP server's scope does
+// not reach that table).
 export function buildTasteProfile(profile, rows, { maxTitles = 400, config = BOOK_CONFIG, rejected = [] } = {}) {
   const ebook = config.kind === "ebook";
   const nested = nest(rows);
@@ -184,8 +197,8 @@ export function buildTasteProfile(profile, rows, { maxTitles = 400, config = BOO
     abandoned: abandoned.map((b) => ({
       title: b.title, dnf_reason: b.dnf_reason, progress_percent: b.progress_percent,
     })),
-    // Newest first: the list is kept in the order rejections were made.
-    rejected: [...new Set(rejected.filter(Boolean))].slice(-CAP.rejected).reverse(),
+    // Newest first: the list arrives in the order rejections were made.
+    rejected: turnedDown(rejected).slice(-CAP.rejected).reverse(),
     exclude_titles: excludeTitles,
     // titleKey normalisations, so the client can tell "Project Hail Mary: A
     // Novel" from the copy it already owns without another round trip.
@@ -275,7 +288,7 @@ export function renderTasteBlock(p, config = BOOK_CONFIG, { instructions = true 
       `${b.title}${b.dnf_reason ? ` — "${b.dnf_reason}"` : ""}${b.progress_percent ? ` (${b.progress_percent}%)` : ""}`))}`);
   }
   if (p.rejected?.length) {
-    L.push(`RECOMMENDATIONS THEY TURNED DOWN — never suggest these again: ${join(p.rejected)}`);
+    L.push(`RECOMMENDATIONS THEY TURNED DOWN — never suggest these again, and learn from the reasons: ${join(p.rejected.map((r) => `${r.title}${r.reason ? ` — "${r.reason}"` : ""}`))}`);
   }
   L.push("");
   L.push(`ALREADY OWNED — do not recommend any of these (${p.exclude_titles.length}${p.truncated ? " shown, list truncated" : ""}):`);
