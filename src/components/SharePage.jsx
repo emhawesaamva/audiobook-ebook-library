@@ -1,6 +1,6 @@
 // /share/<id>: decide the brand and kind from the shared library before the
-// page renders (plan R6-04, D-16). The library's kind is public (anon read,
-// R5-01); everything else is PublicProfile's.
+// page renders (plan R6-04, D-16). shared_library_kind answers only for a
+// library whose owner turned sharing on; everything else is PublicProfile's.
 import { useEffect, useState } from "react";
 import supabase from "../lib/supabase.js";
 import PublicProfile from "./PublicProfile.jsx";
@@ -13,13 +13,13 @@ export default function SharePage({ profileId, hostBrand }) {
 
   useEffect(() => {
     let cancelled = false;
-    supabase.from("profiles").select("kind").eq("id", profileId).maybeSingle()
-      .then(({ data }) => {
+    supabase.rpc("shared_library_kind", { p_id: profileId })
+      .then(({ data: kind }) => {
         if (cancelled) return;
-        // Unknown library: let PublicProfile show its own not-found state.
+        // Unknown or unshared library: let PublicProfile show its own not-found state.
         const d = shareDecision({
           hostname: window.location.hostname, pathname: window.location.pathname,
-          hostBrand, kind: data?.kind ?? null,
+          hostBrand, kind: kind ?? null,
         });
         if (d.redirect) window.location.replace(d.redirect);
         else setDecision(d);

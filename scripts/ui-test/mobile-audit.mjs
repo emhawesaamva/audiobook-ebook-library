@@ -704,6 +704,9 @@ let shareId = null;
 await step('17-share-dialog', async () => {
   await page.locator('button[aria-label="Share library"]').click();
   await page.getByRole('button', { name: 'Done', exact: true }).waitFor({ state: 'visible' });
+  // Sharing is off until the owner turns it on; the link appears with it.
+  await page.getByRole('switch', { name: 'Share this library' }).click();
+  await page.locator('span.font-mono').first().waitFor({ state: 'visible' });
   await shot('17-share-dialog');
   await dialogMetrics('share-dialog');
   await overflowCheck('share-dialog');

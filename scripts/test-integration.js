@@ -179,7 +179,7 @@ check("B cannot mint a token as A", bTokenAsA.status >= 400, `status ${bTokenAsA
 const bSees = await b.rest("mcp_tokens?select=id");
 check("B cannot see A's tokens", (bSees.data ?? []).length === 0, `${bSees.data?.length ?? "?"} rows`);
 
-// profiles and books ARE anon-readable for share links; credentials are not.
+// Nothing here is anon-readable: share pages go through two functions.
 // Easy mistake to make given the default-privileges grant, so guard it loudly.
 const anonResp = await fetch(`${BASE}/rest/v1/mcp_tokens?select=id`, { headers: { apikey: ANON } });
 const anonRows = anonResp.ok ? await anonResp.json() : [];
@@ -332,9 +332,37 @@ mcpServer.close();
   const pageless = await a.rest(`books?id=eq.${bookId}&select=page_count`);
   check("an existing book has no page count", pageless.data?.[0]?.page_count === null);
 
-  // share pages read profiles as anon, kind included
-  const anonKind = await fetch(`${BASE}/rest/v1/profiles?id=eq.${profileId}&select=kind`, { headers: { apikey: ANON } }).then((r) => r.json());
-  check("anon can read profiles.kind (share pages)", anonKind?.[0]?.kind === "audiobook", JSON.stringify(anonKind).slice(0, 120));
+  // Sharing is opt-in (20261229000000_opt_in_sharing.sql): anon reads neither
+  // table, and the share functions answer only for a shared library.
+  const anonGet = (path) => fetch(`${BASE}/rest/v1/${path}`, { headers: { apikey: ANON } }).then(async (r) => ({ ok: r.ok, body: await r.json().catch(() => null) }));
+  const anonRpc = (fn) => fetch(`${BASE}/rest/v1/rpc/${fn}`, {
+    method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_id: profileId }),
+  }).then((r) => r.json());
+  const noRows = (r) => !r.ok || (Array.isArray(r.body) && r.body.length === 0);
+  const anonProfiles = await anonGet("profiles?select=id");
+  check("anon cannot list profiles", noRows(anonProfiles), JSON.stringify(anonProfiles.body).slice(0, 120));
+  const anonBooks = await anonGet("books?select=id");
+  check("anon cannot list books", noRows(anonBooks), JSON.stringify(anonBooks.body).slice(0, 120));
+  const anonOne = await anonGet(`books?profile_id=eq.${profileId}&select=id`);
+  check("anon cannot read a library's books by id", noRows(anonOne), JSON.stringify(anonOne.body).slice(0, 120));
+
+  check("a library starts private", (await a.rest(`profiles?id=eq.${profileId}&select=shared`)).data?.[0]?.shared === false);
+  check("shared_library answers null for a private library", (await anonRpc("shared_library")) === null);
+  check("shared_library_kind answers null for a private library", (await anonRpc("shared_library_kind")) === null);
+
+  await a.rest(`profiles?id=eq.${profileId}`, { method: "PATCH", body: { shared: true } });
+  const sharedLib = await anonRpc("shared_library");
+  check("shared_library returns a shared library and its books",
+    sharedLib?.profile?.id === profileId && Array.isArray(sharedLib?.books) && sharedLib.books.some((b) => b.id === bookId),
+    JSON.stringify(sharedLib).slice(0, 160));
+  check("shared_library leaves out the account id", sharedLib?.profile && !("account_id" in sharedLib.profile));
+  check("shared_library_kind returns the kind of a shared library", (await anonRpc("shared_library_kind")) === "audiobook");
+  const stillNone = await anonGet("profiles?select=id");
+  check("a shared library still can't be listed", noRows(stillNone), JSON.stringify(stillNone.body).slice(0, 120));
+
+  await a.rest(`profiles?id=eq.${profileId}`, { method: "PATCH", body: { shared: false } });
+  check("turning sharing off closes the page again", (await anonRpc("shared_library")) === null);
 
   // P-112: library name unique per kind
   const mk = (kind) => a.rest("profiles", { method: "POST", body: { name: "My Library", ...(kind ? { kind } : {}) } });
