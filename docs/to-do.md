@@ -13,11 +13,7 @@ Em decided on 2026-12-15 to ship everything left at once: R9-01 launch (#73),
 R9-02 (#72, no 14-day wait) and the backlog drafts #76–#78, in release PR #80.
 
 ### Waiting on Em
-- [ ] Check storylib.io → Sitemaps in Search Console (due since 2026-12-17).
-      On 2026-12-15 it said "Couldn't fetch" (normal for a property added that
-      day; the file serves exactly like audiolib.io's, which shows Success).
-      If it still fails, resubmit, or ask the agent to look again. The file
-      itself loaded fine on 2026-12-26 (HTTP 200).
+Nothing open.
 
 ### Agent
 Nothing open.
@@ -42,6 +38,8 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-26: Em confirmed the storylib.io sitemap check in Search Console is
+  done.
 - 2026-12-26: DOD-6 run and marked done: no production runtime errors in the
   preceding 7 days (see the parity checklist for what that window covers).
 - 2026-12-17: #83 merged (OverDrive fallback filtered to English, plus
