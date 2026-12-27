@@ -27,6 +27,7 @@ const AGE_GROUPS = [
 export default function Settings({
   profile, profiles, books, session, libbyKey,
   audibleSubscriber = false, onAudibleSubscriberChange,
+  autoRecommend = true, onAutoRecommendChange,
   onSelectProfile, onRenameProfile, onAgeGroupChange, onDeleteProfile, onImportBooks, onUpdateBooks,
   onLibbyKeyChange, onRefreshDone, onClose, onSignOut, onToast,
 }) {
@@ -282,6 +283,20 @@ export default function Settings({
         </label>
         <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
           {t("settings.storeSubscriberHelp")}
+        </p>
+
+        <label className="mt-4 flex w-fit cursor-pointer items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
+          <input
+            type="checkbox"
+            checked={!!autoRecommend}
+            onChange={(e) => onAutoRecommendChange?.(e.target.checked)}
+            className="accent-accent-500"
+          />
+          Suggest books for me automatically
+        </label>
+        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+          Keeps two AI-picked suggestions in each library, chosen from your ratings. Turn it off and nothing is
+          suggested unless you ask on the Recommend tab.
         </p>
       </div>
 

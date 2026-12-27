@@ -12,6 +12,7 @@ import { verifyPicks, makeExcluder } from "../lib/recommend.js";
 import { searchBooks, resultToBook, libbyAvailability } from "../lib/metadata.js";
 import { flattenBooks, libbySearchUrl, sameTitle } from "../lib/bookUtils.js";
 import { fieldWithRole } from "../kinds/fields.js";
+import Discover from "./Discover.jsx";
 import { suggestedHoldWeeks } from "../lib/libbyStatus.js";
 import { BookOpen, Plus, Check, ThumbsDown } from "lucide-react";
 import { useBrand } from "../kinds/BrandContext.jsx";
@@ -109,6 +110,11 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
   // The pick just turned down, while its "why?" row is on screen.
   const [lastRejected, setLastRejected] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  // Limits on what is shown, applied to the catalogue's and the library's own
+  // data, never to what the model says about a book.
+  const [filters, setFilters] = useState({ maxLength: null, firstOnly: false, availableNow: false });
+  const lengthSteps = config.kind === "ebook" ? [200, 300, 400, 600] : [300, 600, 900, 1200];
+  const lengthLabel = (n) => (config.kind === "ebook" ? `${n} pages` : `${n / 60} hours`);
   const rejectedTitles = rejected.map((r) => r.title);
   // Pick title -> its recommendation_events id, once logged.
   const events = useRef(new Map());
@@ -158,7 +164,32 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     const fresh = candidates.filter((r) => !excluded(r));
     const { checked, picks } = await verifyPicks(fresh, { search: searchBooks, kind: config.kind, source: config.metadata.source });
     // Again, now that each pick has its catalogue title and id.
-    return { checked, picks: picks.filter((r) => !excluded(r)) };
+    let kept = picks.filter((r) => !excluded(r));
+    // The length and series limits need the catalogue's record; unchecked
+    // picks have none, so they pass (and the screen says they're unchecked).
+    if (checked) {
+      kept = kept.filter((r) => {
+        const length = Number(config.effort.of(r.catalog));
+        if (filters.maxLength && length > 0 && length > filters.maxLength) return false;
+        if (filters.firstOnly && Number(r.catalog.series?.position) > 1) return false;
+        return true;
+      });
+    }
+    if (filters.availableNow && libbyKey) {
+      const states = await Promise.all(kept.map((r) =>
+        libbyAvailability(libbyKey, r.title, r.author, config.kind).catch(() => null)));
+      setLibbyStatus((m) => ({ ...m, ...Object.fromEntries(kept.map((r, i) => [r.title, states[i]]).filter(([, st]) => st)) }));
+      kept = kept.filter((_, i) => states[i]?.owned && states[i]?.available);
+    }
+    return { checked, picks: kept };
+  };
+  // The limits, said to the model too, so its candidates aim at them.
+  const limitsText = () => {
+    const parts = [];
+    if (filters.maxLength) parts.push(`no longer than ${lengthLabel(filters.maxLength)}`);
+    if (filters.firstOnly) parts.push("a standalone or the first book of a series");
+    if (filters.availableNow && libbyKey) parts.push("widely held by public libraries");
+    return parts.length ? `\n\nLimits: each pick must be ${parts.join("; ")}.` : "";
   };
 
   const go = async () => {
@@ -169,7 +200,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     setLibbyStatus({});
     setLastRejected(null);
     try {
-      const result = await fetchRecommendations({ books, profileName, ageGroup, query: q, model, rejected, config });
+      const result = await fetchRecommendations({ books, profileName, ageGroup, query: `${q}${limitsText()}`, model, rejected, config });
       const { checked, picks } = await screen(result.recommendations);
       const searchId = crypto.randomUUID();
       setRes({
@@ -197,7 +228,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     try {
       const result = await fetchRecommendations({
         books, profileName, ageGroup, model, rejected, config,
-        query: `${lastQ}\n\nGive me MORE recommendations for the same request. Do not repeat any of these already-suggested titles: ${seen.join(", ")}.`,
+        query: `${lastQ}${limitsText()}\n\nGive me MORE recommendations for the same request. Do not repeat any of these already-suggested titles: ${seen.join(", ")}.`,
       });
       const { picks } = await screen(result.recommendations, seen);
       const searchId = crypto.randomUUID();
@@ -274,6 +305,31 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
         <button onClick={go} disabled={loading} className={btnPrimary}>
           {loading ? <Spinner /> : "Find"}
         </button>
+      </div>
+
+      <div data-pick-filters className="flex flex-wrap items-center gap-2 text-xs">
+        <select
+          aria-label="Longest length" value={filters.maxLength ?? ""}
+          onChange={(e) => setFilters((f) => ({ ...f, maxLength: e.target.value ? Number(e.target.value) : null }))}
+          className="cursor-pointer rounded-full border border-zinc-300/90 bg-white px-3 py-1.5 font-medium dark:border-zinc-700 dark:bg-zinc-900"
+        >
+          <option value="">Any length</option>
+          {lengthSteps.map((n) => <option key={n} value={n}>Up to {lengthLabel(n)}</option>)}
+        </select>
+        {[
+          ["firstOnly", "Standalone or first in series", true],
+          ["availableNow", "Available now at my library", !!libbyKey],
+        ].map(([key, label, usable]) => usable && (
+          <button
+            key={key} type="button" aria-pressed={filters[key]}
+            onClick={() => setFilters((f) => ({ ...f, [key]: !f[key] }))}
+            className={`cursor-pointer rounded-full border px-3 py-1.5 font-medium ${filters[key]
+              ? "border-accent-600 bg-accent-100 text-accent-700 dark:bg-accent-700/20 dark:text-accent-400"
+              : "border-zinc-300/90 bg-white dark:border-zinc-700 dark:bg-zinc-900"}`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       {res?.error && (
@@ -424,6 +480,8 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
           onClose={() => setLibbySetup(null)}
         />
       )}
+
+      <Discover books={books} rejected={rejected} onAdd={onAdd} onReject={onReject} />
 
       {/* Exactly what the model is told about this reader, word for word. */}
       <div className="rounded-xl border border-zinc-300/90 bg-white dark:border-zinc-800 dark:bg-zinc-900">

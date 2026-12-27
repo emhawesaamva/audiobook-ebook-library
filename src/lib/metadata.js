@@ -21,6 +21,13 @@ export async function libbyAvailability(libraryKey, title, author, kind = "audio
   return r.json();
 }
 
+// The catalogue's books by one author, or (audiobooks) read by one narrator.
+export async function browseBy(by, name, kind = "audiobook", limit = 20) {
+  const r = await fetch(`/api/metadata?by=${encodeURIComponent(by)}&name=${encodeURIComponent(name)}&limit=${limit}${kindParam(kind)}`);
+  if (!r.ok) throw new Error("Catalogue listing failed");
+  return r.json();
+}
+
 export async function seriesVolumes(seriesAsin, kind = "audiobook") {
   const r = await fetch(`/api/metadata?series=${encodeURIComponent(seriesAsin)}${kindParam(kind)}`);
   if (!r.ok) throw new Error("Series lookup failed");

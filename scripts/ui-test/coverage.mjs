@@ -94,8 +94,23 @@ const REC_TITLES = [
 const STUB_NARRATOR = "Stubbed Narrator";
 // The default catalogue stub: nothing, except for a lookup of one of the
 // model's picks, which the kind's own catalogue answers with that book.
+const SHELF_AUTHOR = "Adored Author";
+const SHELF_BOOK = "A Shelf Stub Book";
 function stubMetadata(url) {
   const u = new URL(url);
+  // The catalogue's listing for one author (the Recommend tab's shelves).
+  if (u.searchParams.get("by") === "author" && u.searchParams.get("name") === SHELF_AUTHOR) {
+    const ebook = u.searchParams.get("kind") === "ebook";
+    return {
+      source: ebook ? "google_books" : "audible",
+      results: [
+        { title: "Loved Stub", author: SHELF_AUTHOR, asin: null },   // on the shelf already: not listed
+        { title: SHELF_BOOK, author: SHELF_AUTHOR, asin: ebook ? null : "B0SHELF1", narrator: ebook ? null : STUB_NARRATOR,
+          duration_minutes: ebook ? null : 480, page_count: ebook ? 250 : null, cover_url: null, year: 2020, series: null,
+          public_rating: { average: 4.2, count: 300, polarizing: false } },
+      ],
+    };
+  }
   const q = (u.searchParams.get("q") ?? "").toLowerCase();
   const hit = u.searchParams.has("libby") || u.searchParams.has("series")
     ? null
@@ -1132,6 +1147,17 @@ try {
     await page.getByRole("button", { name: "Recommend", exact: true }).click();
     await page.getByText("Loved authors").waitFor({ state: "visible" });
     await page.getByText("Adored Author").first().waitFor({ state: "visible" });
+    if (STUB) {
+      // The no-AI shelf for that author: the catalogue's listing, without the
+      // book already on the shelf. "Want" adds a book straight from it.
+      const shelf = page.locator("[data-shelf]").filter({ hasText: `More by ${SHELF_AUTHOR}` });
+      await shelf.locator("[data-shelf-book]").filter({ hasText: SHELF_BOOK }).waitFor({ state: "visible" });
+      if (await shelf.locator("[data-shelf-book]").filter({ hasText: "Loved Stub" }).count()) throw new Error("a book already owned is on the author's shelf");
+      await shelf.getByRole("button", { name: new RegExp(`: ${SHELF_BOOK}$`) }).first().click();
+      await shelf.getByText("Added").waitFor({ state: "visible" });
+      const [saved] = await service.rest(`books?profile_id=eq.${lib.id}&title=eq.${encodeURIComponent(SHELF_BOOK)}&select=status,author`);
+      if (saved?.status !== "wanttoread" || saved?.author !== SHELF_AUTHOR) throw new Error(`shelf add not saved as wanted: ${JSON.stringify(saved)}`);
+    }
     await goLibrary();
   });
 

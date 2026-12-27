@@ -309,6 +309,8 @@ export default function App({ session, onSignOut }) {
   const autoRecommended = useRef(new Set());
   useEffect(() => {
     if (!booksReady || !activeId || !activeProfile || autoRecommended.current.has(activeId)) return;
+    // The reader's choice (Settings); on unless they turned it off.
+    if (prefs.auto_recommend === false) return;
     autoRecommended.current.add(activeId);
     const needed = 2 - books.filter((b) => getStatus(b) === "recommended").length;
     if (needed <= 0) return;
@@ -1319,6 +1321,8 @@ export default function App({ session, onSignOut }) {
           onLibbyKeyChange={(k) => savePrefs({ libby_key: k })}
           audibleSubscriber={!!prefs[config.prefs.storeSubscriber]}
           onAudibleSubscriberChange={(v) => savePrefs({ [config.prefs.storeSubscriber]: v })}
+          autoRecommend={prefs.auto_recommend !== false}
+          onAutoRecommendChange={(v) => savePrefs({ auto_recommend: v })}
           onClose={() => { setSettingsOpen(false); setOnboarding(false); }}
           onSignOut={onSignOut}
           onToast={setToast}

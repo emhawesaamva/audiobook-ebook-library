@@ -38,6 +38,13 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-27: finding, the surface (plan "Phase 2"), first part. Shelves on
+  the Recommend tab that use no model: next in your series, more by authors
+  and narrators you rate well (`/api/metadata?by=author|narrator&name=`,
+  `src/lib/shelves.js`, `src/components/Discover.jsx`). Limits on picks:
+  longest length, standalone or first in series, available now at the library.
+  A setting turns the automatic suggestions off. Not done: saved searches, a
+  "crowd favourites in your genres" shelf, several library cards.
 - 2026-12-27: finding, first part (plan "Phase 1: the engine"). One taste
   profile for the app and the MCP server (`src/lib/tasteProfile.js`): every
   rating band, abandoned books, turned-down picks, tags, length, series in
