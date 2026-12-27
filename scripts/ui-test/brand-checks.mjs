@@ -45,13 +45,20 @@ export async function checkStoryLibPage(page, step) {
     const re = new RegExp(leak, "i");
     const out = { leaks: [], colours: [] };
     const scrub = (s) => allowed.reduce((acc, a) => acc.split(a).join(" "), s ?? "");
+    // The header link to the other product names it on purpose (Em,
+    // 2026-12-20). Take it out of the page while the words are read.
+    const siblings = [...document.querySelectorAll("[data-sibling-link]")];
+    const displays = siblings.map((el) => el.style.display);
+    siblings.forEach((el) => { el.style.display = "none"; });
     const text = scrub(document.body.innerText);
+    siblings.forEach((el, i) => { el.style.display = displays[i]; });
     const m = text.match(re);
     if (m) {
       const i = text.search(re);
       out.leaks.push(`text: …${text.slice(Math.max(0, i - 40), i + 40).replace(/\s+/g, " ")}…`);
     }
     for (const el of document.querySelectorAll("[aria-label], [title], [placeholder], [alt]")) {
+      if (el.closest("[data-sibling-link]")) continue;
       for (const attr of ["aria-label", "title", "placeholder", "alt"]) {
         const v = el.getAttribute(attr);
         if (v && re.test(scrub(v))) out.leaks.push(`${attr}="${v}" on <${el.tagName.toLowerCase()}>`);

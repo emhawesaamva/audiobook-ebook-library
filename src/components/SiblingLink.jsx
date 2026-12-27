@@ -16,6 +16,7 @@ export default function SiblingLink({ expand = false }) {
     // Same look and hover-expand as the toolbar's ToolbarButton in App.jsx.
     return (
       <a
+        data-sibling-link
         href={`https://${sibling.domain}`}
         aria-label={`Go to ${sibling.name}`}
         className="group flex cursor-pointer items-center rounded-lg p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
@@ -29,6 +30,7 @@ export default function SiblingLink({ expand = false }) {
   }
   return (
     <a
+      data-sibling-link
       href={`https://${sibling.domain}`}
       aria-label={`Go to ${sibling.name}`}
       title={`Go to ${sibling.name}`}
