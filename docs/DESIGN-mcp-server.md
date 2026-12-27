@@ -141,6 +141,7 @@ a token reaches outside its library.
   partially apply. Each is idempotent and returns the resulting state so the
   client can verify rather than assume.
 - **The share-link coupling.** A token's `profile_id` is also its library's share
-  URL id, so a leaked token reveals the public share link. Not a new exposure
-  (`profiles` and `books` are anon-readable for `/share/:profileId`), but worth
-  knowing.
+  URL id, so a leaked token reveals the share link. That link opens a page only
+  if the owner has turned sharing on (`profiles.shared`, opt-in since
+  2026-12-27); `get_library` returns `share_url: null` for a private library,
+  and no tool can turn sharing on.

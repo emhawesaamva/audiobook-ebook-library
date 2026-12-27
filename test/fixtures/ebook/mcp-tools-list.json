@@ -26,7 +26,7 @@
     },
     {
       "name": "get_library",
-      "description": "The library this token is bound to: name, age group, book counts by status, the genres/tags/recommenders already in use, Libby settings, and its public share URL.",
+      "description": "The library this token is bound to: name, age group, book counts by status, the genres/tags/recommenders already in use, Libby settings, and its public share URL if the owner has turned sharing on.",
       "inputSchema": {
         "type": "object",
         "properties": {}

@@ -1297,6 +1297,14 @@ export default function App({ session, onSignOut }) {
           profile={activeProfile}
           profileId={activeId}
           copied={shareCopied}
+          onToggle={async (shared) => {
+            try {
+              const p = await db.updateProfile(activeId, { shared });
+              setProfiles(profiles.map((x) => (x.id === activeId ? p : x)));
+            } catch (e) {
+              setToast({ text: `Couldn't change sharing: ${e.message}`, isError: true });
+            }
+          }}
           onCopy={() => {
             navigator.clipboard.writeText(`${window.location.origin}/share/${activeId}`);
             setShareCopied(true);
@@ -1419,8 +1427,17 @@ export function McpPromoCard({ view, onOpen, onDismiss }) {
   );
 }
 
-function ShareModal({ profile, profileId, copied, onCopy, onClose }) {
+// Sharing is off until the owner turns it on here (profiles.shared). While it
+// is off the link is hidden: it would only lead to "Library not found".
+function ShareModal({ profile, profileId, copied, onToggle, onCopy, onClose }) {
   const url = `${window.location.origin}/share/${profileId}`;
+  const shared = !!profile?.shared;
+  const [saving, setSaving] = useState(false);
+  const toggle = async () => {
+    if (saving) return;
+    setSaving(true);
+    try { await onToggle(!shared); } finally { setSaving(false); }
+  };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm px-4">
       <div className="w-full max-w-md rounded-2xl border border-zinc-300/90 bg-white shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
@@ -1429,10 +1446,22 @@ function ShareModal({ profile, profileId, copied, onCopy, onClose }) {
           <button onClick={onClose} className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 cursor-pointer">✕</button>
         </div>
         <div className="px-5 py-4 space-y-4">
+          <label className="flex cursor-pointer items-center justify-between gap-3">
+            <span className="text-sm font-medium">Share this library</span>
+            <button
+              type="button" role="switch" aria-checked={shared} aria-label="Share this library"
+              onClick={toggle} disabled={saving}
+              className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition disabled:opacity-60 ${shared ? "bg-accent-600" : "bg-zinc-300 dark:bg-zinc-700"}`}
+            >
+              <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${shared ? "translate-x-5" : ""}`} />
+            </button>
+          </label>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Anyone with this link can browse this library and stats in read-only mode. Signed-in visitors can add books to their own library.
+            {shared
+              ? "Anyone with this link can browse this library and its stats, including your notes, in read-only mode. Signed-in visitors can add books to their own library."
+              : "This library is private. Turn sharing on to get a link anyone can open, read-only. It shows your books, ratings, stats and notes."}
           </p>
-          <div className="flex items-center gap-2 rounded-xl border border-zinc-300/90 bg-zinc-50 px-3 py-2.5 dark:border-zinc-700 dark:bg-zinc-900/60">
+          {shared && <div className="flex items-center gap-2 rounded-xl border border-zinc-300/90 bg-zinc-50 px-3 py-2.5 dark:border-zinc-700 dark:bg-zinc-900/60">
             <span className="flex-1 truncate font-mono text-xs text-zinc-700 dark:text-zinc-300">{url}</span>
             <button
               onClick={onCopy}
@@ -1440,16 +1469,18 @@ function ShareModal({ profile, profileId, copied, onCopy, onClose }) {
             >
               {copied ? <><Check className="h-3.5 w-3.5 text-emerald-500" /> Copied</> : <><Copy className="h-3.5 w-3.5" /> Copy</>}
             </button>
-          </div>
+          </div>}
           <div className="flex items-center justify-between">
-            <a
-              href={`/share/${profileId}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm font-medium text-accent-600 hover:text-accent-700"
-            >
-              Preview →
-            </a>
+            {shared ? (
+              <a
+                href={`/share/${profileId}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm font-medium text-accent-600 hover:text-accent-700"
+              >
+                Preview →
+              </a>
+            ) : <span />}
             <button onClick={onClose} className="rounded-lg border border-zinc-300/90 px-4 py-2 text-sm font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800 cursor-pointer">
               Done
             </button>

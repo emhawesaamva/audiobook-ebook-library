@@ -38,6 +38,11 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-27: sharing is opt-in per library (`profiles.shared`, migration
+  `20261229000000_opt_in_sharing.sql`). Before this, anyone with the
+  publishable key could list every library and its books. Em chose to start
+  every existing library private, so share links sent out earlier stop working
+  until the owner turns sharing on in the Share dialog.
 - 2026-12-27: Em retired the "AudioLib must not change" rule (INV-1). Removed
   the `invariance` CI job, `npm run test:invariance` and the comparison
   scripts; `test/invariance.test.js` became `test/contract-snapshots.test.js`.
