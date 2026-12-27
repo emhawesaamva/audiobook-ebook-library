@@ -1,3 +1,0 @@
-{
-  "_note": "Per-step pixel tolerances for npm run test:invariance (plan R0-02). Keyed by <suite>/<step>. Each entry needs a whole-number \"pixels\" and a \"reason\" saying why the shot can't be made stable. Text is always compared exactly. Empty means every screenshot must match pixel for pixel."
-}

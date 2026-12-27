@@ -25,13 +25,9 @@ and who owns it is in `docs/to-do.md` ("Open work", the only list); **why** is i
 
 ## Merging
 
-- `master` is protected: required checks are unit, e2e, mobile, AudioLib
-  invariance, and the StoryLib e2e and mobile jobs; branches must be up to
-  date. Only one PR can merge per CI cycle.
-- The **AudioLib invariance** job takes 60–90 minutes (cap 90). A cancelled
-  run at the cap is a timeout, not a difference — read the "Compare against
-  the baseline" step before assuming a regression. PRs that only touch
-  `docs/` or Markdown skip the comparison.
+- `master` is protected: required checks are unit, e2e, mobile, and the
+  StoryLib e2e and mobile jobs; branches must be up to date. Only one PR can
+  merge per CI cycle.
 - Release PRs merge with `gh pr merge <n> --merge`; small docs PRs squash.
 - Em has delegated merges and production migrations to the agent.
 
@@ -89,13 +85,14 @@ branch and the Vercel CLI isn't logged in, so domain edits are Em's (dashboard).
   tested: `npx vite --port 5173 --strictPort`.
 - Tests: `npm test` (every `test/*.test.js`), `npx vitest run` (components),
   `npm run test:integration`, `npm run test:e2e` (`UI_TEST_BRAND=storylib` for
-  StoryLib), `npm run test:mobile`, `npm run test:invariance`. See
+  StoryLib), `npm run test:mobile`. See
   `docs/TESTING.md`.
 
 ## Rules for the agent
 
-- AudioLib must not change except where Em decides (INV-1); invariance and
-  `verify-hosts.mjs` prove it. RA-1 (#74) is one such decision.
+- AudioLib may change. Em retired the "AudioLib must not change" rule (INV-1)
+  on 2026-12-27, and the invariance job went with it. `verify-hosts.mjs` still
+  checks what each host's routes answer with.
 - Never print, log or commit secrets (the Google Books key lives only in Vercel
   as `GOOGLE_BOOKS_API_KEY`). Never commit `.env`.
 - Don't change Em's library data without asking. Admin override only where the

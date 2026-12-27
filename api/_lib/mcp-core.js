@@ -176,7 +176,7 @@ export async function resolveToken(env, authorization) {
   };
 }
 
-// Exported for test/invariance.test.js, which drives it over an in-memory
+// Exported for test/contract-snapshots.test.js, which drives it over an in-memory
 // transport to snapshot the initialize result and the tool and prompt lists.
 // The brand and the library's kind come from the scope; a scope without them
 // is AudioLib's audiobook server.

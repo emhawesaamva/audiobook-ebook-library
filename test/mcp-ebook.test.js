@@ -1,5 +1,5 @@
 // The MCP server for an ebook library at storylib.io (plan R7). The audiobook
-// server is pinned byte for byte by test/invariance.test.js and
+// server is snapshotted by test/contract-snapshots.test.js and
 // test/mcp-core.test.js; this file snapshots the ebook surface into
 // test/fixtures/ebook/, calls every tool on a seed ebook library, and checks
 // the host and kind rules (R7-01, R7-03). Run: npm test

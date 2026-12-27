@@ -1,4 +1,4 @@
-// File snapshots for the invariance tests. Node 20 (CI) has no built-in
+// File snapshots for the contract tests. Node 20 (CI) has no built-in
 // snapshot assertion, so this is a small one.
 //
 //   matchSnapshot(dir, name, value)

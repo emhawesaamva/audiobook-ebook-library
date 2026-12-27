@@ -5,7 +5,7 @@
 //   {{ if eq .Data.signup_brand "storylib" }}<storylib copy>{{ else }}<audiolib export>{{ end }}
 //
 // The else branch is the R0-08 export (supabase/templates/audiolib/) byte for
-// byte, so an account with no signup_brand gets exactly today's email (INV-1(h)).
+// byte, so an account with no signup_brand gets exactly AudioLib's email.
 // Only the StoryLib copy (supabase/templates/storylib/) is hand-written.
 //
 // Usage: node scripts/build-auth-templates.mjs [--check]

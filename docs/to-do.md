@@ -38,6 +38,10 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-27: Em retired the "AudioLib must not change" rule (INV-1). Removed
+  the `invariance` CI job, `npm run test:invariance` and the comparison
+  scripts; `test/invariance.test.js` became `test/contract-snapshots.test.js`.
+  The `ebooks-baseline` tag is no longer used by anything.
 - 2026-12-26: moved the `ebooks-baseline` tag from d86ab0e to a0aec54 (Em's OK),
   so invariance accepts the header link between the two sites; #88 fixed the
   StoryLib leak check that the link had broken.

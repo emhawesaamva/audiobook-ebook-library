@@ -5,7 +5,7 @@ name: CI
 # The PR-into-master run is the gate: branch protection blocks the merge — and
 # therefore the Vercel auto-deploy of master — until the tests pass. Pushes to
 # dev get the fast unit tests while iterating. Pushes to master also run the
-# browser suites (not the invariance comparison): a direct push skips the PR
+# browser suites: a direct push skips the PR
 # gate, and without this a broken one looks green until the next PR.
 #
 # Nightly still separately covers test:integration (RLS/auth/admin — not a UI
@@ -157,11 +157,6 @@ jobs:
         if: failure()
         run: npx supabase status || true
 
-  # AudioLib invariance (plan INV-1, R0-07). Runs both e2e suites in capture mode
-  # on the `ebooks-baseline` tag and on this PR, and fails on any difference in
-  # page text or any differing pixel (scripts/ui-test/compare.mjs). While the
-  # StoryLib work is under way this is what proves AudioLib is untouched; the
-  # report and a diff image per differing screenshot are uploaded either way.
   # The same suites run as StoryLib (plan R6-06). Separate jobs rather than a
   # matrix on the jobs above: branch protection requires checks by name, and a
   # matrix would rename "End-to-end (Playwright)" and "Mobile audit
@@ -284,93 +279,6 @@ jobs:
           path: |
             scripts/ui-test/mobile-shots/
             scripts/ui-test/mobile-shots-320/
-          if-no-files-found: ignore
-          retention-days: 14
-      - name: Supabase logs on failure
-        if: failure()
-        run: npx supabase status || true
-
-  # AudioLib invariance (plan INV-1, R0-07). Runs both e2e suites in capture mode
-  # on the `ebooks-baseline` tag and on this PR, and fails on any difference in
-  # page text or any differing pixel (scripts/ui-test/compare.mjs). While the
-  # StoryLib work is under way this is what proves AudioLib is untouched; the
-  # report and a diff image per differing screenshot are uploaded either way.
-
-  invariance:
-    name: AudioLib invariance
-    runs-on: ubuntu-latest
-    # Four suite runs (two trees x two suites) plus an npm ci for the baseline.
-    # Capture mode is slow (about a minute and a half per coverage step), and
-    # HEAD runs every step the baseline has plus the StoryLib-era ones, so this
-    # outgrew 60 minutes once R6's steps landed: the run was cancelled mid
-    # mobile-audit with no differences found.
-    timeout-minutes: 90
-    if: github.event_name == 'pull_request'
-    needs: test
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # The baseline tag has to be present to be checked out.
-          fetch-depth: 0
-      # A PR that only touches docs/ or Markdown can't change the app, so it
-      # skips the comparison. The job still runs and passes, because branch
-      # protection requires it by name. HEAD^1 is the base branch (HEAD is the
-      # PR's merge commit); --no-renames lists both ends of a moved file.
-      # The tag is created when R0 merges. Until then there is nothing to
-      # compare against, so the job says so and passes rather than failing
-      # every PR, including the one that adds it.
-      - name: Find the baseline
-        id: baseline
-        run: |
-          changed=$(git diff --no-renames --name-only HEAD^1 HEAD)
-          if [ -n "$changed" ] && ! grep -qvE '^docs/|\.md$' <<< "$changed"; then
-            echo "::notice::Only documentation changed; invariance not checked."
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          elif git rev-parse --verify --quiet "ebooks-baseline^{commit}" >/dev/null; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Tag ebooks-baseline does not exist yet; invariance not checked."
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/setup-node@v4
-        if: steps.baseline.outputs.exists == 'true'
-        with:
-          node-version: 20
-          cache: npm
-      - if: steps.baseline.outputs.exists == 'true'
-        run: npm ci
-      - name: Ensure Chrome for Playwright
-        if: steps.baseline.outputs.exists == 'true'
-        timeout-minutes: 8
-        run: |
-          if command -v google-chrome >/dev/null 2>&1; then
-            echo "using preinstalled $(google-chrome --version)"
-          else
-            echo "no system Chrome found — installing via Playwright"
-            npx playwright install --with-deps chrome
-          fi
-      - name: Start local Supabase
-        if: steps.baseline.outputs.exists == 'true'
-        run: npx supabase start
-      - name: Apply migrations
-        if: steps.baseline.outputs.exists == 'true'
-        run: npx supabase db reset --no-seed
-      - name: Point .env at the local stack
-        if: steps.baseline.outputs.exists == 'true'
-        run: npm run db:use-local
-      - name: Compare against the baseline
-        if: steps.baseline.outputs.exists == 'true'
-        run: npm run test:invariance
-      - name: Upload invariance report and diffs
-        if: always() && steps.baseline.outputs.exists == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: invariance-report
-          path: |
-            scripts/ui-test/invariance-out/report.md
-            scripts/ui-test/invariance-out/diffs/
-            scripts/ui-test/invariance-out/logs/
-            scripts/ui-test/invariance-out/captures/
           if-no-files-found: ignore
           retention-days: 14
       - name: Supabase logs on failure

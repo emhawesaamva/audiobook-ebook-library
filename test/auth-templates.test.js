@@ -20,7 +20,7 @@ test("F-06: committed branching templates are up to date", () => {
   for (const name of TEMPLATES) assert.equal(read(`branching/${name}.html`), built[name], name);
 });
 
-test("F-06/INV-1(h): without signup_brand each email is the R0-08 export byte for byte", () => {
+test("F-06: without signup_brand each email is the R0-08 export byte for byte", () => {
   for (const name of TEMPLATES) {
     const tpl = read(`branching/${name}.html`);
     assert.equal(render(tpl, undefined), read(`audiolib/${name}.html`), name);

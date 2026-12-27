@@ -1325,8 +1325,7 @@ export default function App({ session, onSignOut }) {
 // titles, explaining where those came from. Adapts to the active library view.
 // The brand goes into each sentence as one string, not as {brand.x} between
 // two pieces of text: React would render three text nodes where there was one,
-// and Chrome shapes text slightly differently across node boundaries, which the
-// invariance job sees as moved glyphs.
+// and Chrome shapes text slightly differently across node boundaries.
 export function RecExplainerCard({ view }) {
   const brand = useBrand();
   const accent = "border-dashed border-accent-300 bg-accent-50/60 text-zinc-600 dark:border-accent-700/40 dark:bg-accent-700/5 dark:text-zinc-300";

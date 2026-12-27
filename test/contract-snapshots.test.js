@@ -1,12 +1,12 @@
-// AudioLib's contracts, snapshotted before the ebook work touches them (plan
-// R0-03). Run: npm test
+// AudioLib's contracts as snapshots (plan R0-03). Run: npm test
 //
 // Each test captures something AudioLib sends or shows to the outside world —
 // the MCP server's handshake and catalogue, the URLs it calls upstream, the
-// prompts it sends the model, the CSV it exports — and compares it byte for
-// byte with test/fixtures/audiobook/. The StoryLib releases route all of these
-// through a kind config; for an audiobook library none of them may change.
-// test/helpers/snapshot.js explains how to update a snapshot on purpose.
+// prompts it sends the model, the CSV it exports — and compares it with
+// test/fixtures/audiobook/, so a change to any of them shows up in review.
+// They are free to change: the "AudioLib must not change" rule (INV-1) was
+// retired on 2026-12-27. When a change is intended, update the snapshot as
+// test/helpers/snapshot.js explains and commit it with the change.
 //
 // Offline: globalThis.fetch is stubbed throughout.
 import test from "node:test";
@@ -87,7 +87,7 @@ test("R0-03 MCP initialize result, tools/list and prompts/list", async () => {
   captureFetch(() => []);
   const scope = makeScope(ENV, { accountId: ACCOUNT, profileId: PROFILE, tokenId: "tok", canWrite: true });
   const server = buildServer(scope);
-  const client = new Client({ name: "invariance-test", version: "0.0.0" });
+  const client = new Client({ name: "contract-snapshot-test", version: "0.0.0" });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
   await client.connect(clientSide);

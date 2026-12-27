@@ -1,4 +1,4 @@
-// Route baseline for INV-1(i): what each public path on a host answers with.
+// Route baseline: what each public path on a host answers with.
 //
 // Requests a fixed list of paths the way `curl -sI` does (HEAD, redirects not
 // followed) and records the status code and Content-Type of each. /v1/messages

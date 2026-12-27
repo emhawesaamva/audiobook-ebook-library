@@ -1,7 +1,7 @@
 // The audiobook kind: AudioLib's contents. Data only and Node-safe (the MCP
-// server and the AI prompts read it). Every sentence here is AudioLib's text as
-// it was before the kind config existed; R0's prompt and URL snapshots and the
-// invariance job hold it to that. (Plan Part D, R2)
+// server and the AI prompts read it). The prompt and URL snapshots in
+// test/contract-snapshots.test.js record it; update them on purpose when it
+// changes. (Plan Part D, R2)
 import strings from "./audiobook.strings.js";
 import { fmtDuration } from "./format.js";
 
