@@ -232,7 +232,7 @@ ebook library, which is what makes them StoryLib checks.
 | DIFF-12 | Google consent screen names AudioLib; auth emails are the shared brand-neutral ones (D-14 fallback, Em 2026-12-14: Supabase needs custom SMTP to edit templates) | R8 | | `manual:R8 Google sign-in on storylib.io (F-07, passed 2026-12-14)` | done |
 | DIFF-13 | Libby search and availability for ebook formats | R4 | | `test:test/metadata-core.test.js › ebook format list pinned`; `test:test/bookUtils.test.js › P-50 libbySearchUrl` | done |
 
-## Definition of done (plan G.1, R9-03) — status 2026-12-14
+## Definition of done (plan G.1, R9-03) — status 2026-12-26
 
 | ID | Status | Evidence |
 |---|---|---|
@@ -241,7 +241,7 @@ ebook library, which is what makes them StoryLib checks.
 | DOD-3 | done | leak check in the StoryLib e2e run; R7 ebook MCP snapshots (`test/mcp-ebook.test.js`) |
 | DOD-4 | done | colour check in the StoryLib e2e run |
 | DOD-5 | done | invariance green on master (#74, 2026-12-14); `verify-hosts.mjs` on audiolib.io 13/13 against the baseline as changed by Em's RA-1 decision; auth emails unchanged (F-06 not applied) |
-| DOD-6 | in progress | E.0 smoke recorded on #64, #67, #63. Vercel only looks back 7 days, so the "7 days before R0" window (R0 merged 2026-12-08) was not retrievable in full; 2026-12-07 → 2026-12-14 shows **no runtime errors** on the project, and that is the baseline to compare against after R9. Smoke recorded after R6, R7, R8 and #74 (all clean) |
+| DOD-6 | done | E.0 smoke recorded on #64, #67, #63. Vercel only looks back 7 days, so the "7 days before R0" window (R0 merged 2026-12-08) was not retrievable in full; 2026-12-07 → 2026-12-14 shows **no runtime errors** on the project, and that is the baseline to compare against after R9. Smoke recorded after R6, R7, R8 and #74 (all clean). Checked 2026-12-26: `get_runtime_errors` over the last 7 days shows **no runtime errors**. Limits: this covers about 12-19 → 12-26, not all of the 7 days after R9 (12-15 → 12-22); and the Hobby plan keeps raw runtime logs for only 1 hour, so how far back the error summary really reaches is unconfirmed |
 | DOD-7 | done | storylib.io live on production 2026-12-14; Em's fresh-Google-account walk-through (F-07): sign-in, ebook library created, two books added; no runtime errors |
 | DOD-8 | done | DIFF-01…11 and 13 have passing checks; DIFF-12 passed the manual F-07 sign-in |
 | DOD-9 | done | `verify-ebooks-migration.mjs` passed before R5 went to production; R9-02 applied to production 2026-12-15 after release #80 (Em waived the 14-day wait): `kind` has no default, an insert without it is refused (23502) and one with it succeeds (both checked in rolled-back transactions); Em's library still 301 books |

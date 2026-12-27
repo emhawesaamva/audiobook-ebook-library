@@ -5,7 +5,7 @@ below it is history and notes; nothing there is open.
 
 ---
 
-## Open work (updated 2026-12-15)
+## Open work (updated 2026-12-26)
 
 All StoryLib documentation is in `docs/storylib/` (index: `docs/storylib/README.md`;
 runbook: `docs/storylib/HANDOFF-storylib.md`). Released to production: R0–R9 (2026-12-15).
@@ -13,18 +13,14 @@ Em decided on 2026-12-15 to ship everything left at once: R9-01 launch (#73),
 R9-02 (#72, no 14-day wait) and the backlog drafts #76–#78, in release PR #80.
 
 ### Waiting on Em
-- [ ] On or after 2026-12-17: check storylib.io → Sitemaps in Search Console.
+- [ ] Check storylib.io → Sitemaps in Search Console (due since 2026-12-17).
       On 2026-12-15 it said "Couldn't fetch" (normal for a property added that
       day; the file serves exactly like audiolib.io's, which shows Success).
-      If it still fails, resubmit, or ask the agent to look again.
+      If it still fails, resubmit, or ask the agent to look again. The file
+      itself loaded fine on 2026-12-26 (HTTP 200).
 
-### Agent, in order
-1. Merge `fix/libby-fallback-filters` (OverDrive fallback filtered to English,
-   plus Audiobook format for audiobooks; StoryLib's Holds tab, hold dialog
-   and "Skip — just search" now search ebooks, not audiobooks).
-2. **DOD-6 on or after 2026-12-22**: compare a week of production runtime
-   errors with the clean 2026-12-07 → 12-14 baseline, then mark DOD-6 in
-   `docs/storylib/parity-checklist.md`.
+### Agent
+Nothing open.
 
 ### Keep in mind
 - The GitHub repository was renamed on 2026-12-15 from `audiobook-library`
@@ -46,6 +42,11 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-26: DOD-6 run and marked done: no production runtime errors in the
+  preceding 7 days (see the parity checklist for what that window covers).
+- 2026-12-17: #83 merged (OverDrive fallback filtered to English, plus
+  Audiobook format for audiobooks; StoryLib's Holds tab, hold dialog and "Skip —
+  just search" search ebooks).
 - 2026-12-15: Em, in the browser: storylib.io and audiolib.io added to Search
   Console (verified through Google Analytics) and both sitemaps submitted
   (F-08); audiolib.io Success, storylib.io pending. OverDrive filter
@@ -184,14 +185,12 @@ is unit-tested; it will only be seen live when credit actually runs out.
 
 - **Bundle size.** The production build emits a >500KB chunk warning. **Draft PR
   `backlog/bundle-split`:** React and Supabase in their own long-cached files
-  (app 305 kB, React 143 kB, Supabase 211 kB); warning gone. Lazy-loading Admin
-  and the import pipeline: see Open work, Agent step 4.
+  (app 305 kB, React 143 kB, Supabase 211 kB); warning gone. Lazy loading of Admin,
+  Settings and the onboarding wizard shipped in #81.
 
 - **E2E coverage — done:** `up-next-drawer-hover-and-pin` covers hover, pin,
   Escape and click-away; `admin-tab` already covered Admin. OAuth and
   email-confirmation flows stay out of scope (header comment in `coverage.mjs`).
 
-- **`libbySearchUrl`'s no-library fallback** points at `overdrive.com/search` with
-  no language filter, while every other Libby link is pinned to `language-en`.
-  overdrive.com refuses automated requests (403): see Open work (Em's browser
-  check, then Agent step 5).
+- **`libbySearchUrl`'s no-library fallback** had no language filter.
+  **Fixed, #83.**
