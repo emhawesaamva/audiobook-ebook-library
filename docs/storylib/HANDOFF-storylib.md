@@ -4,7 +4,7 @@ How the StoryLib work (ebooks, storylib.io) is being run, so a new session
 can pick it up without the conversation that produced it. **What** is left
 and who owns it is in `docs/to-do.md` ("Open work", the only list); **why** is in
 `docs/storylib/PLAN-ebooks-addition.md`; parity and Definition of Done status are in
-`docs/storylib/parity-checklist.md`. Last updated 2026-12-14.
+`docs/storylib/parity-checklist.md`. Last updated 2026-12-26.
 
 ## Where things stand
 
@@ -17,14 +17,11 @@ and who owns it is in `docs/to-do.md` ("Open work", the only list); **why** is i
 | Em's decisions (RA-1, Kindle guide, this file, to-do) | #74 | in production |
 | F-06 branching auth email templates | #75 | merged; **not applied** (Em skipped, see below) |
 | F-07 fresh Google sign-in on storylib.io | — | passed 2026-12-14 |
-| R9-01 launch (remove noindex) | #73 | in release PR (Em: launch now, 2026-12-15) |
-| R9-02 drop `profiles.kind` default | #72 | in release PR (Em: no need to wait); migration applied after deploy |
-| Backlog: AI proxy requires sign-in | #76 | in release PR |
-| Backlog: tool count copy, drop `identifyBook`, page Admin counts | #77 | in release PR; may need `ebooks-baseline` moved |
-| Backlog: split React/Supabase chunks | #78 | in release PR |
-
-The release PR `release/storylib-launch` merges all of these (and #79) so
-they share one CI run; merging it marks each source PR merged.
+| R9-01 launch (remove noindex) | #73 | in production (release #80, 2026-12-15) |
+| R9-02 drop `profiles.kind` default | #72 | in production; migration applied 2026-12-15 |
+| Backlog: AI proxy requires sign-in | #76 | in production (#80) |
+| Backlog: tool count copy, drop `identifyBook`, page Admin counts | #77 | in production (#80) |
+| Backlog: split React/Supabase chunks | #78 | in production (#80) |
 
 ## Merging
 
@@ -33,7 +30,8 @@ they share one CI run; merging it marks each source PR merged.
   date. Only one PR can merge per CI cycle.
 - The **AudioLib invariance** job takes 60–90 minutes (cap 90). A cancelled
   run at the cap is a timeout, not a difference — read the "Compare against
-  the baseline" step before assuming a regression.
+  the baseline" step before assuming a regression. PRs that only touch
+  `docs/` or Markdown skip the comparison.
 - Release PRs merge with `gh pr merge <n> --merge`; small docs PRs squash.
 - Em has delegated merges and production migrations to the agent.
 
