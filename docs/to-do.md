@@ -38,6 +38,9 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-26: moved the `ebooks-baseline` tag from d86ab0e to a0aec54 (Em's OK),
+  so invariance accepts the header link between the two sites; #88 fixed the
+  StoryLib leak check that the link had broken.
 - 2026-12-26: Em confirmed the storylib.io sitemap check in Search Console is
   done.
 - 2026-12-26: DOD-6 run and marked done: no production runtime errors in the
