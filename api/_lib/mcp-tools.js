@@ -27,7 +27,7 @@ import { toLibbyState } from "../../src/lib/libbyStatus.js";
 
 // Every tool works on the bound library's kind (R7-02), which the scope
 // carries. A scope without one is an audiobook library, the server's original
-// and unchanged behaviour (test/invariance.test.js pins it byte for byte).
+// behaviour (test/contract-snapshots.test.js snapshots it).
 const BOOK_CONFIG = kindConfig("audiobook");
 const EBOOK = kindConfig("ebook");
 const cfgOf = (scope) => scope?.config ?? BOOK_CONFIG;

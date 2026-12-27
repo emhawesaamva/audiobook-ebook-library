@@ -18,5 +18,5 @@ merged and checked, and the rules for working on it. What is left to do is in
 
 Related, outside this folder: `docs/baselines/audiolib-routes.json` (AudioLib's
 route baseline for `scripts/verify-hosts.mjs`), `docs/TESTING.md` (all test
-suites, including the AudioLib invariance check) and `supabase/templates/`
+suites) and `supabase/templates/`
 (auth email templates, see the handoff).

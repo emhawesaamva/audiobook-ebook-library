@@ -42,4 +42,3 @@ supabase/seed-data.json
 
 # Generated from seed-data.json by `npm run db:capture`; same reason it is ignored.
 supabase/seed.sql
-scripts/ui-test/invariance-out/

@@ -79,7 +79,7 @@ test("MCP schemas match the registry", () => {
   assert.deepEqual(updateBooks, props);
   // Every MCP-writable property survives cleanFields (it's a real column).
   for (const k of Object.keys(props)) assert.ok(BOOK_COLUMNS.has(k), k);
-  // The R0 snapshot of tools/list (test/invariance.test.js) pins the rest.
+  // The R0 snapshot of tools/list (test/contract-snapshots.test.js) covers the rest.
 });
 
 // ---- the plan's two named checks ----

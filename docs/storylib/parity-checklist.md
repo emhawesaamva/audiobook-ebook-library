@@ -40,8 +40,10 @@ R6-06's list, so R6-06 must add them too: `toolbar-size-and-contact`,
 `recommend-libby-setup`, `recommend-loved-authors`, `import-guides-open`,
 `library-delete`, `password-recovery-dialog`.
 
-AudioLib's side of every row is proven by INV-1 (the `invariance` CI job and
-`test/invariance.test.js`), so it isn't repeated per row.
+AudioLib's side of every row was proven by INV-1 (the `invariance` CI job and
+the contract snapshots) while StoryLib was built, so it isn't repeated per row.
+INV-1 was retired on 2026-12-27 and the job removed; the snapshots remain as
+`test/contract-snapshots.test.js`.
 
 ## C.1 Shell and navigation
 
@@ -193,7 +195,7 @@ AudioLib's side of every row is proven by INV-1 (the `invariance` CI job and
 | P-99 | MCP identity (`initialize`) | R7 | | `test:test/mcp-ebook.test.js › P-99 storylib identity` | done |
 | P-100 | MCP server instructions | R7 | | `test:test/mcp-ebook.test.js › P-100 ebook instructions` | done |
 | P-101 | MCP tool (21) and prompt names | R7 | | `test:test/mcp-ebook.test.js › P-101 tool and prompt names` | done |
-| P-102 | MCP tool descriptions, schemas, outputs | R7 | | `test:test/mcp-ebook.test.js › P-102 ebook tools list`; `test:test/invariance.test.js › R0-03 MCP initialize result, tools/list and prompts/list` | done |
+| P-102 | MCP tool descriptions, schemas, outputs | R7 | | `test:test/mcp-ebook.test.js › P-102 ebook tools list`; `test:test/contract-snapshots.test.js › R0-03 MCP initialize result, tools/list and prompts/list` | done |
 | P-103 | MCP catalogue enrichment on add | R7 | | `test:test/mcp-ebook.test.js › P-103 ebook enrichment` | done |
 | P-104 | Token/library kind mismatch | R7 | | `test:test/mcp-ebook.test.js › P-104 kind mismatch` | done |
 

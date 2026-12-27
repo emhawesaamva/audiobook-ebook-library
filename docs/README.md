@@ -7,7 +7,7 @@ README at the repo root.
 |---|---|
 | `to-do.md` | The only list of unfinished work ("Open work", at the top), then history and the decision log |
 | `storylib/` | Everything about StoryLib, the ebook edition: spec, runbook, parity checklist, research. Start with `storylib/README.md` |
-| `TESTING.md` | Every test suite and how to run it, including the AudioLib invariance check |
+| `TESTING.md` | Every test suite and how to run it |
 | `DESIGN-mcp-server.md` | Design of the MCP server that connects Claude to a library |
 | `DESIGN-ai-assisted-imports.md` | Design of the import pipeline (AI column mapping, repair, paste import) |
 | `SETUP-GOOGLE-OAUTH.md` | One-time Google sign-in setup |

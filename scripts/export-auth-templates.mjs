@@ -1,7 +1,7 @@
 // Export the hosted project's auth email templates into
 // supabase/templates/audiolib/ (plan R0-08, owner task F-06 step 0).
 //
-// These files are the INV-1(h) reference: when StoryLib's branching templates
+// These files are the reference for AudioLib's emails: when StoryLib's branching templates
 // land (F-06), each must render these byte for byte for an account with no
 // signup_brand. So they are written exactly as Supabase returns them — no
 // reformatting, no trailing newline added.

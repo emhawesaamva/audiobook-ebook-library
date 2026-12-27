@@ -54,6 +54,11 @@ Restated as five expectations the plan is audited against (Part G):
 
 ## A.2 Invariants (hold in every release)
 
+> **Retired 2026-12-27 (Em).** INV-1 held while StoryLib was built (R0–R9).
+> AudioLib may now change. The `invariance` CI job, `npm run test:invariance`
+> and the comparison scripts were removed; `test/invariance.test.js` is now
+> `test/contract-snapshots.test.js`. Mentions of INV-1 below are history.
+
 **INV-1 — AudioLib is unchanged.** "Unchanged" means, for every page reachable on
 audiolib.io (signed out, signed in, `/share/*`), and for `audiolib.io/api/*`:
 - (a) the visible text of every page is identical to the R0 baseline;

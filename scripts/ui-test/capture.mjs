@@ -4,8 +4,9 @@
 // after each step that passes:
 //   <dir>/<step>.txt  document.body.innerText, whitespace-normalised
 //   <dir>/<step>.png  the viewport
-// scripts/ui-test/compare.mjs (npm run test:invariance) runs both suites on the
-// baseline tag and on HEAD and compares the two sets of captures.
+// Nothing sets UI_TEST_CAPTURE by default. The baseline comparison that used
+// it was removed when the "AudioLib must not change" rule was retired
+// (2026-12-27); the mode stays for comparing two runs by hand.
 //
 // Capture mode also makes the run deterministic, so that two runs of the same
 // code produce identical captures. Without UI_TEST_CAPTURE none of this applies
@@ -222,7 +223,7 @@ export async function captureStep(page, name) {
       document.querySelectorAll("[data-capture-volatile]").forEach((el) => el.removeAttribute("data-capture-volatile"));
     });
   } catch (e) {
-    // A capture that can't be taken is reported by compare.mjs as missing.
+    // A capture that can't be taken is skipped; the step itself still counts.
     console.log(`  [capture FAILED] ${name}: ${e.message.split("\n")[0]}`);
   }
 }

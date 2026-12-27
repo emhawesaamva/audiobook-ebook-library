@@ -1,5 +1,5 @@
 // The AI prompts per kind (parity rows P-54, P-55, P-63, P-81). The audiobook
-// prompts are pinned byte for byte by test/invariance.test.js (R0); these
+// prompts are snapshotted by test/contract-snapshots.test.js; these
 // snapshot the ebook ones and check what each must and mustn't say.
 import test from "node:test";
 import assert from "node:assert/strict";

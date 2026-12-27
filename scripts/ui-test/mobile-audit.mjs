@@ -10,8 +10,7 @@ import { captureContextOptions, captureLaunchOptions, setupCapture, captureStep 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // The phone width the whole flow runs at. 390 is today's iPhone; 320 is the
 // narrowest phone still in use (iPhone SE 1st gen, small Androids at 319-320).
-// Other widths keep their shots apart, so the 390 set the invariance check
-// compares is never overwritten.
+// Other widths keep their shots apart, so the 390 set is never overwritten.
 const W = Number(process.env.MOBILE_WIDTH) || 390;
 const SHOTS = path.join(__dirname, W === 390 ? 'mobile-shots' : `mobile-shots-${W}`);
 const FIXTURES = path.join(__dirname, 'fixtures');
