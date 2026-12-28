@@ -45,6 +45,16 @@ export function shelfCreators(books, config) {
   return { authors, narrators };
 }
 
+// Which genres get a "well loved" shelf: those behind the most books the
+// reader loved or rated 4★ and up, two such books at least, and only for a
+// kind whose catalogue can list a genre (config.kind audiobook).
+export const SHELF_GENRES = 2;
+export function shelfGenres(books, config) {
+  if (config.kind !== "audiobook") return [];
+  const enjoyed = flattenBooks(books).filter((b) => b.loved || Number(b.rating) >= 4);
+  return tally(enjoyed.map((b) => b.genre)).filter(([, n]) => n >= 2).slice(0, SHELF_GENRES).map(([name]) => name);
+}
+
 // What a catalogue listing puts on a shelf: nothing owned or turned down
 // (excluded: src/lib/recommend.js makeExcluder), best sellers first as listed.
 export function shelfPicks(results, excluded, limit = SHELF_BOOKS) {

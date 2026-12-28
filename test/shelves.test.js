@@ -49,3 +49,18 @@ test("a shelf shows what the catalogue lists, minus anything owned or turned dow
   assert.deepEqual(shelfPicks(results, excluded, 2).map((r) => r.title), ["The Martian", "Randomize"]);
   assert.deepEqual(shelfPicks(undefined, excluded), []);
 });
+
+import { shelfGenres } from "../src/lib/shelves.js";
+import { kindConfig as kc } from "../src/kinds/index.js";
+
+test("genre shelves: the genres behind the most enjoyed books, two books at least, audiobooks only", () => {
+  const books = [
+    { title: "A", genre: "Science Fiction", rating: 5 }, { title: "B", genre: "Science Fiction", loved: true },
+    { title: "C", genre: "Science Fiction", rating: 4 }, { title: "D", genre: "Mystery", rating: 4 },
+    { title: "E", genre: "Mystery", rating: 5 }, { title: "F", genre: "Horror", rating: 5 },
+    { title: "G", genre: "Fantasy", rating: 2 }, { title: "H", genre: "Fantasy", rating: 1 },
+    { title: "I", rating: 5 }, { title: "J", rating: 5 },
+  ];
+  assert.deepEqual(shelfGenres(books, kc("audiobook")), ["Science Fiction", "Mystery"]);
+  assert.deepEqual(shelfGenres(books, kc("ebook")), []);
+});

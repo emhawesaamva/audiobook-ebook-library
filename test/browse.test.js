@@ -84,3 +84,41 @@ test("the metadata endpoint serves a browse, cached, and refuses a bad one", asy
     assert.equal(s.calls.length, 1, "a refused browse never reaches the catalogue");
   } finally { s.restore(); }
 });
+
+import { categoryForGenre, crowdFavourites } from "../api/_lib/metadata-core.js";
+
+test("a genre finds its Audible category: a second-level match before a top-level one", () => {
+  const tree = [
+    { id: "0", name: "Children's Audiobooks", children: [{ id: "01", name: "Science Fiction & Fantasy" }, { id: "02", name: "Mysteries & Detectives" }] },
+    { id: "9", name: "LGBTQ+", children: [{ id: "91", name: "Mystery, Thriller & Suspense" }] },
+    { id: "1", name: "Science Fiction & Fantasy", children: [{ id: "11", name: "Fantasy" }, { id: "12", name: "Science Fiction" }] },
+    { id: "2", name: "Mystery, Thriller & Suspense", children: [{ id: "21", name: "Mystery" }, { id: "22", name: "Thriller & Suspense" }] },
+    { id: "3", name: "History", children: [{ id: "31", name: "Africa" }] },
+  ];
+  assert.equal(categoryForGenre(tree, "Fantasy"), "11");
+  assert.equal(categoryForGenre(tree, "Science Fiction"), "12");
+  assert.equal(categoryForGenre(tree, "Mystery"), "21");
+  assert.equal(categoryForGenre(tree, "Thriller"), "22");
+  assert.equal(categoryForGenre(tree, "History"), "3");
+  assert.equal(categoryForGenre(tree, "Westerns"), null);
+});
+
+test("crowd favourites: many ratings, a high average, the right genre, no later volumes", () => {
+  const product = (title, n, avg, extra = {}) => ({
+    asin: title, title, language: "english", authors: [{ name: "A B" }],
+    category_ladders: [{ ladder: [{ name: "Science Fiction & Fantasy" }, { name: "Fantasy" }] }],
+    rating: { overall_distribution: { num_ratings: n, average_rating: avg, num_one_star_ratings: 0, num_two_star_ratings: 0 } },
+    ...extra,
+  });
+  const out = crowdFavourites([
+    product("Loved", 5000, 4.8),
+    product("Three ratings", 3, 5),
+    product("Middling", 9000, 4.1),
+    product("German", 5000, 4.8, { language: "german" }),
+    product("Book Two", 5000, 4.8, { series: [{ asin: "S", title: "Saga", sequence: "2" }] }),
+    product("Book One", 5000, 4.8, { series: [{ asin: "S", title: "Saga", sequence: "1" }] }),
+    product("Other genre", 5000, 4.8, { category_ladders: [{ ladder: [{ name: "History" }] }] }),
+    { asin: "x" },
+  ], "Fantasy");
+  assert.deepEqual(out.map((p) => p.title), ["Loved", "Book One"]);
+});

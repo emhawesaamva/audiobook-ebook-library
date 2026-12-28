@@ -427,6 +427,66 @@ export async function browseBooks(by, name, limit = 20) {
   return { source: "audible", results: onePerWork(results).slice(0, limit) };
 }
 
+// ---- crowd favourites in a genre -------------------------------------------
+//
+// Audible's best sellers in the category that matches one of our genres, kept
+// only when many listeners rated them highly. Sorting by average rating is no
+// use on its own: it puts books with three ratings first.
+export const CROWD_MIN_RATINGS = 1000;
+export const CROWD_MIN_AVERAGE = 4.4;
+
+// Audible's category tree, two levels, fetched once per instance.
+let categoryTree = null;
+async function audibleCategories() {
+  if (!categoryTree) {
+    categoryTree = jget("https://api.audible.com/1.0/catalog/categories?categories_num_levels=2")
+      .then((d) => d.categories ?? [])
+      .catch((e) => { categoryTree = null; throw e; });
+  }
+  return categoryTree;
+}
+
+// The Audible category for one of our genre names. The same name sits under
+// several umbrellas ("Science Fiction & Fantasy" is also a shelf of Children's
+// Audiobooks; "Mystery, Thriller & Suspense" of LGBTQ+), so the order is:
+// a second-level category under an umbrella that names the genre, then a
+// top-level category, then any second-level one outside the children's and
+// teen umbrellas. null when nothing maps.
+const YOUNG = new Set(["Children", "Young Adult", "Middle Grade"]);
+export function categoryForGenre(categories, genre) {
+  const is = (c) => ladderGenre([c]) === genre;
+  const word = genre.toLowerCase();
+  const under = (tops) => tops.flatMap((t) => t.children ?? []).find(is)?.id;
+  return under(categories.filter((t) => String(t.name ?? "").toLowerCase().includes(word)))
+    ?? categories.find(is)?.id
+    ?? under(categories.filter((t) => YOUNG.has(genre) || !YOUNG.has(ladderGenre([t]))))
+    ?? null;
+}
+
+// What of a category's best sellers counts as a crowd favourite: English, in
+// the genre asked for by our own reading of its categories, rated by at least
+// CROWD_MIN_RATINGS listeners at CROWD_MIN_AVERAGE or better, and not a later
+// volume of a series.
+export function crowdFavourites(products, genre) {
+  return onePerWork(products
+    .filter((p) => p.title)
+    .map(normalizeProduct)
+    .filter((p) => !p.language || p.language === "english")
+    .filter((p) => p.genre === genre)
+    .filter((p) => (p.public_rating?.count ?? 0) >= CROWD_MIN_RATINGS && p.public_rating.average >= CROWD_MIN_AVERAGE)
+    .filter((p) => !(Number(p.series?.position) > 1)));
+}
+
+export async function browseGenre(genre, limit = 20) {
+  const id = categoryForGenre(await audibleCategories(), genre);
+  if (!id) return { source: "audible", results: [] };
+  // Three pages of best sellers: most are dropped by the rating floor.
+  const pages = await Promise.all([1, 2, 3].map((page) => jget(
+    `${AUDIBLE}?category_id=${id}&num_results=50&page=${page}&products_sort_by=BestSellers&response_groups=${RESPONSE_GROUPS}`
+  ).catch(() => ({ products: [] }))));
+  return { source: "audible", results: crowdFavourites(pages.flatMap((d) => d.products ?? []), genre).slice(0, limit) };
+}
+
 // Ebooks by an author. There is no narrator to browse by.
 export async function browseEbooks(by, name, limit = 20) {
   if (by !== "author") throw new Error(`Ebooks can't be browsed by ${by}`);
@@ -575,10 +635,14 @@ export async function handleMetadataRequest(req, res) {
     const by = url.searchParams.get("by");
     if (by) {
       const name = (url.searchParams.get("name") ?? "").trim();
-      if (!BROWSE_BY.has(by) || (kind === "ebook" && by !== "author")) return refuse(400, `Unknown browse: ${by}`);
+      // by=genre: Audible's well-rated best sellers in one of our genres.
+      // Audiobooks only: Google Books has no ranking to take ebooks from.
+      const known = by === "genre" ? kind !== "ebook" : BROWSE_BY.has(by) && !(kind === "ebook" && by !== "author");
+      if (!known) return refuse(400, `Unknown browse: ${by}`);
       if (!name) return refuse(400, "name required");
       const limit = Math.min(Number(url.searchParams.get("limit")) || 20, 40);
-      const payload = kind === "ebook" ? await browseEbooks(by, name, limit) : await browseBooks(by, name, limit);
+      const payload = by === "genre" ? await browseGenre(name, limit)
+        : kind === "ebook" ? await browseEbooks(by, name, limit) : await browseBooks(by, name, limit);
       res.setHeader("Content-Type", "application/json");
       res.setHeader("Cache-Control", CACHE_CATALOGUE);
       res.end(JSON.stringify(payload));
