@@ -71,18 +71,31 @@ const EBOOK_RESULTS = SEARCH_RESULTS.map((r) => ({
 function stubMetadata(url) {
   if (url.includes('libby=')) return json({ available: false, holds: 1342, estimatedWaitDays: 280 });
   if (url.includes('series=')) return json({ series: null, volumes: [] });
-  return json({ results: url.includes('kind=ebook') ? EBOOK_RESULTS : SEARCH_RESULTS });
+  // source: the kind's own catalogue answered, so the Recommend tab's check of
+  // each pick (src/lib/recommend.js) runs. A lookup of one of the stubbed
+  // model's picks finds that book, dressed in the adversarial result's long
+  // narrator list, series and blurb, so every pick shows as a full card.
+  const ebook = url.includes('kind=ebook');
+  const base = ebook ? EBOOK_RESULTS : SEARCH_RESULTS;
+  const q = new URL(url).searchParams.get('q')?.toLowerCase() ?? '';
+  const i = REC_PICKS.findIndex(([title]) => q.startsWith(title.toLowerCase()));
+  const results = i > 0
+    ? [{ ...base[0], asin: ebook ? null : `B0RECPICK${i}`, isbn: `978000000010${i}`, title: REC_PICKS[i][0], author: REC_PICKS[i][1] }]
+    : base;
+  return json({ source: ebook ? 'google_books' : 'audible', results });
 }
+// The stubbed model's picks; the first is the adversarial search result itself.
+const REC_PICKS = [
+  [LONG_TITLE, 'Alexandra Bartholomew-Worthington'],
+  ['Hyperion', 'Dan Simmons'], ['A Memory Called Empire', 'Arkady Martine'],
+  ['The Long Way to a Small, Angry Planet', 'Becky Chambers'], ['Ancillary Justice', 'Ann Leckie'],
+  ['Leviathan Wakes', 'James S. A. Corey'],
+];
 const aiMsg = (text) => json({ id: 'msg_stub', type: 'message', role: 'assistant', model: 'claude-haiku-4-5-20251001', content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } });
 function stubClaude(postData) {
   const p = postData || '';
   if (/recommendation engine/i.test(p)) {
-    const recs = [
-      { title: LONG_TITLE, author: 'Alexandra Bartholomew-Worthington' },
-      ['Hyperion', 'Dan Simmons'], ['A Memory Called Empire', 'Arkady Martine'],
-      ['The Long Way to a Small, Angry Planet', 'Becky Chambers'], ['Ancillary Justice', 'Ann Leckie'],
-      ['Leviathan Wakes', 'James S. A. Corey'],
-    ].map((r) => Array.isArray(r) ? { title: r[0], author: r[1] } : r)
+    const recs = REC_PICKS.map(([title, author]) => ({ title, author }))
       .map((r) => ({ ...r, year: '2015', why: LONG_BLURB, similarity: 'most like: Dune', genre: 'Science Fiction', subgenre: 'Space Opera' }));
     return aiMsg(JSON.stringify({ headline: 'Great picks for you!', recommendations: recs, note: '' }));
   }

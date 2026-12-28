@@ -31,8 +31,12 @@ test("P-54 recommender prompt", async () => {
   const calls = capture();
   await fetchRecommendations({ books: LIBRARY, profileName: "Sam", ageGroup: "adult", query: "Something like Piranesi", config: EBOOK });
   const sys = calls[0].system;
-  assert.match(sys, /ebook recommendation engine for Sam\. They read ebooks on Kindle and Libby\./);
-  assert.match(sys, /real, well-known books available as ebooks/);
+  assert.match(sys, /ebook recommendation engine\. Recommend for the reader described below, who reads ebooks on Kindle and Libby\./);
+  assert.match(sys, /=== Reader profile: "Sam" \(adult library/);
+  assert.match(sys, /name only real books that exist as ebooks/);
+  // Every pick is checked against the catalogue, so the prompt no longer has
+  // to keep to famous books to stay accurate.
+  assert.doesNotMatch(sys, /well-known/);
   assert.doesNotMatch(sys, LEAK);
   matchSnapshot(DIR, "prompt-recommend-adult", sys);
 });
@@ -43,15 +47,17 @@ test("P-55 audience guidance", () => {
     assert.ok(e && a && e !== a, age);
     assert.doesNotMatch(e, LEAK, age);
   }
-  assert.match(EBOOK.prompts.audience.adult, /adult fiction ebooks only/);
+  // Adults get nonfiction too; the rule only keeps children's books out.
+  assert.match(EBOOK.prompts.audience.adult, /ebooks written for adults, fiction or nonfiction/);
   assert.equal(audienceInstruction("adult", EBOOK), null);
 });
 
 test("P-63 auto-recommender queries", () => {
-  const args = { isEmpty: false, recGenres: [], lovedAuthors: ["Susanna Clarke"], excludeTitles: ["Piranesi"] };
+  const args = { isEmpty: false, recGenres: [], excludeTitles: ["Piranesi"] };
   const q = autoRecommendQuery(args, EBOOK);
-  assert.match(q, /^Find me an ebook similar to books by these loved authors: Susanna Clarke/);
-  assert.match(autoRecommendQuery({ ...args, isEmpty: true }, EBOOK), /very highly rated book\./);
+  // The profile is in the system prompt; the request only says "what fits".
+  assert.match(q, /^No particular request: recommend the ebooks this reader is most likely to love next/);
+  assert.match(autoRecommendQuery({ ...args, isEmpty: true }, EBOOK), /very highly rated books\./);
   assert.doesNotMatch(q + autoRecommendQuery({ ...args, isEmpty: true }, EBOOK), LEAK);
   matchSnapshot(DIR, "auto-recommend-query", q);
 });

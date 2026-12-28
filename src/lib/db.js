@@ -165,11 +165,13 @@ export async function setGoal(profileId, year, goalType, target) {
 
 // ---- rejected recommendations ----
 
+// Oldest first, each { title, reason } (reason null when none was given).
 export async function listRejected(profileId) {
   const { data, error } = await supabase
-    .from("rejected_recommendations").select("title").eq("profile_id", profileId);
+    .from("rejected_recommendations").select("title, reason")
+    .eq("profile_id", profileId).order("created_at");
   throwOn(error);
-  return data.map((r) => r.title);
+  return data.map((r) => ({ title: r.title, reason: r.reason ?? null }));
 }
 
 export async function addRejected(profileId, title) {
@@ -178,6 +180,85 @@ export async function addRejected(profileId, title) {
     .insert({ profile_id: profileId, title });
   // Unique index violation just means it's already there.
   if (error && !`${error.message}`.includes("duplicate")) throw new Error(error.message);
+}
+
+// Why a pick was turned down, added after the fact. The index is on
+// lower(title), so the match is case-insensitive too.
+export async function setRejectedReason(profileId, title, reason) {
+  const { error } = await supabase
+    .from("rejected_recommendations")
+    .update({ reason: String(reason).slice(0, 200) })
+    .eq("profile_id", profileId).ilike("title", title.replace(/[%_\\]/g, "\\$&"));
+  throwOn(error);
+}
+
+// ---- saved searches (Recommend-tab requests and their picks) ----
+
+export const SAVED_SEARCHES = 20;
+
+// Newest first: [{ id, query, filters, headline, picks, created_at }].
+export async function listSearches(profileId) {
+  const { data, error } = await supabase
+    .from("recommendation_searches").select("id, query, filters, headline, picks, created_at")
+    .eq("profile_id", profileId).order("created_at", { ascending: false }).limit(SAVED_SEARCHES);
+  throwOn(error);
+  return data;
+}
+
+// Saves (or, with the same id, replaces) a search, then drops all but the
+// newest SAVED_SEARCHES of the library.
+export async function saveSearch(profileId, { id, query, filters, headline, picks }) {
+  const { error } = await supabase
+    .from("recommendation_searches")
+    .upsert({ id, profile_id: profileId, query: query.slice(0, 1000), filters, headline, picks });
+  throwOn(error);
+  const { data: old } = await supabase
+    .from("recommendation_searches").select("id")
+    .eq("profile_id", profileId).order("created_at", { ascending: false }).range(SAVED_SEARCHES, SAVED_SEARCHES + 50);
+  if (old?.length) await supabase.from("recommendation_searches").delete().in("id", old.map((r) => r.id));
+}
+
+export async function deleteSearch(id) {
+  const { error } = await supabase.from("recommendation_searches").delete().eq("id", id);
+  throwOn(error);
+}
+
+// ---- recommendation events (what was shown, and what became of it) ----
+
+// rows: [{ search_id, source, title, author, asin, rank, verified, model,
+// prompt_version, outcome?, book_id? }]. Returns the saved rows.
+export async function logRecommendations(profileId, rows) {
+  if (!rows.length) return [];
+  const { data, error } = await supabase
+    .from("recommendation_events")
+    .insert(rows.map((r) => ({ ...r, profile_id: profileId })))
+    .select("id, title");
+  throwOn(error);
+  return data;
+}
+
+export async function setRecommendationOutcome(eventId, outcome, bookId = null) {
+  const { error } = await supabase
+    .from("recommendation_events")
+    .update({ outcome, outcome_at: new Date().toISOString(), ...(bookId ? { book_id: bookId } : {}) })
+    .eq("id", eventId);
+  throwOn(error);
+}
+
+// Every event the caller may read (the admin: everyone's), each with the
+// rating and status of the book it became. For the Admin tab's report.
+export async function listRecommendationEvents() {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from("recommendation_events")
+      .select("outcome, verified, source, model, prompt_version, created_at, books(rating, status)")
+      .order("created_at", { ascending: false })
+      .range(from, from + 999);
+    throwOn(error);
+    rows.push(...data);
+    if (data.length < 1000) return rows;
+  }
 }
 
 // ---- snapshots (one per profile per session; keep the newest 30) ----

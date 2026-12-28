@@ -1,0 +1,54 @@
+// The Recommend tab's shelves: ways to find a next book that use no model.
+// Pure: what to ask the catalogue for, and what to keep of its answer.
+import { flattenBooks } from "./bookUtils.js";
+import { fieldWithRole } from "../kinds/fields.js";
+
+// How many authors and narrators get a shelf, and how many books each shows.
+export const SHELF_CREATORS = 3;
+export const SHELF_BOOKS = 4;
+
+const tally = (names) => {
+  const counts = new Map();
+  for (const n of names) if (n) counts.set(n, (counts.get(n) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+};
+const people = (credit) => String(credit ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+
+// The next unread volume, on the shelf, of every series the reader has
+// started: [{ series, book }]. A series with a volume in progress is left out;
+// they already know what they're reading.
+export function nextInSeries(books) {
+  return books
+    .filter((s) => s.is_series && (s.books ?? []).length)
+    .map((s) => {
+      const vols = s.books;
+      if (!vols.some((v) => v.status === "read") || vols.some((v) => v.status === "reading")) return null;
+      const next = vols.find((v) => v.status !== "read" && v.status !== "dnf");
+      return next ? { series: s.title, book: next } : null;
+    })
+    .filter(Boolean);
+}
+
+// Whose shelves to show: the authors, and for a kind that has them the
+// narrators, behind the most books the reader loved or rated 4★ and up.
+// An author needs one such book; a narrator two, since one good book says
+// more about the book than about who read it.
+export function shelfCreators(books, config) {
+  const enjoyed = flattenBooks(books).filter((b) => b.loved || Number(b.rating) >= 4);
+  const authors = tally(enjoyed.flatMap((b) => people(b.author).slice(0, 1)))
+    .slice(0, SHELF_CREATORS).map(([name]) => name);
+  const secondary = fieldWithRole(config, "secondaryCreator");
+  const narrators = secondary
+    ? tally(enjoyed.flatMap((b) => people(b[secondary.key])))
+      .filter(([, n]) => n >= 2).slice(0, SHELF_CREATORS).map(([name]) => name)
+    : [];
+  return { authors, narrators };
+}
+
+// What a catalogue listing puts on a shelf: nothing owned or turned down
+// (excluded: src/lib/recommend.js makeExcluder), best sellers first as listed.
+export function shelfPicks(results, excluded, limit = SHELF_BOOKS) {
+  return (results ?? [])
+    .filter((r) => r?.title && !excluded({ title: r.title, catalog: r }))
+    .slice(0, limit);
+}

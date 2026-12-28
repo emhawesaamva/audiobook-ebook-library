@@ -2,7 +2,8 @@
 // tabs (Library / Stats / Recommend / Admin), and all data orchestration.
 import { useState, useMemo, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import * as dbModule from "./lib/db.js";
-import { fetchRecommendations, autoRecommendQuery } from "./lib/ai.js";
+import { fetchRecommendations, autoRecommendQuery, PROMPT_VERSION, DEFAULT_MODEL } from "./lib/ai.js";
+import { verifyPicks, makeExcluder } from "./lib/recommend.js";
 import { searchBooks as metaSearch, resultToBook, libbyAvailability } from "./lib/metadata.js";
 import { getStatus, calcSeriesRating, flattenBooks, sameTitle, hasHold, today, withStatusEffects, libraryCounts } from "./lib/bookUtils.js";
 import { booksNeedingLibbyCheck, toLibbyState } from "./lib/libbyStatus.js";
@@ -90,6 +91,10 @@ export function LoadFailed({ message, onRetry }) {
     </div>
   );
 }
+
+// Candidates the auto-recommender asks for, to save one: enough that a few can
+// fail the catalogue check or turn out to be owned.
+const AUTO_CANDIDATES = 5;
 
 const FILTERS = [
   // "status": the kind's status name (Listening / Reading), filled in at render.
@@ -276,10 +281,54 @@ export default function App({ session, onSignOut }) {
     if (activeProfile) document.title = pageTitle(activeProfile.name, brand);
   }, [activeProfile, brand]);
 
+  // ---- recommendations this library turned down ----
+  // Fed into the taste profile so the recommender never suggests them again.
+  // Each { title, reason }, oldest first.
+  const [rejected, setRejected] = useState([]);
+  useEffect(() => {
+    setRejected([]);
+    if (!activeId) return;
+    let cancelled = false;
+    db.listRejected(activeId).then((list) => !cancelled && setRejected(list)).catch(() => {});
+    return () => { cancelled = true; };
+  }, [activeId]);
+  const rejectTitle = (title) => {
+    setRejected((r) => [...r, { title, reason: null }]);
+    db.addRejected(activeId, title).catch(() => {});
+  };
+  // ---- this library's saved searches (Recommend tab), newest first ----
+  const [searches, setSearches] = useState([]);
+  useEffect(() => {
+    setSearches([]);
+    if (!activeId) return;
+    let cancelled = false;
+    db.listSearches(activeId).then((list) => !cancelled && setSearches(list)).catch(() => {});
+    return () => { cancelled = true; };
+  }, [activeId]);
+  const saveSearch = async (search) => {
+    await db.saveSearch(activeId, search);
+    setSearches((list) => [{ ...search, created_at: new Date().toISOString() }, ...list.filter((s) => s.id !== search.id)].slice(0, db.SAVED_SEARCHES));
+  };
+  const forgetSearch = (id) => {
+    setSearches((list) => list.filter((s) => s.id !== id));
+    db.deleteSearch(id).catch(() => {});
+  };
+
+  // The reason arrives after the rejection, if the reader gives one.
+  const setRejectReason = (title, reason) => {
+    setRejected((r) => [...r, { title, reason }]);
+    db.setRejectedReason(activeId, title, reason).catch(() => {});
+  };
+
   // ---- auto-recommend: keep 2 "recommended" books per library ----
+  // Each pick goes through the same catalogue check as the Recommend tab
+  // (src/lib/recommend.js): the first candidate the catalogue has, and that
+  // isn't owned or turned down, is the one saved.
   const autoRecommended = useRef(new Set());
   useEffect(() => {
     if (!booksReady || !activeId || !activeProfile || autoRecommended.current.has(activeId)) return;
+    // The reader's choice (Settings); on unless they turned it off.
+    if (prefs.auto_recommend === false) return;
     autoRecommended.current.add(activeId);
     const needed = 2 - books.filter((b) => getStatus(b) === "recommended").length;
     if (needed <= 0) return;
@@ -288,7 +337,8 @@ export default function App({ session, onSignOut }) {
     const { name, age_group } = activeProfile;
     (async () => {
       try {
-        const rejected = await db.listRejected(profileId);
+        const turnedDown = await db.listRejected(profileId);
+        const turnedDownTitles = turnedDown.map((r) => r.title);
         let current = [...books];
         for (let i = 0; i < needed; i++) {
           if (activeIdRef.current !== profileId) return;
@@ -296,39 +346,46 @@ export default function App({ session, onSignOut }) {
           const excludeTitles = [
             ...current.map((b) => b.title),
             ...flattenBooks(current).map((b) => b.title),
-            ...rejected,
+            ...turnedDownTitles,
           ];
-          const isExcluded = (title) => excludeTitles.some((t) => sameTitle(t, title));
-          const lovedAuthors = [...new Set(current.filter((b) => b.loved || Number(b.rating) >= 5).map((b) => b.author).filter(Boolean))];
+          const excluded = makeExcluder({ owned: [...current, ...flattenBooks(current)], rejected: turnedDownTitles });
           // Cold start (empty library): no assumptions about taste — pull
           // highly rated crowd-pleasers, each from a different genre, with
           // some randomness so every new library starts differently.
           const isEmpty = books.length === 0;
           const recGenres = current.filter((b) => b.status === "recommended").map((b) => b.genre).filter(Boolean);
-          const query = autoRecommendQuery({ isEmpty, recGenres, lovedAuthors, excludeTitles });
+          // An empty library has no taste to rank by, so the list of titles to
+          // avoid rides in the request; otherwise the profile carries it.
+          const query = autoRecommendQuery({ isEmpty, recGenres, excludeTitles: isEmpty ? excludeTitles : [] }, config);
           let rec = null;
           try {
             const result = await fetchRecommendations({
-              books: current, profileName: name, ageGroup: age_group, query,
-              model: appSettings.default_model, maxTokens: 2000,
+              books: current, profileName: name, ageGroup: age_group, query, rejected: turnedDown,
+              model: appSettings.default_model, maxTokens: 2000, candidates: AUTO_CANDIDATES, config,
             });
-            rec = result.recommendations.find((r) => !isExcluded(r.title)) ?? null;
+            const fresh = result.recommendations.filter((r) => !excluded(r));
+            const { checked, picks } = await verifyPicks(fresh, { search: metaSearch, kind: config.kind, source: config.metadata.source });
+            // With the catalogue unreachable nothing can be checked, and an
+            // unchecked book is not worth saving unasked: try again next visit.
+            rec = checked ? picks.find((r) => !excluded(r)) ?? null : null;
           } catch { /* skip this round */ }
           if (!rec || activeIdRef.current !== profileId) continue;
 
-          let enriched = {};
-          try {
-            const { results } = await metaSearch(`${rec.title} ${rec.author}`, 2, config.kind);
-            if (results[0]) enriched = resultToBook(results[0], config);
-          } catch { /* best-effort */ }
+          const enriched = resultToBook(rec.catalog, config);
 
           const row = await db.createBook({
             profile_id: profileId,
             author: rec.author,
-            genre: rec.genre || "Science Fiction", subgenre: rec.subgenre || "",
+            genre: rec.genre || "", subgenre: rec.subgenre || "",
             status: "recommended", ...recommendationFields(brand),
             ...enriched, title: enriched.title || rec.title,
           });
+          // For the record of how recommendations do; never worth failing over.
+          db.logRecommendations(profileId, [{
+            search_id: crypto.randomUUID(), source: "auto", title: row.title, author: row.author ?? null,
+            asin: row.asin ?? null, rank: 0, verified: true, outcome: "added", book_id: row.id,
+            model: appSettings.default_model || DEFAULT_MODEL, prompt_version: PROMPT_VERSION,
+          }]).catch(() => {});
           current = [...current, row];
           if (activeIdRef.current === profileId) {
             setBanner({ text: `Added "${row.title}" as a recommendation` });
@@ -478,7 +535,7 @@ export default function App({ session, onSignOut }) {
 
   const removeBook = guard(async (book) => {
     await db.deleteBook(book.id);
-    if (getStatus(book) === "recommended") db.addRejected(activeId, book.title).catch(() => {});
+    if (getStatus(book) === "recommended") rejectTitle(book.title);
     await refreshBooks();
     setToast({ text: `Deleted "${book.title}"` });
   });
@@ -1153,9 +1210,17 @@ export default function App({ session, onSignOut }) {
             model={appSettings.default_model}
             libbyKey={prefs.libby_key}
             affiliateTag={appSettings.affiliate_tag || null}
+            rejected={rejected}
+            onReject={rejectTitle}
+            onRejectReason={setRejectReason}
+            searches={searches}
+            onSaveSearch={saveSearch}
+            onDeleteSearch={forgetSearch}
+            onLogPicks={(rows) => db.logRecommendations(activeId, rows)}
+            onPickOutcome={db.setRecommendationOutcome}
             onLibbyKeyChange={(k) => savePrefs({ libby_key: k })}
             onLibbyHold={promptHold}
-            onAdd={async (fields) => { await db.createBook({ ...fields, profile_id: activeId }); refreshBooks(); maybePromoteAudible(fields); }}
+            onAdd={async (fields) => { const row = await db.createBook({ ...fields, profile_id: activeId }); refreshBooks(); maybePromoteAudible(fields); return row; }}
             onToast={setToast}
           />
         )}
@@ -1277,6 +1342,8 @@ export default function App({ session, onSignOut }) {
           onLibbyKeyChange={(k) => savePrefs({ libby_key: k })}
           audibleSubscriber={!!prefs[config.prefs.storeSubscriber]}
           onAudibleSubscriberChange={(v) => savePrefs({ [config.prefs.storeSubscriber]: v })}
+          autoRecommend={prefs.auto_recommend !== false}
+          onAutoRecommendChange={(v) => savePrefs({ auto_recommend: v })}
           onClose={() => { setSettingsOpen(false); setOnboarding(false); }}
           onSignOut={onSignOut}
           onToast={setToast}

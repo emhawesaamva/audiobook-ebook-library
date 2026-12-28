@@ -385,6 +385,59 @@ export async function searchBooks(q, limit = 8) {
   }
 }
 
+// ---- browsing by creator ---------------------------------------------------
+//
+// "More by this author", "more read by this narrator": the catalogue's own
+// listing, no model involved. Audible lists by either; Google Books by author.
+
+export const BROWSE_BY = new Set(["author", "narrator"]);
+const nameKey = (s) => fold(s).toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+// Is `name` one of the people in a credit line ("A, B — Translator")?
+const credited = (credit, name) => {
+  const want = nameKey(name);
+  return !!want && String(credit ?? "").split(",").some((part) => {
+    const got = nameKey(part);
+    return got === want || got.startsWith(`${want} `);
+  });
+};
+// One edition per book: the first listed (best sellers first) wins.
+const onePerWork = (results) => {
+  const seen = new Set();
+  return results.filter((r) => {
+    const k = workKey(r.title);
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+};
+
+// Audiobooks by an author or read by a narrator, best sellers first. Audible
+// matches names loosely and across languages, so results are kept only when
+// the name is actually in the credit and the edition is in English.
+export async function browseBooks(by, name, limit = 20) {
+  if (!BROWSE_BY.has(by)) throw new Error(`Unknown browse: ${by}`);
+  const data = await jget(
+    `${AUDIBLE}?${by}=${encodeURIComponent(name)}&num_results=50&products_sort_by=BestSellers&response_groups=${RESPONSE_GROUPS}`
+  );
+  const results = (data.products ?? [])
+    .filter((p) => p.title)
+    .map(normalizeProduct)
+    .filter((p) => !p.language || p.language === "english")
+    .filter((p) => credited(by === "author" ? p.author : p.narrator, name));
+  return { source: "audible", results: onePerWork(results).slice(0, limit) };
+}
+
+// Ebooks by an author. There is no narrator to browse by.
+export async function browseEbooks(by, name, limit = 20) {
+  if (by !== "author") throw new Error(`Ebooks can't be browsed by ${by}`);
+  const data = await googleGet({ q: `inauthor:"${name}"`, maxResults: "40", langRestrict: "en", printType: "books", orderBy: "relevance" });
+  const results = (data.items ?? [])
+    .filter((i) => i.volumeInfo?.title)
+    .map(normalizeVolume)
+    .filter((r) => credited(r.author, name));
+  return { source: "google_books", results: onePerWork(results).slice(0, limit) };
+}
+
 // All volumes of a series, deduped per position (prefer english + longest
 // runtime, which skips abridged editions and dramatizations of partial books).
 export async function seriesVolumes(seriesAsin) {
@@ -518,6 +571,19 @@ export async function handleMetadataRequest(req, res) {
       res.end(JSON.stringify({ error }));
     };
     if (!KINDS_KNOWN.has(kind)) return refuse(400, `Unknown kind: ${kind}`);
+    // by=author|narrator & name=…: the catalogue's listing for one creator.
+    const by = url.searchParams.get("by");
+    if (by) {
+      const name = (url.searchParams.get("name") ?? "").trim();
+      if (!BROWSE_BY.has(by) || (kind === "ebook" && by !== "author")) return refuse(400, `Unknown browse: ${by}`);
+      if (!name) return refuse(400, "name required");
+      const limit = Math.min(Number(url.searchParams.get("limit")) || 20, 40);
+      const payload = kind === "ebook" ? await browseEbooks(by, name, limit) : await browseBooks(by, name, limit);
+      res.setHeader("Content-Type", "application/json");
+      res.setHeader("Cache-Control", CACHE_CATALOGUE);
+      res.end(JSON.stringify(payload));
+      return;
+    }
     if (kind === "ebook") {
       if (libby && q) {
         const payload = await libbyAvailability(libby, q, url.searchParams.get("author"), "ebook");

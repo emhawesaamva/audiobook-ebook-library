@@ -259,6 +259,71 @@ check("a token whose library is gone is refused", afterCascade.status === 401, `
 
 mcpServer.close();
 
+// 11b. Recommendation feedback (20261230000000_recommendation_feedback.sql):
+// a reason on a turned-down pick, and the events table, owner-only.
+{
+  const rej = await a.rest("rejected_recommendations", { method: "POST", body: { profile_id: profileId, title: "Turned Down" } });
+  check("A turns a recommendation down", rej.status === 201);
+  const why = await a.rest(`rejected_recommendations?profile_id=eq.${profileId}&title=ilike.turned%20down`, { method: "PATCH", body: { reason: "Too long" } });
+  check("A adds a reason afterwards, matched without regard to case", why.data?.[0]?.reason === "Too long");
+  const tooLong = await a.rest(`rejected_recommendations?profile_id=eq.${profileId}`, { method: "PATCH", body: { reason: "x".repeat(201) } });
+  check("a reason over 200 characters is refused", tooLong.status >= 400, `status ${tooLong.status}`);
+
+  const searchId = "22222222-2222-4222-8222-222222222222";
+  const logged = await a.rest("recommendation_events", { method: "POST", body: [
+    { profile_id: profileId, search_id: searchId, source: "search", title: "Shown Pick", rank: 0, model: "m", prompt_version: "v" },
+    { profile_id: profileId, search_id: searchId, source: "search", title: "Added Pick", rank: 1, model: "m", prompt_version: "v" },
+  ] });
+  check("A logs the picks shown", logged.status === 201 && logged.data?.length === 2 && logged.data[0].outcome === "shown" && logged.data[0].verified === true);
+  const eventId = logged.data?.[1]?.id;
+  const out = await a.rest(`recommendation_events?id=eq.${eventId}`, { method: "PATCH", body: { outcome: "added", book_id: bookId } });
+  check("A records what became of a pick", out.data?.[0]?.outcome === "added" && out.data?.[0]?.book_id === bookId);
+  const joined = await a.rest(`recommendation_events?id=eq.${eventId}&select=outcome,books(rating,status)`);
+  check("an event reads with the book it became", joined.data?.[0]?.books && "rating" in joined.data[0].books, JSON.stringify(joined.data).slice(0, 120));
+  const bad = await a.rest("recommendation_events", { method: "POST", body: { profile_id: profileId, search_id: searchId, source: "search", title: "x", outcome: "loved" } });
+  check("an unknown outcome is refused", bad.status >= 400, `status ${bad.status}`);
+
+  const crossRead = await b.rest("recommendation_events?select=id");
+  check("B sees none of A's recommendation events", crossRead.data?.length === 0);
+  const crossWrite = await b.rest("recommendation_events", { method: "POST", body: { profile_id: profileId, search_id: searchId, source: "search", title: "intruder" } });
+  check("B cannot log events into A's library", crossWrite.status >= 400, `status ${crossWrite.status}`);
+  const crossPatch = await b.rest(`recommendation_events?id=eq.${eventId}`, { method: "PATCH", body: { outcome: "rejected" } });
+  check("B cannot change A's events", (crossPatch.data?.length ?? 0) === 0);
+  const anonEvents = await fetch(`${BASE}/rest/v1/recommendation_events?select=id`, { headers: { apikey: ANON } });
+  const anonEventRows = anonEvents.ok ? await anonEvents.json() : [];
+  check("the anon key cannot read recommendation events", anonEventRows.length === 0);
+}
+
+// 11c. Saved searches (20261231000000_recommendation_searches.sql): owner-only.
+{
+  const id = "33333333-3333-4333-8333-333333333333";
+  const saved = await a.rest("recommendation_searches", { method: "POST", body: {
+    id, profile_id: profileId, query: "space opera", filters: { maxLength: 600 }, headline: "Go!",
+    picks: [{ title: "Hyperion", author: "Dan Simmons", why: "epic", catalog: { title: "Hyperion", asin: "B0HYP" } }],
+  } });
+  check("A saves a search with its picks", saved.status === 201 && saved.data?.[0]?.picks?.[0]?.title === "Hyperion");
+  const again = await a.rest("recommendation_searches?on_conflict=id", { method: "POST", headers: { Prefer: "return=representation,resolution=merge-duplicates" }, body: {
+    id, profile_id: profileId, query: "space opera", filters: {}, headline: "Again", picks: [],
+  } });
+  check("saving the same search again replaces it", again.data?.[0]?.headline === "Again" && again.data?.[0]?.picks?.length === 0, `status ${again.status}`);
+  const notArray = await a.rest("recommendation_searches", { method: "POST", body: { id: "44444444-4444-4444-8444-444444444444", profile_id: profileId, query: "x", picks: { nope: true } } });
+  check("picks must be a list", notArray.status >= 400, `status ${notArray.status}`);
+  const empty = await a.rest("recommendation_searches", { method: "POST", body: { id: "55555555-5555-4555-8555-555555555555", profile_id: profileId, query: "" } });
+  check("an empty query is refused", empty.status >= 400, `status ${empty.status}`);
+
+  const crossRead = await b.rest("recommendation_searches?select=id");
+  check("B sees none of A's searches", crossRead.data?.length === 0);
+  const crossWrite = await b.rest("recommendation_searches", { method: "POST", body: { id: "66666666-6666-4666-8666-666666666666", profile_id: profileId, query: "intruder" } });
+  check("B cannot save a search into A's library", crossWrite.status >= 400, `status ${crossWrite.status}`);
+  const crossDelete = await b.rest(`recommendation_searches?id=eq.${id}`, { method: "DELETE" });
+  check("B cannot delete A's search", (crossDelete.data?.length ?? 0) === 0);
+  const anonSearches = await fetch(`${BASE}/rest/v1/recommendation_searches?select=id`, { headers: { apikey: ANON } });
+  const anonSearchRows = anonSearches.ok ? await anonSearches.json() : [];
+  check("the anon key cannot read saved searches", anonSearchRows.length === 0);
+  const gone = await a.rest(`recommendation_searches?id=eq.${id}`, { method: "DELETE" });
+  check("A forgets a search", gone.data?.length === 1);
+}
+
 // 12. StoryLib schema (plan R5): additive columns, names unique per kind,
 // feedback brand, and the same mechanisms on an ebook library.
 {

@@ -1,14 +1,20 @@
 // AI recommendation tab: free-text search against Claude, grounded in the
-// profile's loved books/authors/genres. Accepted picks are enriched with
-// real metadata (cover, narrator, duration) before saving. With a Libby
-// library code configured, each pick also shows live library availability.
-import { useState, useEffect } from "react";
-import { Dialog, Spinner, Stars, btnPrimary, btnSecondary, inputCls, labelCls } from "./shared.jsx";
-import { fetchRecommendations, friendlyAiError } from "../lib/ai.js";
+// reader's taste profile (src/lib/tasteProfile.js). The model's candidates are
+// checked against the catalogue before any is shown (src/lib/recommend.js), so
+// every card carries the catalogue's cover, narrator, length, series and
+// rating. With a Libby library code configured, each pick also shows live
+// library availability. "Not for me" is remembered and fed back into the
+// profile.
+import { useState, useEffect, useRef } from "react";
+import { Dialog, Spinner, Stars, Cover, btnPrimary, btnSecondary, inputCls, labelCls } from "./shared.jsx";
+import { fetchRecommendations, friendlyAiError, tasteBlockFor, DEFAULT_PICKS, PROMPT_VERSION, DEFAULT_MODEL } from "../lib/ai.js";
+import { verifyPicks, makeExcluder, pickForSaving } from "../lib/recommend.js";
 import { searchBooks, resultToBook, libbyAvailability } from "../lib/metadata.js";
 import { flattenBooks, libbySearchUrl, sameTitle } from "../lib/bookUtils.js";
+import { fieldWithRole } from "../kinds/fields.js";
+import Discover from "./Discover.jsx";
 import { suggestedHoldWeeks } from "../lib/libbyStatus.js";
-import { BookOpen, Plus } from "lucide-react";
+import { BookOpen, Plus, Check, ThumbsDown } from "lucide-react";
 import { useBrand } from "../kinds/BrandContext.jsx";
 import { recommendationFields } from "../brand/index.js";
 import { useKind } from "../kinds/KindContext.jsx";
@@ -74,10 +80,26 @@ function LibbyBadge({ status, book, libbyKey, onHold }) {
   );
 }
 
-export default function Recommend({ books, profileName, ageGroup, model, libbyKey, affiliateTag, onLibbyKeyChange, onAdd, onLibbyHold, onToast }) {
+// How many picks "More recommendations" reveals at a time.
+const MORE_PICKS = 5;
+
+// Reasons offered after "Not for me". The narrator one only where the kind
+// has narrators. Free text is not offered: the reasons go into a prompt, and
+// a fixed list keeps them short and comparable.
+const REJECT_REASONS = ["Not my kind of book", "Too long", "Don't like the narrator", "Heard bad things about it"];
+
+// rejected: [{ title, reason }], the recommendations this library turned down.
+// onLogPicks / onPickOutcome record what was shown and what became of it;
+// both are best-effort and never hold up the screen.
+// searches: this library's saved searches, newest first; onSaveSearch /
+// onDeleteSearch keep them. Best-effort, like the event log.
+export default function Recommend({ books, profileName, ageGroup, model, libbyKey, affiliateTag, rejected = [], searches = [], onSaveSearch, onDeleteSearch, onLibbyKeyChange, onAdd, onReject, onRejectReason, onLogPicks, onPickOutcome, onLibbyHold, onToast }) {
   const brand = useBrand();
   const { t, config } = useKind();
   const [q, setQ] = useState("");
+  // { headline, note, shown, reserve, checked } or { error, msg, retryable }.
+  // shown: the picks on screen. reserve: verified picks held back, which "More
+  // recommendations" reveals before asking the model again.
   const [res, setRes] = useState(null);
   const [loading, setLoading] = useState(false);
   const [added, setAdded] = useState({});
@@ -85,53 +107,112 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
   const [libbySetup, setLibbySetup] = useState(null); // book whose badge was clicked
   const [loadingMore, setLoadingMore] = useState(false);
   const [lastQ, setLastQ] = useState("");
+  // Titles turned down in this session, on top of the saved ones.
+  const [dismissed, setDismissed] = useState([]);
+  // The pick just turned down, while its "why?" row is on screen.
+  const [lastRejected, setLastRejected] = useState(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  // Limits on what is shown, applied to the catalogue's and the library's own
+  // data, never to what the model says about a book.
+  const [filters, setFilters] = useState({ maxLength: null, firstOnly: false, availableNow: false });
+  const lengthSteps = config.kind === "ebook" ? [200, 300, 400, 600] : [300, 600, 900, 1200];
+  const lengthLabel = (n) => (config.kind === "ebook" ? `${n} pages` : `${n / 60} hours`);
+  const rejectedTitles = rejected.map((r) => r.title);
+  // Pick title -> its recommendation_events id, once logged.
+  const events = useRef(new Map());
+
+  // Record picks as they reach the screen. offset: how many were already there.
+  const log = (picks, source, searchId, offset = 0) => {
+    if (!onLogPicks || !picks.length) return;
+    const rows = picks.map((r, i) => ({
+      search_id: searchId, source, rank: offset + i, verified: r.verified !== false,
+      title: r.catalog?.title || r.title, author: r.catalog?.author || r.author || null, asin: r.catalog?.asin ?? null,
+      model: model || DEFAULT_MODEL, prompt_version: PROMPT_VERSION,
+    }));
+    Promise.resolve(onLogPicks(rows))
+      .then((saved) => (saved ?? []).forEach((e, i) => picks[i] && events.current.set(picks[i].title, e.id)))
+      .catch(() => {});
+  };
+  const outcome = (r, what, bookId = null) => {
+    const id = events.current.get(r.title);
+    if (id && onPickOutcome) Promise.resolve(onPickOutcome(id, what, bookId)).catch(() => {});
+  };
+
+  const shown = res?.shown ?? [];
+  const shownKey = shown.map((r) => r.title).join("|");
 
   // Best-effort availability check at the user's library for each pick.
   useEffect(() => {
-    if (!libbyKey || !res?.recommendations?.length) return;
+    if (!libbyKey || !shown.length) return;
     let cancelled = false;
-    setLibbyStatus({});
-    for (const r of res.recommendations) {
+    for (const r of shown) {
+      if (libbyStatus[r.title]) continue;
       libbyAvailability(libbyKey, r.title, r.author, config.kind)
         .then((status) => !cancelled && setLibbyStatus((m) => ({ ...m, [r.title]: status })))
         .catch(() => {});
     }
     return () => { cancelled = true; };
-  }, [libbyKey, res]);
-
-  // Public Audible star ratings per pick — catalog API, no AI involved.
-  const [publicRatings, setPublicRatings] = useState({});
-  useEffect(() => {
-    if (!res?.recommendations?.length) return;
-    let cancelled = false;
-    for (const r of res.recommendations) {
-      if (publicRatings[r.title]) continue;
-      searchBooks(`${r.title} ${r.author}`, 3, config.kind)
-        .then(({ results }) => {
-          if (cancelled) return;
-          const hit = results.find((x) => sameTitle(x.title, r.title)) ?? results[0];
-          if (hit?.public_rating) setPublicRatings((m) => ({ ...m, [r.title]: hit.public_rating }));
-        })
-        .catch(() => {});
-    }
-    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [res]);
-  // Fuzzy "already in the library" check: catches subtitle/punctuation/article
-  // variants ("Project Hail Mary: A Novel" vs "Project Hail Mary").
-  const libraryTitles = [...books, ...flattenBooks(books)].map((b) => b.title);
-  const inLibrary = (title) => libraryTitles.some((t) => sameTitle(t, title));
+  }, [libbyKey, shownKey]);
+
+  const owned = [...books, ...flattenBooks(books)];
   const lovedAuthors = [...new Set(books.filter((b) => b.loved || Number(b.rating) >= 5).map((b) => b.author).filter(Boolean))];
+  const secondary = fieldWithRole(config, "secondaryCreator");
+
+  // The model's candidates, checked against the catalogue and stripped of
+  // anything owned or turned down. Returns { checked, picks }.
+  const screen = async (candidates, alsoSkip = []) => {
+    const excluded = makeExcluder({ owned, rejected: [...rejectedTitles, ...dismissed, ...alsoSkip] });
+    const fresh = candidates.filter((r) => !excluded(r));
+    const { checked, picks } = await verifyPicks(fresh, { search: searchBooks, kind: config.kind, source: config.metadata.source });
+    // Again, now that each pick has its catalogue title and id.
+    let kept = picks.filter((r) => !excluded(r));
+    // The length and series limits need the catalogue's record; unchecked
+    // picks have none, so they pass (and the screen says they're unchecked).
+    if (checked) {
+      kept = kept.filter((r) => {
+        const length = Number(config.effort.of(r.catalog));
+        if (filters.maxLength && length > 0 && length > filters.maxLength) return false;
+        if (filters.firstOnly && Number(r.catalog.series?.position) > 1) return false;
+        return true;
+      });
+    }
+    if (filters.availableNow && libbyKey) {
+      const states = await Promise.all(kept.map((r) =>
+        libbyAvailability(libbyKey, r.title, r.author, config.kind).catch(() => null)));
+      setLibbyStatus((m) => ({ ...m, ...Object.fromEntries(kept.map((r, i) => [r.title, states[i]]).filter(([, st]) => st)) }));
+      kept = kept.filter((_, i) => states[i]?.owned && states[i]?.available);
+    }
+    return { checked, picks: kept };
+  };
+  // The limits, said to the model too, so its candidates aim at them.
+  const limitsText = () => {
+    const parts = [];
+    if (filters.maxLength) parts.push(`no longer than ${lengthLabel(filters.maxLength)}`);
+    if (filters.firstOnly) parts.push("a standalone or the first book of a series");
+    if (filters.availableNow && libbyKey) parts.push("widely held by public libraries");
+    return parts.length ? `\n\nLimits: each pick must be ${parts.join("; ")}.` : "";
+  };
 
   const go = async () => {
     if (!q.trim() || loading) return;
     setLoading(true);
     setRes(null);
     setLastQ(q);
+    setLibbyStatus({});
+    setLastRejected(null);
     try {
-      const result = await fetchRecommendations({ books, profileName, ageGroup, query: q, model });
-      result.recommendations = result.recommendations.filter((r) => !inLibrary(r.title));
-      setRes(result);
+      const result = await fetchRecommendations({ books, profileName, ageGroup, query: `${q}${limitsText()}`, model, rejected, config });
+      const { checked, picks } = await screen(result.recommendations);
+      const searchId = crypto.randomUUID();
+      setRes({
+        headline: result.headline, note: result.note, checked, searchId,
+        shown: picks.slice(0, DEFAULT_PICKS), reserve: picks.slice(DEFAULT_PICKS),
+      });
+      log(picks.slice(0, DEFAULT_PICKS), "search", searchId);
+      if (checked && picks.length) {
+        Promise.resolve(onSaveSearch?.({ id: searchId, query: q, filters, headline: result.headline, picks: picks.map((r) => pickForSaving(r, config)) })).catch(() => {});
+      }
     } catch (e) {
       const friendly = friendlyAiError(e.message);
       setRes({ error: true, msg: friendly.text, retryable: friendly.retryable });
@@ -140,49 +221,90 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
   };
 
   const loadMore = async () => {
-    if (loadingMore || !res?.recommendations) return;
+    if (loadingMore || !res?.shown) return;
+    // Verified picks held back from the last answer come first: no new request.
+    if (res.reserve.length) {
+      log(res.reserve.slice(0, MORE_PICKS), "search", res.searchId, res.shown.length);
+      setRes((p) => ({ ...p, shown: [...p.shown, ...p.reserve.slice(0, MORE_PICKS)], reserve: p.reserve.slice(MORE_PICKS) }));
+      return;
+    }
     setLoadingMore(true);
-    const shown = res.recommendations.map((r) => r.title);
+    const seen = res.shown.map((r) => r.title);
     try {
       const result = await fetchRecommendations({
-        books, profileName, ageGroup, model,
-        query: `${lastQ}\n\nGive me 5 MORE recommendations for the same request. Do not repeat any of these already-suggested titles: ${shown.join(", ")}.`,
+        books, profileName, ageGroup, model, rejected, config,
+        query: `${lastQ}${limitsText()}\n\nGive me MORE recommendations for the same request. Do not repeat any of these already-suggested titles: ${seen.join(", ")}.`,
       });
-      const fresh = result.recommendations.filter(
-        (r) => !inLibrary(r.title) && !shown.some((t) => sameTitle(t, r.title))
-      );
-      setRes((p) => ({ ...p, recommendations: [...p.recommendations, ...fresh] }));
-      if (!fresh.length) onToast?.({ text: "No new suggestions this round — try refining the search" });
+      const { picks } = await screen(result.recommendations, seen);
+      const searchId = crypto.randomUUID();
+      log(picks.slice(0, MORE_PICKS), "more", searchId);
+      setRes((p) => ({ ...p, searchId, shown: [...p.shown, ...picks.slice(0, MORE_PICKS)], reserve: picks.slice(MORE_PICKS) }));
+      if (!picks.length) onToast?.({ text: "No new suggestions this round — try refining the search" });
     } catch (e) {
       onToast?.({ text: friendlyAiError(e.message).text, isError: true });
     }
     setLoadingMore(false);
   };
 
-  const handleAdd = async (r) => {
-    setAdded((a) => ({ ...a, [r.title]: "adding" }));
-    let enriched = {};
+  // A saved search, back on screen: its picks minus anything since added or
+  // turned down. Nothing is asked of the model or the catalogue.
+  const reopen = (s) => {
+    const excluded = makeExcluder({ owned, rejected: [...rejectedTitles, ...dismissed] });
+    const picks = (s.picks ?? []).filter((r) => !excluded(r));
+    setQ(s.query);
+    setLastQ(s.query);
+    setFilters({ maxLength: null, firstOnly: false, availableNow: false, ...(s.filters ?? {}) });
+    setLibbyStatus({});
+    setLastRejected(null);
+    setRes({ headline: s.headline ?? "", note: "", checked: true, searchId: s.id, shown: picks.slice(0, DEFAULT_PICKS), reserve: picks.slice(DEFAULT_PICKS) });
+  };
+
+  // The book to save for a pick: the catalogue's own record when it was
+  // verified, otherwise the old best-effort lookup.
+  const bookFor = async (r) => {
+    if (r.catalog) return resultToBook(r.catalog, config);
     try {
       const { results } = await searchBooks(`${r.title} ${r.author}`, 3, config.kind);
-      const hit = results.find((x) => x.title.toLowerCase().includes(r.title.toLowerCase().slice(0, 20)));
-      if (hit) enriched = resultToBook(hit, config);
-    } catch { /* metadata is best-effort */ }
+      const hit = results.find((x) => sameTitle(x.title, r.title));
+      return hit ? resultToBook(hit, config) : {};
+    } catch { return {}; /* metadata is best-effort */ }
+  };
+
+  const handleAdd = async (r, status = "wanttoread") => {
+    setAdded((a) => ({ ...a, [r.title]: "adding" }));
+    const enriched = await bookFor(r);
     try {
-      await onAdd({
+      const row = await onAdd({
         author: r.author,
-        genre: r.genre || "Science Fiction",
+        // The catalogue's genre wins (spread below); the model's is the fallback.
+        genre: r.genre || "",
         subgenre: r.subgenre || "",
-        status: "wanttoread",
+        status,
         ...recommendationFields(brand),
         year: r.year ? Number(r.year) : null,
         ...enriched,
         title: enriched.title || r.title, // prefer canonical metadata title
       });
-      setAdded((a) => ({ ...a, [r.title]: true }));
+      setAdded((a) => ({ ...a, [r.title]: status }));
+      outcome(r, status === "read" ? "finished" : "added", row?.id ?? null);
     } catch (e) {
       setAdded((a) => ({ ...a, [r.title]: false }));
       onToast?.({ text: `Add failed: ${e.message}`, isError: true });
     }
+  };
+
+  // "Not for me": off the screen now, and never suggested again.
+  const reject = (r) => {
+    const title = r.catalog?.title || r.title;
+    setDismissed((d) => [...d, title, r.title]);
+    setRes((p) => ({ ...p, shown: p.shown.filter((x) => x !== r) }));
+    onReject?.(title);
+    outcome(r, "rejected");
+    setLastRejected({ title, hasNarrator: !!(secondary && r.catalog?.[secondary.key]) });
+  };
+  const giveReason = (reason) => {
+    onRejectReason?.(lastRejected.title, reason);
+    setLastRejected(null);
   };
 
   return (
@@ -203,6 +325,31 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
         </button>
       </div>
 
+      <div data-pick-filters className="flex flex-wrap items-center gap-2 text-xs">
+        <select
+          aria-label="Longest length" value={filters.maxLength ?? ""}
+          onChange={(e) => setFilters((f) => ({ ...f, maxLength: e.target.value ? Number(e.target.value) : null }))}
+          className="cursor-pointer rounded-full border border-zinc-300/90 bg-white px-3 py-1.5 font-medium dark:border-zinc-700 dark:bg-zinc-900"
+        >
+          <option value="">Any length</option>
+          {lengthSteps.map((n) => <option key={n} value={n}>Up to {lengthLabel(n)}</option>)}
+        </select>
+        {[
+          ["firstOnly", "Standalone or first in series", true],
+          ["availableNow", "Available now at my library", !!libbyKey],
+        ].map(([key, label, usable]) => usable && (
+          <button
+            key={key} type="button" aria-pressed={filters[key]}
+            onClick={() => setFilters((f) => ({ ...f, [key]: !f[key] }))}
+            className={`cursor-pointer rounded-full border px-3 py-1.5 font-medium ${filters[key]
+              ? "border-accent-600 bg-accent-100 text-accent-700 dark:bg-accent-700/20 dark:text-accent-400"
+              : "border-zinc-300/90 bg-white dark:border-zinc-700 dark:bg-zinc-900"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {res?.error && (
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm text-red-600 dark:text-red-400">{res.msg}</p>
@@ -216,69 +363,117 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
           )}
         </div>
       )}
+      {lastRejected && (
+        <div data-reject-reason className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-300/90 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-800 dark:bg-zinc-900/60">
+          <span className="text-zinc-600 dark:text-zinc-300">
+            Won't suggest <span className="font-medium">{lastRejected.title}</span> again. Why not?
+          </span>
+          {REJECT_REASONS.filter((why) => lastRejected.hasNarrator || !/narrator/.test(why)).map((why) => (
+            <button key={why} onClick={() => giveReason(why)} className={`${btnSecondary} !py-1 text-xs`}>{why}</button>
+          ))}
+          <button onClick={() => setLastRejected(null)} className="cursor-pointer px-1 text-xs text-zinc-500 hover:underline dark:text-zinc-400">Skip</button>
+        </div>
+      )}
       {res?.headline && <p className="text-base font-bold">{res.headline}</p>}
       {res?.note && <p className="text-sm italic text-zinc-600 dark:text-zinc-400">{res.note}</p>}
-      {res?.recommendations?.length === 0 && <p className="text-sm text-zinc-500 dark:text-zinc-400">No new results found.</p>}
+      {res?.shown && res.checked === false && shown.length > 0 && (
+        <p className="text-sm text-zinc-500 dark:text-zinc-400" data-picks-unchecked>
+          The catalogue couldn't be reached, so these picks haven't been checked against it.
+        </p>
+      )}
+      {res?.shown?.length === 0 && <p className="text-sm text-zinc-500 dark:text-zinc-400">No new results found.</p>}
 
-      {res?.recommendations?.map((r, i) => (
-        <div key={i} className="rounded-xl border border-zinc-300/90 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-          {/* Phones stack title, details and badges; from sm up they sit side by
-              side as before. At 320px the badges beside the title squeezed it
-              to a word per line and pushed the store link off the card. */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-            <div className="min-w-0">
-              <span className="block text-base font-semibold sm:inline">{r.title}</span>
-              <span className="text-sm text-zinc-600 sm:ml-2 dark:text-zinc-400">{r.author}</span>
-              {r.year && <span className="ml-2 text-xs text-zinc-500 dark:text-zinc-400">{r.year}</span>}
-              {publicRatings[r.title] && (
-                <span className="ml-2 inline-flex flex-wrap items-center gap-1 align-middle">
-                  <Stars rating={publicRatings[r.title].average} size="text-xs" />
-                  <span className="whitespace-nowrap text-xs text-zinc-500 dark:text-zinc-400">
-                    {publicRatings[r.title].average} ({publicRatings[r.title].count.toLocaleString()})
-                  </span>
-                  {publicRatings[r.title].polarizing && (
-                    <span
-                      className="rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-violet-700 dark:bg-violet-950 dark:text-violet-300"
-                      title={t("recommend.polarizingTitle")}
-                    >
-                      ⚡ polarizing
+      {shown.map((r) => {
+        const c = r.catalog ?? {};
+        const title = c.title || r.title;
+        const rating = c.public_rating;
+        const length = r.catalog ? config.effort.short(c) : null;
+        const series = c.series?.title
+          ? (c.series.position ? `Book ${c.series.position} of ${c.series.title}` : c.series.title)
+          : null;
+        const state = added[r.title];
+        return (
+        <div key={r.title} data-pick className="rounded-xl border border-zinc-300/90 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex gap-3">
+            {r.catalog && <Cover book={{ title, cover_url: c.cover_url }} className="h-24 w-16 shrink-0 sm:h-28 sm:w-[4.75rem]" />}
+            <div className="min-w-0 flex-1">
+              {/* Phones stack title, details and badges; from sm up they sit side by
+                  side as before. At 320px the badges beside the title squeezed it
+                  to a word per line and pushed the store link off the card. */}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                <div className="min-w-0">
+                  <span className="block text-base font-semibold sm:inline">{title}</span>
+                  <span className="text-sm text-zinc-600 sm:ml-2 dark:text-zinc-400">{c.author || r.author}</span>
+                  {(c.year || r.year) && <span className="ml-2 text-xs text-zinc-500 dark:text-zinc-400">{c.year || r.year}</span>}
+                  {rating && (
+                    <span className="ml-2 inline-flex flex-wrap items-center gap-1 align-middle">
+                      <Stars rating={rating.average} size="text-xs" />
+                      <span className="whitespace-nowrap text-xs text-zinc-500 dark:text-zinc-400">
+                        {rating.average} ({rating.count.toLocaleString()})
+                      </span>
+                      {rating.polarizing && (
+                        <span
+                          className="rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-violet-700 dark:bg-violet-950 dark:text-violet-300"
+                          title={t("recommend.polarizingTitle")}
+                        >
+                          ⚡ polarizing
+                        </span>
+                      )}
                     </span>
                   )}
-                </span>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:justify-end">
+                  {libbyKey ? (
+                    <LibbyBadge status={libbyStatus[r.title]} book={r} libbyKey={libbyKey} onHold={onLibbyHold} />
+                  ) : (
+                    <button
+                      onClick={() => setLibbySetup(r)}
+                      className="shrink-0 cursor-pointer rounded-md bg-info-100 px-2.5 py-1.5 text-xs font-bold text-info-700 hover:bg-info-200 dark:bg-info-950 dark:text-info-400 dark:hover:bg-info-900"
+                    >
+                      LIBBY ↗
+                    </button>
+                  )}
+                  <a
+                    href={config.links.store(r, affiliateTag)}
+                    target="_blank" rel="noopener noreferrer"
+                    className="shrink-0 rounded-md bg-accent-100 px-2.5 py-1.5 text-xs font-bold text-accent-700 hover:bg-accent-200 dark:bg-accent-700/20 dark:text-accent-400 dark:hover:bg-accent-700/40"
+                  >
+                    {t("links.storeButton")}
+                  </a>
+                </div>
+              </div>
+              {(series || length || (secondary && c[secondary.key])) && (
+                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400" data-pick-details>
+                  {[series, length, secondary && c[secondary.key] ? `${secondary.label}: ${c[secondary.key]}` : null].filter(Boolean).join(" · ")}
+                </p>
               )}
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:justify-end">
-              {libbyKey ? (
-                <LibbyBadge status={libbyStatus[r.title]} book={r} libbyKey={libbyKey} onHold={onLibbyHold} />
-              ) : (
-                <button
-                  onClick={() => setLibbySetup(r)}
-                  className="shrink-0 cursor-pointer rounded-md bg-info-100 px-2.5 py-1.5 text-xs font-bold text-info-700 hover:bg-info-200 dark:bg-info-950 dark:text-info-400 dark:hover:bg-info-900"
-                >
-                  LIBBY ↗
-                </button>
-              )}
-              <a
-                href={config.links.store(r, affiliateTag)}
-                target="_blank" rel="noopener noreferrer"
-                className="shrink-0 rounded-md bg-accent-100 px-2.5 py-1.5 text-xs font-bold text-accent-700 hover:bg-accent-200 dark:bg-accent-700/20 dark:text-accent-400 dark:hover:bg-accent-700/40"
-              >
-                {t("links.storeButton")}
-              </a>
             </div>
           </div>
-          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">{r.why}</p>
-          {r.similarity && <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">↔ {r.similarity}</p>}
+          <p className="mt-3 text-sm text-zinc-700 dark:text-zinc-200">{r.why}</p>
+          {r.similarity && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">↔ {r.similarity}</p>}
+          {c.description && <p className="mt-2 line-clamp-3 text-sm text-zinc-500 dark:text-zinc-400">{c.description}</p>}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <a
-              href={`https://www.goodreads.com/search?q=${encodeURIComponent(`${r.title} ${r.author}`)}`}
-              target="_blank" rel="noopener noreferrer" className={`${btnSecondary} w-full whitespace-nowrap min-[360px]:w-auto min-[360px]:flex-1 sm:flex-none`}
-            >
-              <BookOpen className="h-4 w-4" /> Goodreads
-            </a>
-            {added[r.title] === true ? (
-              <span className="text-sm font-semibold text-emerald-600">✓ Added</span>
-            ) : added[r.title] === "adding" ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={`https://www.goodreads.com/search?q=${encodeURIComponent(`${r.title} ${r.author}`)}`}
+                target="_blank" rel="noopener noreferrer" className={`${btnSecondary} whitespace-nowrap`}
+              >
+                <BookOpen className="h-4 w-4" /> Goodreads
+              </a>
+              {!state && (
+                <>
+                  <button onClick={() => reject(r)} className={`${btnSecondary} whitespace-nowrap`}>
+                    <ThumbsDown className="h-4 w-4" /> Not for me
+                  </button>
+                  <button onClick={() => handleAdd(r, "read")} className={`${btnSecondary} whitespace-nowrap`}>
+                    <Check className="h-4 w-4" /> Already finished
+                  </button>
+                </>
+              )}
+            </div>
+            {state === "wanttoread" || state === "read" ? (
+              <span className="text-sm font-semibold text-emerald-600">✓ {state === "read" ? "Added as finished" : "Added"}</span>
+            ) : state === "adding" ? (
               <Spinner className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
             ) : (
               <button onClick={() => handleAdd(r)} className={`${btnPrimary} w-full whitespace-nowrap min-[360px]:w-auto min-[360px]:flex-1 sm:flex-none`}>
@@ -287,9 +482,10 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
             )}
           </div>
         </div>
-      ))}
+        );
+      })}
 
-      {res?.recommendations?.length > 0 && (
+      {shown.length > 0 && (
         <button onClick={loadMore} disabled={loadingMore} className={`${btnSecondary} w-full`}>
           {loadingMore ? <><Spinner /> Finding more…</> : "More recommendations"}
         </button>
@@ -302,6 +498,54 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
           onClose={() => setLibbySetup(null)}
         />
       )}
+
+      {searches.length > 0 && (
+        <div data-saved-searches className="rounded-xl border border-zinc-300/90 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Your recent searches</div>
+          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {searches.map((s) => (
+              <li key={s.id} className="flex items-center gap-2 py-1.5">
+                <button onClick={() => reopen(s)} className="min-w-0 flex-1 cursor-pointer text-left text-sm hover:underline">
+                  <span className="block truncate">{s.query}</span>
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                    {new Date(s.created_at).toLocaleDateString()} · {(s.picks ?? []).length} picks
+                  </span>
+                </button>
+                <button
+                  onClick={() => onDeleteSearch?.(s.id)} aria-label={`Forget the search: ${s.query}`}
+                  className="shrink-0 cursor-pointer rounded-md px-2 py-1 text-xs text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                >
+                  Forget
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <Discover books={books} rejected={rejected} onAdd={onAdd} onReject={onReject} />
+
+      {/* Exactly what the model is told about this reader, word for word. */}
+      <div className="rounded-xl border border-zinc-300/90 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+        <button
+          onClick={() => setProfileOpen((o) => !o)} aria-expanded={profileOpen}
+          className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+        >
+          What the recommender knows about you
+          <span aria-hidden="true">{profileOpen ? "−" : "+"}</span>
+        </button>
+        {profileOpen && (
+          <div className="border-t border-zinc-100 px-4 py-3 dark:border-zinc-800">
+            <p className="mb-2 text-sm text-zinc-600 dark:text-zinc-400">
+              This is sent with every request, word for word, and nothing else about you is. It is built from your
+              ratings, statuses, tags and the picks you turned down. Your notes are never included.
+            </p>
+            <pre data-taste-profile className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-zinc-50 p-3 text-xs text-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
+              {tasteBlockFor({ books, profileName, ageGroup, rejected, config })}
+            </pre>
+          </div>
+        )}
+      </div>
 
       {lovedAuthors.length > 0 && (
         <div className="rounded-xl border border-zinc-300/90 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">

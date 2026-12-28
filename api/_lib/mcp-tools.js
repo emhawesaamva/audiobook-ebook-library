@@ -24,6 +24,7 @@ import {
 } from "../../src/lib/bookUtils.js";
 import { computeStats, listeningYears } from "../../src/lib/stats.js";
 import { toLibbyState } from "../../src/lib/libbyStatus.js";
+import { buildTasteProfile, renderTasteBlock, nest } from "../../src/lib/tasteProfile.js";
 
 // Every tool works on the bound library's kind (R7-02), which the scope
 // carries. A scope without one is an audiobook library, the server's original
@@ -77,25 +78,6 @@ function resolveToday(args) {
   return typeof t === "string" && /^\d{4}-\d{2}-\d{2}$/.test(t)
     ? t
     : new Date().toISOString().slice(0, 10);
-}
-
-// db.loadBooks' in-memory shape: top-level rows, series headers carrying their
-// volumes sorted by position. Several tools need it to reuse getStatus and
-// calcSeriesRating, which are written against that shape.
-function nest(rows) {
-  const byParent = new Map();
-  for (const b of rows) {
-    if (!b.parent_id) continue;
-    if (!byParent.has(b.parent_id)) byParent.set(b.parent_id, []);
-    byParent.get(b.parent_id).push(b);
-  }
-  return rows
-    .filter((b) => !b.parent_id)
-    .map((b) =>
-      b.is_series
-        ? { ...b, books: (byParent.get(b.id) ?? []).sort((a, c) => (a.series_position ?? 0) - (c.series_position ?? 0)) }
-        : b
-    );
 }
 
 // The compact book shape tools return, from the field registry ("summary").
@@ -167,138 +149,9 @@ function sameVolume(book, vol) {
 
 // ------------------------------------------------------- the taste profile
 
-// Everything the in-app recommender puts into its system prompt
-// (src/lib/ai.js fetchRecommendations), assembled as data instead.
-export function buildTasteProfile(profile, rows, { maxTitles = 400, config = BOOK_CONFIG } = {}) {
-  const ebook = config.kind === "ebook";
-  const nested = nest(rows);
-  const flat = rows.filter((b) => !b.is_series);
-
-  const lovedBooks = flat.filter((b) => b.loved || Number(b.rating) >= 5);
-  const lovedAuthors = [...new Set(lovedBooks.map((b) => b.author).filter(Boolean))];
-  const lovedGenres = [...new Set(lovedBooks.map((b) => b.subgenre || b.genre).filter(Boolean))];
-
-  const readingNow = flat.filter((b) => b.status === "reading");
-  const recentlyFinished = flat
-    .filter((b) => b.status === "read" && b.date_finished)
-    .sort((a, b) => (a.date_finished < b.date_finished ? 1 : -1))
-    .slice(0, 12);
-
-  const disliked = flat.filter((b) => Number(b.rating) > 0 && Number(b.rating) <= 2.5);
-  const abandoned = flat.filter((b) => b.status === "dnf");
-
-  const stats = computeStats(flat, new Date().getFullYear(), config);
-
-  const allTitles = rows.map((b) => b.title).filter(Boolean);
-  // Loved titles are never dropped by truncation — they are the strongest
-  // signal, and recommending something the listener already adores is the most
-  // visible way for this to look broken.
-  const lovedTitles = new Set(lovedBooks.map((b) => b.title));
-  const truncated = allTitles.length > maxTitles;
-  const excludeTitles = truncated
-    ? [...new Set([...lovedTitles, ...allTitles.slice(-Math.max(0, maxTitles - lovedTitles.size))])]
-    : allTitles;
-
-  return {
-    profile_name: profile.name,
-    age_group: profile.age_group,
-    guidance: ebook
-      ? audienceInstruction(profile.age_group, config) ?? config.prompts.audience.adult
-      : audienceInstruction(profile.age_group) ?? ADULT_AUDIENCE_GUIDANCE,
-    // "Favourites" = marked loved OR rated 5★ — the in-app recommender's
-    // definition. Named apart from the app's Loved count (the flag alone), which
-    // is a different, smaller number.
-    favourites: lovedBooks.map((b) => ({
-      title: b.title, author: b.author, rating: b.rating == null ? null : Number(b.rating),
-      genre: b.genre, subgenre: b.subgenre,
-    })),
-    favourite_authors: lovedAuthors,
-    favourite_genres: lovedGenres,
-    reading_now: readingNow.map((b) => ({
-      title: b.title, author: b.author, progress_percent: b.progress_percent,
-    })),
-    recently_finished: recentlyFinished.map((b) => ({
-      title: b.title, author: b.author,
-      rating: b.rating == null ? null : Number(b.rating), date_finished: b.date_finished,
-    })),
-    top_authors: stats.topAuthors,
-    ...(ebook ? {} : { top_narrators: stats.topNarrators }),
-    top_genres: stats.topGenres,
-    disliked: disliked.map((b) => ({ title: b.title, rating: Number(b.rating) })),
-    abandoned: abandoned.map((b) => ({
-      title: b.title, dnf_reason: b.dnf_reason, progress_percent: b.progress_percent,
-    })),
-    exclude_titles: excludeTitles,
-    // titleKey normalisations, so the client can tell "Project Hail Mary: A
-    // Novel" from the copy it already owns without another round trip.
-    exclude_keys: [...new Set(excludeTitles.map(titleKey).filter(Boolean))],
-    counts: {
-      total: rows.length,
-      entries: nested.length,
-      favourites: lovedBooks.length,
-      finished: stats.finishedEver,
-      ...(ebook ? { pages_read: stats.effortEver } : { hours_listened: Math.round(stats.minutesEver / 60) }),
-    },
-    truncated,
-  };
-}
-
-// The same profile rendered as a block a model can drop straight into a
-// recommendation prompt. This is what makes the tool useful rather than merely
-// informative: a raw JSON dump leaves the model to invent its own framing, and
-// the framing is where the audience rule and the exclusions actually bite.
-export function renderTasteBlock(p, config = BOOK_CONFIG) {
-  const ebook = config.kind === "ebook";
-  const L = [];
-  const n = p.counts.total;
-  L.push(`=== ${ebook ? "Reader" : "Listener"} profile: "${p.profile_name}" (${p.age_group} library, ${n} book${n === 1 ? "" : "s"}) ===`);
-  L.push("");
-  L.push("AUDIENCE RULE — must be honoured:");
-  L.push(p.guidance);
-  L.push("");
-
-  const join = (xs) => xs.join(" · ");
-  const star = (r) => (r ? ` (${r}★)` : "");
-
-  if (p.favourites.length) {
-    L.push(`FAVOURITES — loved or rated 5★ (${p.favourites.length}): ` +
-      join(p.favourites.slice(0, 40).map((b) => `${b.title}${b.author ? ` — ${b.author}` : ""}${star(b.rating)}`)));
-  } else {
-    L.push("FAVOURITES: not yet established");
-  }
-  L.push(`FAVOURITE AUTHORS: ${p.favourite_authors.join(", ") || "not yet established"}`);
-  L.push(`ENJOYED GENRES: ${p.favourite_genres.join(", ") || "not yet established — default to adult fiction"}`);
-  L.push(`${ebook ? "READING NOW" : "LISTENING NOW"}: ${
-    p.reading_now.map((b) => `${b.title}${b.author ? ` — ${b.author}` : ""}${b.progress_percent ? ` (${b.progress_percent}%)` : ""}`).join(" · ") || "nothing"
-  }`);
-  if (p.recently_finished.length) {
-    L.push(`RECENTLY FINISHED: ` +
-      join(p.recently_finished.map((b) => `${b.title}${star(b.rating)}`)));
-  }
-  if (p.top_narrators?.length) {
-    L.push(`NARRATORS THEY RETURN TO: ${p.top_narrators.map(([na, c]) => `${na} (${c})`).join(", ")}`);
-  }
-  if (p.disliked.length) {
-    L.push(`RATED LOW — avoid this register: ${join(p.disliked.slice(0, 15).map((b) => `${b.title}${star(b.rating)}`))}`);
-  }
-  if (p.abandoned.length) {
-    L.push(`ABANDONED: ${join(p.abandoned.slice(0, 15).map((b) =>
-      `${b.title}${b.dnf_reason ? ` — "${b.dnf_reason}"` : ""}${b.progress_percent ? ` (${b.progress_percent}%)` : ""}`))}`);
-  }
-  L.push("");
-  L.push(`ALREADY OWNED — do not recommend any of these (${p.exclude_titles.length}${p.truncated ? " shown, list truncated" : ""}):`);
-  L.push(join(p.exclude_titles));
-  if (p.truncated) L.push("(Truncated — call list_books to page through the rest before committing to a pick.)");
-  L.push("");
-  L.push("HOW TO USE THIS");
-  L.push("Ground every pick in a specific loved title or author above, and say which.");
-  L.push("Never recommend anything on the owned list.");
-  L.push("Then: verify every pick with search_catalog, and call check_availability on the");
-  L.push(`survivors before presenting anything. Present each pick with its ${ebook ? "Kindle" : "Audible"} link`);
-  L.push("and, where the library stocks it, its Libby link and current wait.");
-  L.push("Do not write recommendations back — present them in the conversation.");
-  return L.join("\n");
-}
+// Built and rendered in src/lib/tasteProfile.js, which the in-app recommender
+// uses too. Re-exported here for the tests that reach it through this module.
+export { buildTasteProfile, renderTasteBlock };
 
 // ------------------------------------------------------------ book shaping
 

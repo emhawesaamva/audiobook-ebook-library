@@ -81,16 +81,58 @@ const msg = (text) => ({
     content: [{ type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 },
   }),
 });
+// The stubbed model's picks. Return several so that after the auto-recommender
+// consumes a couple into the library, the manual query still has fresh ones to
+// display. NOT_IN_CATALOGUE is one the stubbed catalogue doesn't have: the
+// app checks every pick there (src/lib/recommend.js) and must drop it.
+const NOT_IN_CATALOGUE = "A Fire Upon the Deep";
+const REC_TITLES = [
+  ["Leviathan Wakes", "James S. A. Corey"], [NOT_IN_CATALOGUE, "Vernor Vinge"],
+  ["Hyperion", "Dan Simmons"], ["A Memory Called Empire", "Arkady Martine"],
+  ["The Long Way to a Small, Angry Planet", "Becky Chambers"], ["Ancillary Justice", "Ann Leckie"],
+];
+const STUB_NARRATOR = "Stubbed Narrator";
+// The default catalogue stub: nothing, except for a lookup of one of the
+// model's picks, which the kind's own catalogue answers with that book.
+const SHELF_AUTHOR = "Adored Author";
+const SHELF_BOOK = "A Shelf Stub Book";
+function stubMetadata(url) {
+  const u = new URL(url);
+  // The catalogue's listing for one author (the Recommend tab's shelves).
+  if (u.searchParams.get("by") === "author" && u.searchParams.get("name") === SHELF_AUTHOR) {
+    const ebook = u.searchParams.get("kind") === "ebook";
+    return {
+      source: ebook ? "google_books" : "audible",
+      results: [
+        { title: "Loved Stub", author: SHELF_AUTHOR, asin: null },   // on the shelf already: not listed
+        { title: SHELF_BOOK, author: SHELF_AUTHOR, asin: ebook ? null : "B0SHELF1", narrator: ebook ? null : STUB_NARRATOR,
+          duration_minutes: ebook ? null : 480, page_count: ebook ? 250 : null, cover_url: null, year: 2020, series: null,
+          public_rating: { average: 4.2, count: 300, polarizing: false } },
+      ],
+    };
+  }
+  const q = (u.searchParams.get("q") ?? "").toLowerCase();
+  const hit = u.searchParams.has("libby") || u.searchParams.has("series")
+    ? null
+    : REC_TITLES.find(([t]) => t !== NOT_IN_CATALOGUE && q.startsWith(t.toLowerCase()));
+  if (!hit) return { results: [] };
+  const ebook = u.searchParams.get("kind") === "ebook";
+  const [title, author] = hit;
+  return {
+    source: ebook ? "google_books" : "audible",
+    results: [{
+      title, author, year: 2015, cover_url: null, isbn: null, genre: "Science Fiction", subgenre: "Space Opera",
+      asin: ebook ? null : `B0STUB${REC_TITLES.indexOf(hit)}`,
+      narrator: ebook ? null : STUB_NARRATOR, duration_minutes: ebook ? null : 600, page_count: ebook ? 320 : null,
+      description: "A stubbed catalogue description.", public_rating: { average: 4.4, count: 1200, polarizing: false },
+      series: null,
+    }],
+  };
+}
 function stubClaude(postData) {
   const p = postData || "";
   if (/recommendation engine/i.test(p)) {
-    // Return several so that after the auto-recommender consumes a couple into
-    // the library, the manual query still has fresh ones to display.
-    const titles = [
-      ["Leviathan Wakes", "James S. A. Corey"], ["A Fire Upon the Deep", "Vernor Vinge"],
-      ["Hyperion", "Dan Simmons"], ["A Memory Called Empire", "Arkady Martine"],
-      ["The Long Way to a Small, Angry Planet", "Becky Chambers"], ["Ancillary Justice", "Ann Leckie"],
-    ];
+    const titles = REC_TITLES;
     return msg(JSON.stringify({
       headline: "Great picks for you!",
       recommendations: titles.map(([title, author]) => ({ title, author, year: "2015", why: "Epic space opera.", similarity: "most like: Dune", genre: "Science Fiction", subgenre: "Space Opera" })),
@@ -148,7 +190,7 @@ page.on("pageerror", (e) => consoleErrors.push(`[${current}] PAGEERROR ${String(
 
 if (STUB) {
   await page.route("**/v1/messages", (r) => r.fulfill(stubClaude(r.request().postData())));
-  await page.route("**/api/metadata**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ results: [] }) }));
+  await page.route("**/api/metadata**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(stubMetadata(r.request().url())) }));
   console.log("external APIs STUBBED (USE_REAL_AI=1 to run live)");
 } else {
   // Forcing real AI in tests uses Gemini, not Anthropic — tag each AI request so
@@ -558,6 +600,44 @@ try {
     // Results rendered when the "More recommendations" button appears (robust to
     // which titles the auto-recommender already consumed into the library).
     await page.getByRole("button", { name: /More recommendations/ }).waitFor({ state: "visible", timeout: 40000 });
+    if (STUB) {
+      // Every pick on screen came through the catalogue check: the one the
+      // catalogue doesn't have is gone, and the rest carry catalogue details.
+      const cards = page.locator("[data-pick]");
+      if (!(await cards.count())) throw new Error("no picks shown");
+      if (await page.getByText(NOT_IN_CATALOGUE).count()) throw new Error("a pick the catalogue doesn't have was shown");
+      if (await page.locator("[data-picks-unchecked]").count()) throw new Error("picks shown as unchecked although the catalogue answered");
+      const details = await page.locator("[data-pick-details]").first().textContent();
+      const want = KIND.kind === "ebook" ? "320" : STUB_NARRATOR;
+      if (!(details ?? "").includes(want)) throw new Error(`pick details missing "${want}": ${details}`);
+      // "Not for me" takes a pick off the screen and records the rejection.
+      const first = await cards.first().locator("span.font-semibold").first().textContent();
+      await cards.first().getByRole("button", { name: "Not for me" }).click();
+      await page.waitForTimeout(300);
+      if (await cards.filter({ hasText: first }).count()) throw new Error("a rejected pick stayed on screen");
+      // The optional "why?" row: giving a reason closes it.
+      const why = page.locator("[data-reject-reason]");
+      await why.waitFor({ state: "visible" });
+      await why.getByRole("button", { name: "Too long" }).click();
+      await why.waitFor({ state: "hidden" });
+      // The reader can read the profile the model is sent, turned-down pick and reason included.
+      await page.getByRole("button", { name: /What the recommender knows about you/ }).click();
+      const sent = await page.locator("[data-taste-profile]").textContent();
+      for (const want of ["AUDIENCE RULE", "ALREADY OWNED", `${first} — "Too long"`]) {
+        if (!(sent ?? "").includes(want)) throw new Error(`the visible profile is missing "${want}"`);
+      }
+      await page.getByRole("button", { name: /What the recommender knows about you/ }).click();
+      // The search was saved: after a reload it is listed, and reopening it
+      // brings its picks back without the one turned down.
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: "Recommend", exact: true }).click();
+      const savedSearch = page.locator("[data-saved-searches]").getByRole("button", { name: /space opera/ }).first();
+      await savedSearch.waitFor({ state: "visible" });
+      await page.waitForTimeout(800); // the turned-down list loads alongside
+      await savedSearch.click();
+      await page.locator("[data-pick]").first().waitFor({ state: "visible" });
+      if (await page.locator("[data-pick]").filter({ hasText: first }).count()) throw new Error("a reopened search brought back a turned-down pick");
+    }
   });
 
   await step("ai-errors-are-friendly-and-only-offer-retry-when-it-helps", async () => {
@@ -1088,6 +1168,17 @@ try {
     await page.getByRole("button", { name: "Recommend", exact: true }).click();
     await page.getByText("Loved authors").waitFor({ state: "visible" });
     await page.getByText("Adored Author").first().waitFor({ state: "visible" });
+    if (STUB) {
+      // The no-AI shelf for that author: the catalogue's listing, without the
+      // book already on the shelf. "Want" adds a book straight from it.
+      const shelf = page.locator("[data-shelf]").filter({ hasText: `More by ${SHELF_AUTHOR}` });
+      await shelf.locator("[data-shelf-book]").filter({ hasText: SHELF_BOOK }).waitFor({ state: "visible" });
+      if (await shelf.locator("[data-shelf-book]").filter({ hasText: "Loved Stub" }).count()) throw new Error("a book already owned is on the author's shelf");
+      await shelf.getByRole("button", { name: new RegExp(`: ${SHELF_BOOK}$`) }).first().click();
+      await shelf.getByText("Added").waitFor({ state: "visible" });
+      const [saved] = await service.rest(`books?profile_id=eq.${lib.id}&title=eq.${encodeURIComponent(SHELF_BOOK)}&select=status,author`);
+      if (saved?.status !== "wanttoread" || saved?.author !== SHELF_AUTHOR) throw new Error(`shelf add not saved as wanted: ${JSON.stringify(saved)}`);
+    }
     await goLibrary();
   });
 
