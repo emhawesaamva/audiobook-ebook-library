@@ -185,10 +185,11 @@ test("the database and mail adapters ask for what they should, and nothing carri
   await db.books(["p1"], 60);
   assert.match(seen[1].url, /is_series=is\.false&status=in\.\(wanttoread,recommended\)/);
   await db.setAlerts(ACCOUNT, false);
-  const patch = seen.at(-1);
-  assert.equal(patch.init.method, "PATCH");
-  // The other settings are kept; only alerts changes.
-  assert.deepEqual(JSON.parse(patch.init.body), { settings: { alerts: false, libby_key: "spl" } });
+  const off = seen.at(-1);
+  assert.match(off.url, /\/rpc\/merge_user_settings$/);
+  assert.equal(off.init.method, "POST");
+  // Only alerts is sent; the database keeps the other settings.
+  assert.deepEqual(JSON.parse(off.init.body), { p_account: ACCOUNT, p_patch: { alerts: false } });
   assert.ok(seen.every((s) => !s.url.includes("service-key")));
 
   const mails = [];

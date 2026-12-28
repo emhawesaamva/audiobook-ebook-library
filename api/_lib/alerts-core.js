@@ -220,15 +220,10 @@ export function supabaseDb(supabaseUrl, secret, fetchImpl = fetch) {
       method: "POST", body: JSON.stringify(rows), headers: { Prefer: "return=minimal,resolution=merge-duplicates" },
     }),
     forget: (bookId) => rest(`book_alerts?book_id=eq.${bookId}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }),
-    // For the unsubscribe link: the one setting, changed in place.
-    setAlerts: async (accountId, on) => {
-      const row = (await rest(`user_settings?select=settings&account_id=eq.${accountId}`))?.[0];
-      if (!row) return false;
-      await rest(`user_settings?account_id=eq.${accountId}`, {
-        method: "PATCH", body: JSON.stringify({ settings: { ...(row.settings ?? {}), alerts: on } }), headers: { Prefer: "return=minimal" },
-      });
-      return true;
-    },
+    // For the unsubscribe link: the one setting, merged in the database.
+    setAlerts: (accountId, on) => rest("rpc/merge_user_settings", {
+      method: "POST", body: JSON.stringify({ p_account: accountId, p_patch: { alerts: on } }),
+    }),
   };
 }
 

@@ -300,6 +300,13 @@ export async function saveUserSettings(accountId, patch) {
   throwOn(error);
 }
 
+// Saves only the keys in patch and keeps the rest as stored, so a tab left open
+// cannot write back a setting that was changed somewhere else since.
+export async function mergeUserSettings(accountId, patch) {
+  const { error } = await supabase.rpc("merge_user_settings", { p_account: accountId, p_patch: patch });
+  throwOn(error);
+}
+
 export async function getAppSettings() {
   const { data, error } = await supabase.from("app_settings").select("key,value");
   throwOn(error);
