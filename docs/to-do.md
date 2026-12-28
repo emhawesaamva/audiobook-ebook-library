@@ -38,6 +38,18 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-28: best way to get it (plan "Phase 4"). One line of advice on each
+  pick and in the menu of each wanted book (`src/lib/bestWay.js`,
+  `src/components/BestWay.jsx`): borrow now, included in a subscription the
+  reader has declared, place a hold (with the wait and the card), or buy with
+  a credit or cash. The store's side comes from Audible's catalogue
+  (`productOffer` in `api/_lib/metadata-core.js`; `/api/metadata?offer=<ASIN>`
+  for books already saved): list price, whether a credit buys it, and plan
+  names. Two plan names are mapped, on evidence and not on documentation:
+  "US Minerva" as Audible's Plus catalogue and "KindleUnlimited". The others
+  are ignored. Settings (AudioLib) gained "A credit costs me" and "I have
+  Kindle Unlimited". StoryLib gets the library half only: the ebook catalogue
+  has no price. Saved searches do not keep prices.
 - 2026-12-28: several library cards (plan "Phase 3", the rest of it). Up to
   five Libby cards in Settings, each a code, a name and a hold limit
   (`libby_cards` in user settings; `libby_key` and `hold_limit` stay the first

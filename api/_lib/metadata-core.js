@@ -4,7 +4,7 @@
 // and iTunes are cover/author fallbacks when Audible has nothing.
 
 const AUDIBLE = "https://api.audible.com/1.0/catalog/products";
-const RESPONSE_GROUPS = "contributors,media,product_attrs,series,category_ladders,rating";
+const RESPONSE_GROUPS = "contributors,media,product_attrs,series,category_ladders,rating,price,product_plans";
 const UA = { "User-Agent": "Mozilla/5.0 (AudiobookLibrary/2.0)" };
 
 // Map Audible category ladders onto the app's genre list. Each ladder votes
@@ -76,6 +76,31 @@ export function categoriesToGenre(ladders) {
   return { genre, subgenre };
 }
 
+// What the store says a title costs, and which subscriptions include it.
+//
+// The catalogue returns a list price (what a non-member pays; a member's sale
+// price is not in it), whether a credit buys the title, and a list of plan
+// names. The plan names are undocumented. Two are mapped here, on evidence
+// rather than documentation:
+//   "US Minerva"       Audible's Plus catalogue: titles a member can listen to
+//                      without spending a credit. Its start dates begin in
+//                      July 2020, when that catalogue launched.
+//   "KindleUnlimited"  the audiobook comes with a Kindle Unlimited loan.
+// Every other plan name ("AccessViaMusic", "Free Tier", …) is ignored: what
+// they entitle a reader to is not known well enough to advise on.
+// A plan only counts inside its start and end dates.
+export const PLAN_SUBSCRIPTIONS = { "US Minerva": "audible_plus", KindleUnlimited: "kindle_unlimited" };
+export function productOffer(p, now = Date.now()) {
+  const list = p?.price?.list_price;
+  const amount = Number(list?.base);
+  const live = (plan) => !(new Date(plan.start_date).getTime() > now) && !(new Date(plan.end_date).getTime() < now);
+  const included = [...new Set((p?.plans ?? []).filter(live).map((plan) => PLAN_SUBSCRIPTIONS[plan.plan_name]).filter(Boolean))];
+  const price = amount > 0 ? { amount: Math.round(amount * 100) / 100, currency: list.currency_code ?? "USD" } : null;
+  const credit = Number(p?.price?.credit_price) > 0 && p?.is_buyable !== false;
+  if (!price && !credit && !included.length) return null;
+  return { price, credit, included };
+}
+
 function normalizeProduct(p) {
   const series = (p.series ?? []).find((s) => s.sequence) ?? (p.series ?? [])[0] ?? null;
   const img = p.product_images ? Object.values(p.product_images)[0] : null;
@@ -107,7 +132,16 @@ function normalizeProduct(p) {
       ? { asin: series.asin, title: series.title, position: series.sequence ? Number(series.sequence) : null }
       : null,
     description: p.publisher_summary ? String(p.publisher_summary).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 600) : null,
+    offer: productOffer(p),
   };
+}
+
+// One title's offer, by its ASIN: for books already in the library, which
+// were saved without one. { asin, offer }; offer is null when the store says
+// nothing about price or plans.
+export async function offerFor(asin) {
+  const data = await jget(`${AUDIBLE}/${encodeURIComponent(asin)}?response_groups=price,product_plans,product_attrs`);
+  return { asin, offer: productOffer(data?.product) };
 }
 
 // ---- ebooks: Google Books (D-08; plan R4-02, search part) ----------------
@@ -675,7 +709,12 @@ export async function handleMetadataRequest(req, res) {
     }
     let payload;
     let cache = CACHE_CATALOGUE;
-    if (libby && q) {
+    // offer=<ASIN>: the store's price and plans for one title.
+    const offer = url.searchParams.get("offer");
+    if (offer) {
+      if (!/^[A-Z0-9]{10}$/.test(offer)) return refuse(400, "offer takes an ASIN");
+      payload = await offerFor(offer);
+    } else if (libby && q) {
       payload = await libbyAvailability(libby, q, url.searchParams.get("author"));
       cache = CACHE_AVAILABILITY;
     } else if (series) payload = await seriesVolumes(series);

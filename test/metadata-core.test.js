@@ -829,3 +829,30 @@ test("categoriesToGenre: the genre most ladders agree on wins", () => {
   assert.deepEqual(categoriesToGenre([]), { genre: null, subgenre: null });
   assert.deepEqual(categoriesToGenre(undefined), { genre: null, subgenre: null });
 });
+
+// ---- store offer by ASIN (best way to get it) -------------------------------
+test("offer=<ASIN> answers with the store's price and understood plans, and refuses anything else", async () => {
+  const realFetch = globalThis.fetch;
+  const urls = [];
+  globalThis.fetch = async (url) => {
+    urls.push(String(url));
+    const body = { product: {
+      asin: "B06WLMWF2S", is_buyable: true,
+      price: { credit_price: 1, list_price: { base: 28.3799991607666, currency_code: "USD" } },
+      plans: [{ plan_name: "US Minerva", start_date: "2020-07-02T00:00:00Z", end_date: "2099-12-31T00:00:00Z" }],
+    } };
+    return { ok: true, status: 200, json: async () => body };
+  };
+  try {
+    const res = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?offer=B06WLMWF2S"), res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.json, { asin: "B06WLMWF2S", offer: { price: { amount: 28.38, currency: "USD" }, credit: true, included: ["audible_plus"] } });
+    assert.match(urls[0], /\/catalog\/products\/B06WLMWF2S\?response_groups=price,product_plans/);
+
+    const bad = fakeRes();
+    await handleMetadataRequest(fakeReq("/api/metadata?offer=../../x"), bad);
+    assert.equal(bad.statusCode, 400);
+    assert.equal(urls.length, 1); // nothing was asked upstream
+  } finally { globalThis.fetch = realFetch; }
+});

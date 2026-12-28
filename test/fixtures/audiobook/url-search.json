@@ -1,6 +1,6 @@
 [
   {
-    "url": "https://api.audible.com/1.0/catalog/products?keywords=dune%20frank%20herbert&num_results=8&products_sort_by=Relevance&response_groups=contributors,media,product_attrs,series,category_ladders,rating",
+    "url": "https://api.audible.com/1.0/catalog/products?keywords=dune%20frank%20herbert&num_results=8&products_sort_by=Relevance&response_groups=contributors,media,product_attrs,series,category_ladders,rating,price,product_plans",
     "headers": {
       "User-Agent": "Mozilla/5.0 (AudiobookLibrary/2.0)"
     }

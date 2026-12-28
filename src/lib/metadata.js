@@ -22,6 +22,14 @@ export async function libbyAvailability(libraryKey, title, author, kind = "audio
   return r.json();
 }
 
+// The store's price and plans for one title, by ASIN: { asin, offer }
+// (api/_lib/metadata-core.js productOffer). Audiobooks only.
+export async function storeOffer(asin) {
+  const r = await fetch(`/api/metadata?offer=${encodeURIComponent(asin)}`);
+  if (!r.ok) throw new Error("Offer lookup failed");
+  return r.json();
+}
+
 // The same check at every card, answered with the best of them: on the shelf
 // anywhere wins, then the shortest wait (src/lib/libbyCards.js). Resolves to
 // { card, avail, answers }; rejects only when no library answered.

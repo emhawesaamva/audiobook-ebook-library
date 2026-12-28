@@ -15,6 +15,8 @@ import { flattenBooks, libbySearchUrl, sameTitle } from "../lib/bookUtils.js";
 import { fieldWithRole } from "../kinds/fields.js";
 import Discover from "./Discover.jsx";
 import SearchProgress from "./SearchProgress.jsx";
+import { BestWayLine } from "./BestWay.jsx";
+import { bestWay } from "../lib/bestWay.js";
 import { thinkingLines, waitingCovers, expectedMs, lastMs, rememberMs, CATALOGUE_NAMES } from "../lib/searchProgress.js";
 import { suggestedHoldWeeks } from "../lib/libbyStatus.js";
 import { BookOpen, Plus, Check, ThumbsDown } from "lucide-react";
@@ -99,7 +101,7 @@ const REJECT_REASONS = ["Not my kind of book", "Too long", "Don't like the narra
 // both are best-effort and never hold up the screen.
 // searches: this library's saved searches, newest first; onSaveSearch /
 // onDeleteSearch keep them. Best-effort, like the event log.
-export default function Recommend({ books, profileName, ageGroup, model, effort, libbyKey, cards = [], affiliateTag, rejected = [], searches = [], onSaveSearch, onDeleteSearch, onLibbyKeyChange, onAdd, onReject, onRejectReason, onLogPicks, onPickOutcome, onLibbyHold, onRate, onToast }) {
+export default function Recommend({ books, profileName, ageGroup, model, effort, libbyKey, cards = [], subs = {}, affiliateTag, rejected = [], searches = [], onSaveSearch, onDeleteSearch, onLibbyKeyChange, onAdd, onReject, onRejectReason, onLogPicks, onPickOutcome, onLibbyHold, onRate, onToast }) {
   const brand = useBrand();
   const { t, config } = useKind();
   const [q, setQ] = useState("");
@@ -507,6 +509,13 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
           ? (c.series.position ? `Book ${c.series.position} of ${c.series.title}` : c.series.title)
           : null;
         const state = added[r.title];
+        // Held back until the library has answered (when there is one to
+        // ask), so the advice doesn't change a moment after it appears.
+        const advice = libbyKey && !libbyStatus[r.title] ? null : bestWay({
+          library: libbyKey ? libbyStatus[r.title] : null,
+          offer: c.offer ?? null, subs, several: cards.length > 1,
+          storeName: config.kind === "ebook" ? "Kindle" : "Audible",
+        });
         return (
         <div key={r.title} data-pick className="rounded-xl border border-zinc-300/90 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
           <div className="flex gap-3">
@@ -564,6 +573,7 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
               )}
             </div>
           </div>
+          <BestWayLine advice={state ? null : advice} className="mt-2" />
           <p className="mt-3 text-sm text-zinc-700 dark:text-zinc-200">{r.why}</p>
           {r.instead_of && (
             <p data-pick-start-here className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
