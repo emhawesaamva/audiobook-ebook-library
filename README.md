@@ -148,8 +148,17 @@ The app can hand your library to Claude — or any [MCP](https://modelcontextpro
 client — so you can just ask "what should I listen to next?" and get answers
 grounded in what you've actually loved.
 
-Ten minutes, once. You need an audiolib.io account and the Claude desktop app
-(or claude.ai).
+You need an audiolib.io account and the Claude desktop app (or claude.ai).
+
+1. In Claude: **Settings → Connectors → Add ▾ → Add custom connector**, with
+   the URL `https://audiolib.io/api/mcp`.
+2. Press **Connect**. Sign in to AudioLib, choose the library it may use, and
+   say yes. Claude should then list its tools.
+
+To disconnect it, revoke it in AudioLib's Settings, under **Connect an AI
+assistant**. How the sign-in works: `docs/DESIGN-mcp-server.md`.
+
+The steps below are for an assistant that can't sign in and needs a token.
 
 ### 1. Create a token in AudioLib
 
@@ -180,33 +189,16 @@ In Claude: **Settings → Connectors → Add ▾ → Add custom connector**.
 
 Press **Continue**.
 
-### 3. Set the authentication (the one confusing bit)
+### 3. Send the token
 
-You'll land on a screen with three **Authentication** options, and Claude will
-have pre-selected **"Always required"** with a *Detected* badge next to it.
-
-**Change it to "None".** That is not as alarming as it sounds. "Always required"
-means OAuth — signing in through a login page — which this server doesn't use.
-It uses an API key instead, and "None" is the option that lets you supply one.
-Claude guesses OAuth because the server refuses unauthenticated requests, which
-is exactly what it should do; it just guesses the wrong *kind* of auth.
-
-An orange warning appears saying anyone with the URL could use the connector.
-That stops being true the moment you do the next bit.
-
-Under **Request headers**, add one:
+Set **Authentication** to **None**, then under **Request headers** add one:
 
 | Header | Value |
 |---|---|
 | `authorization` | `Bearer alib_kzs6Jk62...` |
 
-Include the word `Bearer` and a space before your token — the value is sent
-exactly as typed. Tick **Required**, then save.
-
-If it worked, the connector shows **Disconnect** and a **Tool permissions** list
-of 20 tools. That list is worth a look: you can set any tool to always allow,
-ask first, or never. If you'd rather nothing was ever written without your say-so,
-set **Add books**, **Update books** and **Delete book** to ask.
+Include the word `Bearer` and a space before your token. Tick **Required**, then
+save.
 
 ### Using Claude Code instead
 

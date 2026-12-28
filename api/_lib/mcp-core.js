@@ -22,6 +22,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { makeScope, McpScopeError, pgMessage, userAgent } from "./mcp-scope.js";
 import { mcpSurface } from "./mcp-tools.js";
+import { brandFromHost, resourceMetadataUrl } from "./oauth-core.js";
 import { brandConfig, brandForKind } from "../../src/brand/index.js";
 import { kindConfig } from "../../src/kinds/index.js";
 
@@ -33,10 +34,7 @@ import { kindConfig } from "../../src/kinds/index.js";
 // host (R7-01): storylib.io is StoryLib, anything else AudioLib.
 export const SERVER_INFO = brandConfig("audiolib").mcp;
 
-export function brandFromHost(host) {
-  const h = String(host ?? "").toLowerCase().split(":")[0].replace(/^www\./, "");
-  return brandConfig(h === "storylib.io" ? "storylib" : "audiolib");
-}
+export { brandFromHost };
 const domainOf = (brand) => new URL(brand.mcp.websiteUrl).host;
 
 // alib_ + 43 base64url chars = 32 random bytes.
@@ -245,23 +243,17 @@ function setCors(res) {
   res.setHeader("Access-Control-Max-Age", "86400");
 }
 
-// RFC 7235 requires a 401 to say HOW to authenticate, and this endpoint said
-// nothing at all. That is not just pedantry: an MCP client with no challenge to
-// read has to guess the scheme, and Claude's connector guessed OAuth — it
-// showed "Always required (Detected)", attempted a discovery flow on the first
-// Connect, failed, and only used the configured Authorization header on the
-// retry. Hence having to press Connect twice.
-//
-// A plain Bearer challenge with NO resource_metadata parameter is the signal
-// for "send me a token"; resource_metadata is what would send a client off to
-// do OAuth discovery instead, and there is nothing there to discover.
+// RFC 7235 requires a 401 to say HOW to authenticate. resource_metadata sends a
+// client to the sign-in (oauth-core.js), which is how Claude connects with only
+// the address. A client set up with a pasted token sends it on the first
+// request, so it never sees this.
 function setAuthChallenge(res, { invalid, brand = brandConfig("audiolib"), description } = {}) {
   const realm = domainOf(brand);
   res.setHeader(
     "WWW-Authenticate",
     invalid
-      ? `Bearer realm="${realm}", error="invalid_token", error_description="${description ?? "The access token is invalid, revoked, or expired. Create a new one in Settings."}"`
-      : `Bearer realm="${realm}"`
+      ? `Bearer realm="${realm}", resource_metadata="${resourceMetadataUrl(brand)}", error="invalid_token", error_description="${description ?? "The access token is invalid, revoked, or expired. Create a new one in Settings."}"`
+      : `Bearer realm="${realm}", resource_metadata="${resourceMetadataUrl(brand)}", scope="library"`
   );
 }
 

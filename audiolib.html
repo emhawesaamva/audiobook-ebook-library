@@ -31,7 +31,8 @@
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
 
-      gtag('config', 'G-W3JSW9P0NV');
+      // Not on the connector's sign-in page: its address holds the request.
+      if (location.pathname.indexOf('/oauth/') !== 0) gtag('config', 'G-W3JSW9P0NV');
     </script>
 
     <meta charset="UTF-8" />

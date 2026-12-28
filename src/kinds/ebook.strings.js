@@ -17,7 +17,7 @@ export default {
   "holdModal.addedAs": " It’ll be added to your library as <strong>Want to Read</strong>.",
   "libby.absent": "Kindle only",
   "admin.affiliateHelp": "When set, all Amazon links in both apps (Kindle in StoryLib, Audible in AudioLib) include your tag for commission tracking. This setting is shared by StoryLib and AudioLib. Amazon's required disclosure is shown to users automatically.",
-  "mcpTokens.intro": "Use <code>{url}</code> and create a token to let Claude or another AI or LLM work with your own library. Track books and get recommendations from your own taste. Ask it “what should I read next?” and it answers from what you've actually loved. A token reaches <strong>only this library</strong>, never your others, and you can revoke it any time.",
+  "mcpTokens.intro": "Add <code>{url}</code> as a connector in Claude, or another AI or LLM, and sign in to let it work with your own library. Track books and get recommendations from your own taste. Ask it “what should I read next?” and it answers from what you've actually loved. Each connection reaches <strong>only one library</strong>, never your others, and you can revoke it any time.",
   "wizard.namePlaceholder": "e.g. Sam's Ebooks",
   "wizard.importIntro": "Bring your books over from Goodreads, StoryGraph, or Libby — any other book CSV works too, and you can skip for now and let the AI librarian add a couple of popular titles to get you started.",
   "import.enrichLabel": "Enrich imports with covers, page counts & series (slower)",

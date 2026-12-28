@@ -71,6 +71,17 @@ function devApi(env) {
           secretKey: env.SUPABASE_SECRET_KEY,
         });
       });
+      // The connector's sign-in; vercel.json maps the same addresses.
+      const oauth = (step) => async (req, res) => {
+        const { handleOauth } = await server.ssrLoadModule("/api/_lib/oauth-core.js");
+        await handleOauth(req, res, step ?? req.url.split("?")[0].slice(1), {
+          supabaseUrl: env.SUPABASE_URL || env.VITE_SUPABASE_URL,
+          secretKey: env.SUPABASE_SECRET_KEY,
+        });
+      };
+      server.middlewares.use("/api/oauth", oauth());
+      server.middlewares.use("/.well-known/oauth-protected-resource", oauth("protected-resource"));
+      server.middlewares.use("/.well-known/oauth-authorization-server", oauth("authorization-server"));
       // MCP endpoint. Same handler Vercel runs; needs the service key, which is
       // why it reads from env here rather than the publishable key the SPA uses.
       server.middlewares.use("/api/mcp", async (req, res) => {

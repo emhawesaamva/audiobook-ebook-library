@@ -913,6 +913,74 @@ try {
     await page.waitForTimeout(300);
   });
 
+  // ---------- connecting an assistant by signing in ----------
+  await step("connector-sign-in", async () => {
+    const api = async (path, body, headers = {}) => {
+      const r = await fetch(`${BASE}${path}`, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", ...headers }, body });
+      return { status: r.status, challenge: r.headers.get("www-authenticate"), data: await r.json().catch(() => null) };
+    };
+    // As a client does it: refused, told where to look, introduces itself.
+    const refused = await api("/api/mcp", "{}");
+    if (refused.status !== 401 || !/resource_metadata=/.test(refused.challenge)) throw new Error(`no way to sign in: ${refused.challenge}`);
+    const meta = (await api("/.well-known/oauth-authorization-server")).data;
+    if (!meta?.registration_endpoint) throw new Error("no server metadata");
+    const redirect_uri = "http://localhost:9/callback";
+    const client = (await api("/api/oauth/register", JSON.stringify({ client_name: "E2E Assistant", redirect_uris: [redirect_uri] }), { "Content-Type": "application/json" })).data;
+    const { createHash } = await import("node:crypto");
+    const code_verifier = "v".repeat(43);
+    const query = new URLSearchParams({
+      response_type: "code", client_id: client.client_id, redirect_uri, state: "s1", resource: "",
+      code_challenge: createHash("sha256").update(code_verifier).digest("base64url"), code_challenge_method: "S256",
+    });
+    let landed = null;
+    await page.route("http://localhost:9/**", (route) => { landed = new URL(route.request().url()); return route.fulfill({ status: 200, contentType: "text/html", body: "<p>back</p>" }); });
+    const open = async () => {
+      landed = null;
+      await page.goto(`${BASE}/oauth/authorize?${query}`, { waitUntil: "domcontentloaded" });
+      await page.getByText("Connect E2E Assistant to").waitFor({ state: "visible" });
+    };
+    const until = async () => { for (let i = 0; i < 40 && !landed; i++) await page.waitForTimeout(100); if (!landed) throw new Error("never sent back"); return landed.searchParams; };
+
+    await open();
+    if ((await page.locator("[data-connect-host]").textContent()) !== "localhost:9") throw new Error("the page doesn't say where it leads");
+    await page.getByRole("button", { name: "Cancel" }).click();
+    if ((await until()).get("error") !== "access_denied") throw new Error("cancel was not passed on");
+
+    await open();
+    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    const back = await until();
+    if (back.get("state") !== "s1") throw new Error("state was lost");
+    const swap = (extra) => api("/api/oauth/token", new URLSearchParams({ client_id: client.client_id, ...extra }));
+    const grant = { grant_type: "authorization_code", code: back.get("code"), redirect_uri, code_verifier };
+    const first = await swap(grant);
+    if (first.status !== 200) throw new Error(`no token: ${JSON.stringify(first.data)}`);
+    if ((await swap(grant)).data?.error !== "invalid_grant") throw new Error("a code worked twice");
+    const next = await swap({ grant_type: "refresh_token", refresh_token: first.data.refresh_token });
+    if (next.status !== 200) throw new Error(`no renewal: ${JSON.stringify(next.data)}`);
+
+    // The dev server answers as AudioLib, so only its token works there.
+    const list = (token) => api("/api/mcp", JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }), { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: `Bearer ${token}` });
+    if (KIND.kind === "audiobook") {
+      const tools = await list(next.data.access_token);
+      if (!tools.data?.result?.tools?.length) throw new Error(`the token doesn't work: ${tools.status}`);
+    }
+    if ((await list(first.data.access_token)).status !== 401) throw new Error("the renewed token still works");
+
+    // Settings lists it, and revoking it ends the renewals too.
+    await page.unroute("http://localhost:9/**");
+    // Where the suite signed in, which sign-out returns to.
+    await page.goto(`${BASE}/signin`, { waitUntil: "domcontentloaded" });
+    await addBtn().waitFor({ state: "visible" });
+    await openSettings();
+    await page.getByText("E2E Assistant").waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "Revoke" }).first().click();
+    await page.getByRole("button", { name: "REVOKE", exact: true }).click();
+    await page.getByText("E2E Assistant").waitFor({ state: "detached" });
+    if ((await swap({ grant_type: "refresh_token", refresh_token: next.data.refresh_token })).data?.error !== "invalid_grant") throw new Error("a revoked connection renewed itself");
+    await page.locator('button[aria-label="Close"]').first().click().catch(() => {});
+    await page.waitForTimeout(300);
+  });
+
   // ---------- MCP access tokens ----------
   await step("mcp-token-create-and-revoke", async () => {
     await openSettings();
