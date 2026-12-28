@@ -130,6 +130,12 @@ check("book_reads insert", read.status === 201);
 const snap = await a.rest("library_snapshots", { method: "POST", body: { profile_id: profileId, data: [] } });
 check("snapshot insert", snap.status === 201);
 
+// 9b. a new account starts with both kinds of email on
+{
+  const fresh = (await b.rest(`user_settings?account_id=eq.${b.userId}&select=settings`)).data?.[0]?.settings;
+  check("a new account has both emails on", fresh?.alerts === true && fresh?.new_books === true, JSON.stringify(fresh));
+}
+
 // 10. user_settings upsert
 const us = await a.rest("user_settings", {
   method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" },
@@ -148,7 +154,8 @@ check("settings merge: a later save doesn't turn alerts back on",
   staleSave.status < 300 && merged?.settings?.alerts === false && merged?.settings?.view === "list" && merged?.theme === "light",
   JSON.stringify(merged));
 await merge(b, b.userId, { view: "covers" });
-check("settings merge: creates the row when there is none", (await settingsOf(b))?.settings?.view === "covers");
+const bs = (await settingsOf(b))?.settings;
+check("settings merge: keeps what a new account starts with", bs?.view === "covers" && bs?.new_books === true, JSON.stringify(bs));
 const crossMerge = await merge(b, a.userId, { alerts: true });
 check("settings merge: B cannot write A's settings", crossMerge.status >= 400 && (await settingsOf(a))?.settings?.alerts === false, `status ${crossMerge.status}`);
 check("settings merge: a patch that isn't an object is refused", (await merge(a, a.userId, [1])).status === 400);
