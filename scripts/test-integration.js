@@ -277,6 +277,22 @@ check("the connector is told what the library turned down",
   const kept = await alertsDb.sent([bookId]);
   check("alerts: forgetting is per kind, and says when each was sent", kept.length === 1 && kept[0].kind === "wait_drop" && !!kept[0].sent_at, JSON.stringify(kept));
   await alertsDb.forget(bookId, ["wait_drop"]);
+
+  // New books: told once a library, by title and author.
+  const news = { profile_id: profileId, book_key: "a new book, vol 1|some writer" };
+  check("new books: a record is claimed once", (await alertsDb.claimNew([news])).length === 1 && (await alertsDb.claimNew([news])).length === 0);
+  await alertsDb.releaseNew([news]);
+  check("new books: a released record can be claimed again", (await alertsDb.claimNew([news])).length === 1);
+  await alertsDb.releaseNew([news]);
+  const seen = await a.rest("new_book_alerts?select=book_key");
+  check("new books: the table is the server's alone", seen.status >= 400, `status ${seen.status}`);
+  const shelf = await alertsDb.library(profileId);
+  check("new books: the run reads the shelf, turned-down picks and blocked narrators",
+    shelf.rows.some((r) => r.id === bookId) && shelf.rejected.includes("Bad Book") && shelf.blockedNarrators.includes("Some Narrator"), JSON.stringify(shelf).slice(0, 300));
+  await a.rest("rpc/merge_user_settings", { method: "POST", body: { p_account: a.userId, p_patch: { new_books: true } } });
+  check("new books: opting in to them alone is enough to be looked at", (await alertsDb.optedIn()).some((r) => r.account_id === a.userId));
+  await alertsDb.setAlerts(a.userId, false);
+  check("new books: the email's off link turns them off too", !(await alertsDb.optedIn()).some((r) => r.account_id === a.userId));
 }
 
 const crossRead = await tool("get_book", { book_id: book2Id });

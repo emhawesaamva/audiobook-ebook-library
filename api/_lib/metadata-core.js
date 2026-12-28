@@ -559,6 +559,58 @@ export async function browseEbooks(by, name, limit = 20) {
   return { source: "google_books", results: onePerWork(results).slice(0, limit) };
 }
 
+// ---- an author's new books --------------------------------------------------
+//
+// Released in the last NEW_DAYS days, English, newest first. A listing by
+// release date is mostly not new books: podcasts, fresh recordings of old
+// ones, box sets, anthologies with one story by the author, other people with
+// a similar name. So a release counts only when the author is credited under
+// exactly that name, among at most three; it is a book of two hours or more;
+// and no edition of it came out more than OLD_DAYS days earlier.
+//
+// For ebooks Audible still says what is new (Google Books dates editions, not
+// books), and Google must then have the ebook, from that year.
+export const NEW_DAYS = 14;
+const OLD_DAYS = 60;
+const NOT_NEW = /dramati[sz]ed|box(ed)? set|collection|omnibus|adapted for modern|abridged/i;
+const DAY = 86400000;
+export async function newReleases(author, kind = "audiobook", now = Date.now()) {
+  const day = (offset) => new Date(now - offset * DAY).toISOString().slice(0, 10);
+  const named = (p) => (p.authors ?? []).some((a) => nameKey(a.name) === nameKey(author));
+  const data = await jget(
+    `${AUDIBLE}?author=${encodeURIComponent(author)}&num_results=50&products_sort_by=-ReleaseDate&response_groups=${RESPONSE_GROUPS}`
+  );
+  const fresh = (data.products ?? []).filter((p) => p.title && p.release_date
+    && p.release_date <= day(0) && p.release_date >= day(NEW_DAYS)
+    && (!p.language || p.language === "english")
+    && (!p.content_type || p.content_type === "Product")
+    && named(p) && p.authors.length <= 3
+    && !(p.runtime_length_min < 120)
+    && !NOT_NEW.test(`${p.title} ${p.subtitle ?? ""}`));
+  const found = [];
+  const seen = new Set();
+  for (const p of fresh) {
+    if (seen.has(fullKey(p.title))) continue;
+    seen.add(fullKey(p.title));
+    const r = normalizeProduct(p);
+    // product_desc: without it the reply has no titles.
+    const others = await jget(
+      `${AUDIBLE}?title=${encodeURIComponent(cleanAudibleTitle(p.title))}&author=${encodeURIComponent(author)}&num_results=50&response_groups=contributors,product_attrs,product_desc`
+    );
+    const older = (others.products ?? []).some((o) => o.title && o.release_date && o.release_date < day(NEW_DAYS + OLD_DAYS)
+      && named(o) && o.asin !== p.asin && `${fullKey(o.title)} `.startsWith(`${fullKey(p.title)} `));
+    if (older) continue;
+    if (kind !== "ebook") { found.push({ ...r, release_date: p.release_date }); continue; }
+    const since = Number(p.release_date.slice(0, 4)) - (p.release_date.slice(5, 7) === "01" ? 1 : 0);
+    const { results } = await searchEbooks(null, 10, { title: cleanAudibleTitle(p.title), author });
+    const e = results.find((x) => sameWork(p.title, author, x) && x.year >= since);
+    if (e) found.push({ ...e, series: r.series, audience: r.audience, release_date: p.release_date });
+  }
+  return found;
+}
+// The whole title, unlike workKey: "Saga: One" and "Saga: Two" differ.
+const fullKey = (t) => fold(cleanAudibleTitle(t)).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
 // All volumes of a series, deduped per position (prefer english + longest
 // runtime, which skips abridged editions and dramatizations of partial books).
 export async function seriesVolumes(seriesAsin) {

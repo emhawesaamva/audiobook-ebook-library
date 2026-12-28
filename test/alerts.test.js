@@ -75,7 +75,7 @@ test("one email lists what is newly available, and each book is recorded as told
     shelf: { "kcls:Book a": SHELF, "kcls:Book h": SHELF },
   });
   const out = await runAlerts(w.deps);
-  assert.deepEqual(out, { accounts: 1, checked: 3, emails: 1, alerts: 2, failed: 0 });
+  assert.deepEqual(out, { accounts: 1, checked: 3, emails: 1, alerts: 2, new_books: 0, failed: 0 });
   const [mail] = w.log.mails;
   assert.equal(mail.to, "reader@example.com");
   assert.equal(mail.from, SITES.audiobook.from);
@@ -281,15 +281,15 @@ test("the database and mail adapters ask for what they should, and nothing carri
   };
   const db = supabaseDb("https://x.supabase.co", "service-key", fetchImpl);
   await db.optedIn();
-  assert.match(seen[0].url, /user_settings\?select=account_id,settings&settings->>alerts=eq\.true/);
+  assert.match(seen[0].url, /user_settings\?select=account_id,settings&or=\(settings->>alerts\.eq\.true,settings->>new_books\.eq\.true\)/);
   await db.books(["p1"], 60);
   assert.match(seen[1].url, /is_series=is\.false&status=in\.\(wanttoread,recommended\)/);
   await db.setAlerts(ACCOUNT, false);
   const off = seen.at(-1);
   assert.match(off.url, /\/rpc\/merge_user_settings$/);
   assert.equal(off.init.method, "POST");
-  // Only alerts is sent; the database keeps the other settings.
-  assert.deepEqual(JSON.parse(off.init.body), { p_account: ACCOUNT, p_patch: { alerts: false } });
+  // Only the alert settings are sent; the database keeps the others.
+  assert.deepEqual(JSON.parse(off.init.body), { p_account: ACCOUNT, p_patch: { alerts: false, new_books: false } });
   await db.claim([{ book_id: "b1", kind: "available" }]);
   assert.equal(seen.at(-1).init.headers.Prefer, "return=representation,resolution=ignore-duplicates");
   await db.release([{ book_id: "b1", kind: "available" }, { book_id: "b2", kind: "available" }]);

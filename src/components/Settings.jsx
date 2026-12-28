@@ -29,7 +29,7 @@ export default function Settings({
   profile, profiles, books, session, cards = [],
   audibleSubscriber = false, onAudibleSubscriberChange,
   subs = {}, onSubsChange,
-  alerts = false, onAlertsChange,
+  alerts = false, onAlertsChange, newBooks = false, onNewBooksChange,
   autoRecommend = true, onAutoRecommendChange,
   blockedNarrators = [], onUnblockNarrator,
   onSelectProfile, onRenameProfile, onAgeGroupChange, onDeleteProfile, onImportBooks, onUpdateBooks,
@@ -353,6 +353,20 @@ export default function Settings({
           {cards.length
             ? `Your libraries are checked once a day for the books you want and the ones you have on hold, and anything new is sent to ${session?.user?.email ?? "your sign-in address"}. Each book is mentioned once. Every email has a link that turns this off.`
             : "Save a library card above to use this."}
+        </p>
+
+        {/* New books: no library card needed; the catalogue is what's asked. */}
+        <label data-new-books-setting className="mt-4 flex w-fit cursor-pointer items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
+          <input
+            type="checkbox" checked={!!newBooks}
+            onChange={(e) => onNewBooksChange?.(e.target.checked)}
+            className="accent-accent-500"
+          />
+          Email me about new books from authors and series I like
+        </label>
+        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+          That's authors of books you loved or rated 4 stars or more, and series you've started. You hear once, when the
+          book is out. The link in any email turns off both kinds.
         </p>
 
         <label className="mt-4 flex w-fit cursor-pointer items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">

@@ -1456,6 +1456,8 @@ export default function App({ session, onSignOut }) {
           onSubsChange={savePrefs}
           alerts={prefs.alerts === true}
           onAlertsChange={(v) => savePrefs({ alerts: v })}
+          newBooks={prefs.new_books === true}
+          onNewBooksChange={(v) => savePrefs({ new_books: v })}
           autoRecommend={prefs.auto_recommend !== false}
           onAutoRecommendChange={(v) => savePrefs({ auto_recommend: v })}
           blockedNarrators={blockedNarrators}

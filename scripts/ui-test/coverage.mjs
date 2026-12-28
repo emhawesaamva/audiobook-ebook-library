@@ -803,6 +803,23 @@ try {
     await page.waitForTimeout(300);
   });
 
+  // Needs no library card, and must be there after a reload.
+  await step("new-book-alerts-setting-saves", async () => {
+    await openSettings();
+    const box = () => page.locator("[data-new-books-setting] input");
+    if (await box().isChecked()) throw new Error("new-book emails are on before anyone chose them");
+    await box().check();
+    await page.waitForTimeout(800);
+    await page.reload();
+    await addBtn().waitFor({ state: "visible" });
+    await openSettings();
+    if (!(await box().isChecked())) throw new Error("the choice was not saved");
+    await box().uncheck();
+    await page.waitForTimeout(500);
+    await page.locator('button[aria-label="Close"]').first().click().catch(() => {});
+    await page.waitForTimeout(300);
+  });
+
   await step("paste-import-stubbed", async () => {
     await openSettings();
     await page.getByRole("button", { name: /Paste a list/ }).click();
