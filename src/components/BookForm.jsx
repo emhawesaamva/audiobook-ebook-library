@@ -5,7 +5,8 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Dialog, Stars, Cover, Spinner, btnPrimary, btnSecondary, inputCls, selectCls, selectArrowStyle, labelCls } from "./shared.jsx";
 import { searchBooks, seriesVolumes, resultToBook } from "../lib/metadata.js";
-import { genreGroups, statusLabels } from "../lib/bookUtils.js";
+import { genreGroups, statusLabels, sameTitle } from "../lib/bookUtils.js";
+import { authorsAgree } from "../lib/recommend.js";
 import { Heart } from "lucide-react";
 import { useKind } from "../kinds/KindContext.jsx";
 import { emptyForm, fieldWithRole, fieldLabels } from "../kinds/fields.js";
@@ -79,8 +80,22 @@ function TagInput({ value, onChange, suggestions = [] }) {
   );
 }
 
+// The row already on the shelf that a new book would repeat, or null. The same
+// catalogue id settles it; otherwise the titles must match and the authors
+// must not disagree, so "Run" by two different writers is not flagged.
+// owned: every book row of the library, volumes included.
+export function duplicateOf(candidate, owned = []) {
+  const title = (candidate?.title ?? "").trim();
+  if (!title) return null;
+  return owned.find((b) =>
+    ["asin", "google_id", "isbn"].some((k) => !!candidate[k] && b[k] === candidate[k]) ||
+    (sameTitle(b.title, title) && authorsAgree(b.author, candidate.author))) ?? null;
+}
+
+// heading: replaces the dialog's title (the drawer's Finished button opens the
+// form to ask for a rating). owned: every book row, for the duplicate notice.
 export default function BookForm({
-  book, isSub = false, seriesList = [], recommenders = [], allTags = [], onSave, onSaveSeries, onClose, onToast,
+  book, isSub = false, heading = null, owned = [], seriesList = [], recommenders = [], allTags = [], onSave, onSaveSeries, onClose, onToast,
 }) {
   const { t, config } = useKind();
   const secondary = fieldWithRole(config, "secondaryCreator");
@@ -197,11 +212,16 @@ export default function BookForm({
     setSaving(false);
   };
 
+  // A new book that is already here. Said, not enforced: a second copy is
+  // sometimes meant (another edition, a re-read kept apart).
+  const statusName = statusLabels(t);
+  const duplicate = isNew && !f.is_series && !seriesPanel ? duplicateOf(f, owned) : null;
+
   const showRating = f.status === "read" && !f.is_series;
   const showDnf = f.status === "dnf";
 
   return (
-    <Dialog title={isNew ? (f.is_series ? "New Series" : "Add Book") : `Edit ${f.is_series ? "Series" : "Book"}`} onClose={onClose} wide={!!seriesPanel}>
+    <Dialog title={heading ?? (isNew ? (f.is_series ? "New Series" : "Add Book") : `Edit ${f.is_series ? "Series" : "Book"}`)} onClose={onClose} wide={!!seriesPanel}>
       {/* ---- metadata search (new standalone books only) ---- */}
       {isNew && !seriesPanel && !f.is_series && (
         <div className="relative mb-4">
@@ -234,6 +254,9 @@ export default function BookForm({
                       {r.title}
                       {r.public_rating && (
                         <span className="ml-1.5 text-xs font-semibold text-accent-600">★ {r.public_rating.average}</span>
+                      )}
+                      {duplicateOf(r, owned) && (
+                        <span data-in-library className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:bg-amber-950 dark:text-amber-400">In your library</span>
                       )}
                     </span>
                     <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">
@@ -302,6 +325,9 @@ export default function BookForm({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">
                     {v.position != null && <span className="mr-1.5 text-xs text-zinc-500 dark:text-zinc-400">#{v.position}</span>}{v.title}
+                    {duplicateOf(v, owned) && (
+                      <span data-in-library className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:bg-amber-950 dark:text-amber-400">In your library</span>
+                    )}
                   </span>
                   <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">
                     {secondary && v[secondary.key] ? `${v[secondary.key]}` : ""}{config.effort.rough(v) ? ` · ${config.effort.rough(v)}` : ""}
@@ -338,6 +364,14 @@ export default function BookForm({
               </Field>
             </div>
           </div>
+
+          {duplicate && (
+            <p data-duplicate-note role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+              Already in your library: <span className="font-semibold">{duplicate.title}</span>
+              {duplicate.author ? ` by ${duplicate.author}` : ""}
+              {statusName[duplicate.status] ? ` (${statusName[duplicate.status]})` : ""}. Adding it makes a second copy.
+            </p>
+          )}
 
           <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
             <Field label="Genre">

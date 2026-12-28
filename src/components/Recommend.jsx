@@ -95,7 +95,7 @@ const REJECT_REASONS = ["Not my kind of book", "Too long", "Don't like the narra
 // both are best-effort and never hold up the screen.
 // searches: this library's saved searches, newest first; onSaveSearch /
 // onDeleteSearch keep them. Best-effort, like the event log.
-export default function Recommend({ books, profileName, ageGroup, model, libbyKey, affiliateTag, rejected = [], searches = [], onSaveSearch, onDeleteSearch, onLibbyKeyChange, onAdd, onReject, onRejectReason, onLogPicks, onPickOutcome, onLibbyHold, onToast }) {
+export default function Recommend({ books, profileName, ageGroup, model, libbyKey, affiliateTag, rejected = [], searches = [], onSaveSearch, onDeleteSearch, onLibbyKeyChange, onAdd, onReject, onRejectReason, onLogPicks, onPickOutcome, onLibbyHold, onRate, onToast }) {
   const brand = useBrand();
   const { t, config } = useKind();
   const [q, setQ] = useState("");
@@ -108,6 +108,8 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
   // See SearchProgress.jsx.
   const [progress, setProgress] = useState(null);
   const [added, setAdded] = useState({});
+  // Picks added as finished: title -> { id, rating }, for rating them here.
+  const [finished, setFinished] = useState({});
   const [libbyStatus, setLibbyStatus] = useState({});
   const [libbySetup, setLibbySetup] = useState(null); // book whose badge was clicked
   const [loadingMore, setLoadingMore] = useState(false);
@@ -356,11 +358,23 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
         title: enriched.title || r.title, // prefer canonical metadata title
       });
       setAdded((a) => ({ ...a, [r.title]: status }));
+      if (status === "read" && row?.id) setFinished((m) => ({ ...m, [r.title]: { id: row.id, rating: null } }));
       outcome(r, status === "read" ? "finished" : "added", row?.id ?? null);
     } catch (e) {
       setAdded((a) => ({ ...a, [r.title]: false }));
       onToast?.({ text: `Add failed: ${e.message}`, isError: true });
     }
+  };
+
+  // Stars for a pick just added as finished.
+  const rate = (r, rating) => {
+    const row = finished[r.title];
+    if (!row || !onRate) return;
+    setFinished((m) => ({ ...m, [r.title]: { ...row, rating } }));
+    Promise.resolve(onRate(row.id, rating)).catch((e) => {
+      setFinished((m) => ({ ...m, [r.title]: row }));
+      onToast?.({ text: `Rating not saved: ${e.message}`, isError: true });
+    });
   };
 
   // "Not for me": off the screen now, and never suggested again.
@@ -554,7 +568,15 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
               )}
             </div>
             {state === "wanttoread" || state === "read" ? (
-              <span className="text-sm font-semibold text-emerald-600">✓ {state === "read" ? "Added as finished" : "Added"}</span>
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-emerald-600">
+                ✓ {state === "read" ? "Added as finished" : "Added"}
+                {state === "read" && finished[r.title] && onRate && (
+                  <span data-pick-rate className="flex items-center gap-1.5 font-normal text-zinc-600 dark:text-zinc-300">
+                    {finished[r.title].rating ? "Your rating" : "Rate it"}
+                    <Stars rating={finished[r.title].rating} onChange={(v) => rate(r, v)} size="text-xl" />
+                  </span>
+                )}
+              </span>
             ) : state === "adding" ? (
               <Spinner className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
             ) : (

@@ -5,7 +5,7 @@ import * as dbModule from "./lib/db.js";
 import { fetchRecommendations, autoRecommendQuery, PROMPT_VERSION, DEFAULT_MODEL, AUTO_MAX_TOKENS } from "./lib/ai.js";
 import { verifyPicks, startAtBookOne, makeExcluder } from "./lib/recommend.js";
 import { searchBooks as metaSearch, seriesVolumes, resultToBook, libbyAvailability } from "./lib/metadata.js";
-import { getStatus, calcSeriesRating, flattenBooks, sameTitle, hasHold, today, withStatusEffects, libraryCounts } from "./lib/bookUtils.js";
+import { getStatus, calcSeriesRating, flattenBooks, sameTitle, hasHold, today, withStatusEffects, libraryCounts, statusLabels } from "./lib/bookUtils.js";
 import { booksNeedingLibbyCheck, toLibbyState } from "./lib/libbyStatus.js";
 import { BookCardGrid, BookCoverTile, BookListRow } from "./components/BookCard.jsx";
 import BookForm from "./components/BookForm.jsx";
@@ -103,6 +103,9 @@ const FILTERS = [
   ["crowd", null], // "Crowd 4.5+": the kind's crowd filter threshold, filled in at render
 ];
 
+// The rating filter's "Not rated" choice: finished books with no stars yet.
+const NOT_RATED = -1;
+
 const SORTS = [
   ["status", "Status"], ["rating", "Rating"], ["crowd", "Crowd rating"],
   ["recent", "Recently added"], ["title", "Title A–Z"], ["author", "Author A–Z"],
@@ -173,6 +176,9 @@ export default function App({ session, onSignOut }) {
   const [audiblePromo, setAudiblePromo] = useState(null); // book | null
   const maybePromoteAudible = (book) => {
     if (!book || prefs[config.prefs.storeSubscriber]) return;
+    // The offer is for a book they don't have yet. One added as finished,
+    // abandoned or in progress is one they have already got hold of.
+    if (["read", "reading", "dnf"].includes(book.status)) return;
     if (localStorage.getItem(config.prefs.storePromoDay) === today()) return;
     localStorage.setItem(config.prefs.storePromoDay, today());
     setAudiblePromo(book);
@@ -671,11 +677,15 @@ export default function App({ session, onSignOut }) {
   });
 
   // The drawer's Finished button: the same status change the edit form makes
-  // (finish date stamped, start date kept), without opening it. Rate it later.
+  // (finish date stamped, start date kept). The book is saved as finished
+  // first, then its edit form opens so it can be rated while it is fresh;
+  // closing the form without rating loses nothing.
   const finishBook = guard(async (book) => {
     await db.updateBook(book.id, withStatusEffects({ status: "read" }, book));
-    await refreshBooks();
+    const fresh = await refreshBooks();
     setToast({ text: `Finished "${book.title}"` });
+    const row = flattenBooks(fresh).find((b) => b.id === book.id);
+    if (row) setForm({ book: row, heading: "Finished. Rate it?" });
   });
 
   // ---- profiles ----
@@ -720,6 +730,10 @@ export default function App({ session, onSignOut }) {
     [books]
   );
 
+  // Every book row, volumes included: what the add form checks a new title
+  // against, to say when it is already here.
+  const ownedRows = useMemo(() => flattenBooks(books), [books]);
+
   // Distinct tags across the library, for the tag-chip suggestions.
   const allTags = useMemo(
     () => [...new Set([...books, ...flattenBooks(books)].flatMap((b) => b.tags ?? []))].sort(),
@@ -746,20 +760,26 @@ export default function App({ session, onSignOut }) {
       if (filter === "crowd" && crowdRating(b) < config.crowd.absolute.filter) return false;
       if (genre !== "all" && b.genre !== genre) return false;
       if (minRating > 0 && calcSeriesRating(b) < minRating) return false;
+      // "Not rated": finished books still waiting for stars. A series is
+      // answered by its volumes, surfaced below.
+      if (minRating === NOT_RATED && (b.is_series || st !== "read" || Number(b.rating) > 0)) return false;
       if (q && !matches(b) && !b.books?.some(matches)) return false;
       return true;
     });
 
-    // Surface matching series members for listening/want filters.
+    // Surface matching series members for listening/want filters, and the
+    // finished, unrated volumes for "Not rated".
     const extra = [];
-    if (filter === "reading" || filter === "want") {
-      const target = filter === "reading" ? "reading" : "wanttoread";
+    const unrated = minRating === NOT_RATED && ["all", "read"].includes(filter);
+    if (filter === "reading" || filter === "want" || unrated) {
+      const target = unrated ? "read" : filter === "reading" ? "reading" : "wanttoread";
       for (const series of books) {
         if (!series.is_series) continue;
         for (const sb of series.books ?? []) {
           if (sb.status !== target) continue;
           if (genre !== "all" && sb.genre !== genre) continue;
           if (minRating > 0 && (Number(sb.rating) || 0) < minRating) continue;
+          if (unrated && Number(sb.rating) > 0) continue;
           if (q && !matches(sb)) continue;
           extra.push({ ...sb, _parentSeries: series });
         }
@@ -789,11 +809,14 @@ export default function App({ session, onSignOut }) {
 
   // Interleave section headings into the page whenever the active sort
   // exposes info not otherwise shown on the card (see sortGroupLabel).
+  // In the card and cover grids every group starts a row of its own, the
+  // status and rating sorts included.
   const pageRows = useMemo(() => {
+    const labels = statusLabels(t);
     let prevLabel;
     const rows = [];
     for (const b of page) {
-      const label = sortGroupLabel(sortBy, b, config);
+      const label = sortGroupLabel(sortBy, b, config, { every: view !== "list", statusLabel: (st) => labels[st] });
       if (label != null && label !== prevLabel) {
         rows.push({ type: "heading", label, key: `h-${rows.length}-${label}` });
         prevLabel = label;
@@ -801,7 +824,7 @@ export default function App({ session, onSignOut }) {
       rows.push({ type: "book", book: b });
     }
     return rows;
-  }, [page, sortBy, config]);
+  }, [page, sortBy, config, view, t]);
 
   const stats = useMemo(() => libraryCounts(books), [books]);
 
@@ -1096,7 +1119,7 @@ export default function App({ session, onSignOut }) {
                   {genres.map((g) => <option key={g} value={g}>{g === "all" ? "All genres" : g}</option>)}
                 </select>
                 <select value={minRating} onChange={(e) => setMinRating(Number(e.target.value))} className={`${selectCls} !py-1.5 min-w-0 grow basis-[calc(50%-0.25rem)] sm:!w-auto sm:grow-0 sm:basis-auto`} style={selectArrowStyle}>
-                  <option value={0}>Any rating</option><option value={4.5}>4.5★+</option><option value={4}>4★+</option><option value={3}>3★+</option>
+                  <option value={0}>Any rating</option><option value={NOT_RATED}>Not rated</option><option value={4.5}>4.5★+</option><option value={4}>4★+</option><option value={3}>3★+</option>
                 </select>
                 <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className={`${selectCls} !py-1.5 min-w-0 grow basis-[calc(50%-0.25rem)] sm:!w-auto sm:grow-0 sm:basis-auto`} style={selectArrowStyle}>
                   {SORTS.map(([v, l]) => <option key={v} value={v}>Sort: {l}</option>)}
@@ -1227,6 +1250,7 @@ export default function App({ session, onSignOut }) {
             onLibbyKeyChange={(k) => savePrefs({ libby_key: k })}
             onLibbyHold={promptHold}
             onAdd={async (fields) => { const row = await db.createBook({ ...fields, profile_id: activeId }); refreshBooks(); maybePromoteAudible(fields); return row; }}
+            onRate={async (id, rating) => { await db.updateBook(id, { rating }); refreshBooks(); }}
             onToast={setToast}
           />
         )}
@@ -1248,6 +1272,8 @@ export default function App({ session, onSignOut }) {
       {form && (
         <BookForm
           book={form.book}
+          heading={form.heading}
+          owned={ownedRows}
           recommenders={recommenders}
           allTags={allTags}
           seriesList={books.filter((b) => b.is_series)}

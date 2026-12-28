@@ -51,3 +51,18 @@ test("crowdRating takes a series' best volume", () => {
   assert.equal(crowdRating({ goodreads_rating: "3.2", books: [{ goodreads_rating: 4.4 }] }), 4.4);
   assert.equal(crowdRating({}), 0);
 });
+
+test("grid views label the status and rating sorts, so each group starts a row", () => {
+  const every = { every: true, statusLabel: (s) => ({ read: "Listened", wanttoread: "Want to Listen" })[s] };
+  assert.equal(sortGroupLabel("rating", { rating: 5 }, undefined, every), "5 stars");
+  assert.equal(sortGroupLabel("rating", { rating: 4.5 }, undefined, every), "4.5 stars");
+  assert.equal(sortGroupLabel("rating", { rating: 1 }, undefined, every), "1 star");
+  assert.equal(sortGroupLabel("rating", { status: "read" }, undefined, every), "Not rated");
+  assert.equal(sortGroupLabel("status", { status: "wanttoread" }, undefined, every), "Want to Listen");
+  // A series takes its status from its volumes, as its card does.
+  assert.equal(sortGroupLabel("status", { is_series: true, books: [{ status: "read" }] }, undefined, every), "Listened");
+  // Headings follow the sort: no label repeats once books are in rating order.
+  const books = [{ rating: 4 }, { rating: 5 }, { rating: 4.5 }, {}, { rating: 4 }].sort(compareEntries("rating"));
+  const labels = books.map((b) => sortGroupLabel("rating", b, undefined, every));
+  assert.deepEqual(labels.filter((l, i) => l !== labels[i - 1]), ["5 stars", "4.5 stars", "4 stars", "Not rated"]);
+});

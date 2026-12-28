@@ -14,10 +14,24 @@ export const crowdRating = (b) =>
 // Sorting by anything other than status/rating orders books by a value that
 // isn't otherwise visible on the card (crowd rating, date added, first
 // letter, length) — so those sorts get section headings to surface it.
+// Status and rating are visible on every card, so they get headings only
+// where asked (see `every`).
 // Bucketing must stay monotonic with each comparator in sortEntries below so
 // same-bucket entries land adjacently and headings never repeat.
-export function sortGroupLabel(sortBy, b, config = kindConfig(DEFAULT_KIND)) {
+//
+// every: label the status and rating sorts as well. The card and cover grids
+// ask for this, so each status or star rating starts on a row of its own; in
+// the list those two are already a column, so it leaves them unlabelled.
+// statusLabel: the kind's word for a status key ("Want to Listen").
+export function sortGroupLabel(sortBy, b, config = kindConfig(DEFAULT_KIND), { every = false, statusLabel = (s) => s } = {}) {
   switch (sortBy) {
+    case "status":
+      return every ? statusLabel(getStatus(b)) ?? null : null;
+    case "rating": {
+      if (!every) return null;
+      const r = Math.round(calcSeriesRating(b) * 2) / 2;
+      return r > 0 ? `${r} star${r === 1 ? "" : "s"}` : "Not rated";
+    }
     case "crowd": {
       const r = crowdRating(b);
       if (!(r > 0)) return "Crowd: unrated";
@@ -37,7 +51,7 @@ export function sortGroupLabel(sortBy, b, config = kindConfig(DEFAULT_KIND)) {
     }
     case "duration":
       return config.effort.bucket(b);
-    default: // status, rating — already visible on every card, no heading
+    default:
       return null;
   }
 }

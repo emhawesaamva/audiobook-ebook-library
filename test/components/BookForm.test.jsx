@@ -1,6 +1,6 @@
 import { test, expect, afterEach } from "vitest";
 import { render, cleanup, fireEvent } from "@testing-library/react";
-import BookForm from "../../src/components/BookForm.jsx";
+import BookForm, { duplicateOf } from "../../src/components/BookForm.jsx";
 import { KindProvider } from "../../src/kinds/KindContext.jsx";
 afterEach(cleanup);
 
@@ -40,4 +40,29 @@ test("P-42 more details", () => {
   expect(e.querySelector('input[aria-label="Hours"]')).toBeNull();
   expect(e.textContent).toContain("Pages");
   expect([...e.querySelectorAll('input[type="number"]')].some((i) => i.value === "688")).toBe(true);
+});
+
+test("a new book already on the shelf is said to be a duplicate", () => {
+  const owned = [
+    { id: "1", title: "Dune", author: "Frank Herbert", status: "read", asin: "B1" },
+    { id: "2", title: "Run", author: "Blake Crouch", status: "wanttoread" },
+  ];
+  expect(duplicateOf({ title: "dune: A Novel", author: "Frank Herbert" }, owned)?.id).toBe("1");
+  expect(duplicateOf({ title: "Something Else", asin: "B1" }, owned)?.id).toBe("1");
+  // Same short title, a different writer: not the same book.
+  expect(duplicateOf({ title: "Run", author: "Ann Patchett" }, owned)).toBeNull();
+  expect(duplicateOf({ title: "" }, owned)).toBeNull();
+
+  const add = (book) => render(<KindProvider kind="audiobook"><BookForm book={book} owned={owned} onSave={noop} onSaveSeries={noop} onClose={noop} onToast={noop} /></KindProvider>).container;
+  const c = add({ title: "Dune", author: "Frank Herbert" });
+  expect(c.querySelector("[data-duplicate-note]").textContent).toContain("Listened");
+  cleanup();
+  // Editing the book itself is not a duplicate of itself.
+  expect(add(owned[0]).querySelector("[data-duplicate-note]")).toBeNull();
+});
+
+test("the form takes a heading, for asking for a rating after Finished", () => {
+  const c = render(<KindProvider kind="audiobook"><BookForm book={{ id: "1", title: "Dune", status: "read" }} heading="Finished. Rate it?" onSave={noop} onSaveSeries={noop} onClose={noop} onToast={noop} /></KindProvider>).container;
+  expect(c.ownerDocument.body.textContent).toContain("Finished. Rate it?");
+  expect(c.ownerDocument.body.textContent).toContain("Rating");
 });

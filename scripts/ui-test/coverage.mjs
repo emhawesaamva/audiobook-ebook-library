@@ -349,7 +349,10 @@ try {
     if (!(await card("Dune").locator("[data-book-menu]").isVisible()))
       throw new Error("clicking a card did not open its own menu");
 
-    await card("Project Hail Mary").click();
+    // Near the card's left edge: the grid starts each status on its own row, so
+    // this card can sit directly under Dune, whose open menu (hung from Dune's
+    // right edge) then covers its middle.
+    await card("Project Hail Mary").click({ position: { x: 10, y: 10 } });
     await page.waitForTimeout(250);
     const open = await menus.count();
     if (open !== 1) throw new Error(`expected exactly 1 menu after switching cards, saw ${open}`);
