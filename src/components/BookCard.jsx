@@ -10,7 +10,11 @@ import { libbyBadge } from "../lib/libbyStatus.js";
 import { useKind } from "../kinds/KindContext.jsx";
 import { fieldWithRole } from "../kinds/fields.js";
 
-export function ActionMenu({ book, libbyKey, affiliateTag, onEdit, onDelete, onQueueToggle, onAdd, onLibbyHold, onBorrowed, readOnly, onClose }) {
+// anchorX: where in the row the click landed, in px from the row's left edge.
+// The list view passes it so the menu opens under the pointer; without it the
+// menu hangs from the card's right edge, which on a full-width list row is a
+// long way from the click.
+export function ActionMenu({ book, libbyKey, affiliateTag, onEdit, onDelete, onQueueToggle, onAdd, onLibbyHold, onBorrowed, readOnly, onClose, anchorX = null }) {
   const { t, config, icons: { storeLink: StoreIcon } } = useKind();
   const [confirming, setConfirming] = useState(false);
   const ref = useRef(null);
@@ -93,6 +97,7 @@ export function ActionMenu({ book, libbyKey, affiliateTag, onEdit, onDelete, onQ
         onClick={(e) => { e.stopPropagation(); onClose(); }}
       />
       <div ref={ref} data-book-menu="" onClick={(e) => e.stopPropagation()}
+        style={anchorX == null ? undefined : { left: Math.max(4, anchorX - 24), right: "auto" }}
         className="absolute right-1 top-8 z-20 w-52 animate-fade-up rounded-lg border border-zinc-300/90 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
         {readOnly ? (
           <>
@@ -285,13 +290,14 @@ export function BookCoverTile({ book, libbyKey, affiliateTag, onEdit, onDelete, 
 export function BookListRow({ book, libbyKey, affiliateTag, onEdit, onDelete, onOpen, onQueueToggle, onAdd, onLibbyHold, onBorrowed, readOnly }) {
   const { config, icons: { secondaryCreator: SecondaryCreatorIcon } } = useKind();
   const secondary = fieldWithRole(config, "secondaryCreator");
+  // false, or { x }: where the click landed, so the menu opens there.
   const [menu, setMenu] = useState(false);
   const status = getStatus(book);
   const rating = calcSeriesRating(book);
   return (
     <div
       data-book-card={book.is_series ? "series" : "book"}
-      onClick={book.is_series && onOpen ? onOpen : (readOnly ? onEdit : () => setMenu(true))}
+      onClick={book.is_series && onOpen ? onOpen : (readOnly ? onEdit : (e) => setMenu({ x: e.clientX - e.currentTarget.getBoundingClientRect().left }))}
       className="group relative flex cursor-pointer items-center gap-3 border-b border-zinc-100 px-2 py-2 transition hover:bg-zinc-50 dark:border-zinc-800/60 dark:hover:bg-zinc-900"
     >
       <Cover book={book} className="h-14 w-9 shrink-0" rounded="rounded" />
@@ -332,7 +338,7 @@ export function BookListRow({ book, libbyKey, affiliateTag, onEdit, onDelete, on
       <div className="hidden shrink-0 sm:block"><LibbyChip book={book} /></div>
       <div className="hidden shrink-0 text-right sm:block">{rating > 0 && <Stars rating={rating} size="text-xs" />}</div>
       <div className="hidden shrink-0 text-right sm:block"><StatusChip status={status} /></div>
-      {menu && <ActionMenu book={book} libbyKey={libbyKey} affiliateTag={affiliateTag} onEdit={onEdit} onDelete={onDelete} onQueueToggle={onQueueToggle} onAdd={onAdd} onLibbyHold={onLibbyHold} onBorrowed={onBorrowed} readOnly={readOnly} onClose={() => setMenu(false)} />}
+      {menu && <ActionMenu book={book} libbyKey={libbyKey} affiliateTag={affiliateTag} onEdit={onEdit} onDelete={onDelete} onQueueToggle={onQueueToggle} onAdd={onAdd} onLibbyHold={onLibbyHold} onBorrowed={onBorrowed} readOnly={readOnly} anchorX={menu.x} onClose={() => setMenu(false)} />}
     </div>
   );
 }
