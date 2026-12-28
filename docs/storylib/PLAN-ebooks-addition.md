@@ -242,7 +242,7 @@ row in `docs/storylib/parity-checklist.md`.
 | P-28 | Up Next / Now Reading drawer (desktop) and accordion (phone): titles "Listening" / "Now Reading" / "Up Next", row length, reorder, start ("Start listening" tooltip and "Start listening to <title>" label), remove | `Headphones`, `ListMusic`, length in h/m | title "Reading" when both lists show; "Start reading"; `BookOpenText`, `ListOrdered`; length in pages | e2e `up-next-*` (both viewports) |
 | P-29 | Crowd-pick nudge when the queue is empty | "Your queue is empty — the crowd says start with…" | same | e2e |
 | P-30 | Starter explainer card (3 views) | "…recommended for you by AudioLib…" | "…by StoryLib…" | unit render test |
-| P-31 | "Use your library with Claude" promo (3 views), thresholds 5 / +20, dismissal | "ask it what to listen to next"; `mcp_promo_dismissed_at` | "read next"; `mcp_promo_dismissed_at_ebook` | unit + e2e |
+| P-31 | "Use your library with your own AI" promo (3 views), thresholds 5 / +20, dismissal | "ask it what to listen to next"; `mcp_promo_dismissed_at` | "read next"; `mcp_promo_dismissed_at_ebook` | unit + e2e |
 | P-32 | Share modal: link, copy, preview | `audiolib.io/share/<id>` | `storylib.io/share/<id>` (`window.location.origin`) | e2e |
 | P-33 | Contact modal → `feedback` | brand column NULL | brand `storylib` | `scripts/test-integration.js` — "feedback brand" (R5-02) |
 

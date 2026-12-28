@@ -1546,7 +1546,7 @@ export function McpPromoCard({ view, onOpen, onDismiss }) {
       <div className={`flex items-center gap-2.5 border-b px-3 py-3 text-sm ${accent}`}>
         <Sparkles className="h-4 w-4 shrink-0 text-accent-600" />
         <span className="flex-1">
-          <strong className="font-semibold">Use your library with Claude.</strong>{" "}
+          <strong className="font-semibold">Use your library with your own AI.</strong>{" "}
           {t("mcpPromo.bodyShort")} {link}
         </span>
         {dismiss}
@@ -1561,7 +1561,7 @@ export function McpPromoCard({ view, onOpen, onDismiss }) {
         {/* Same words as the card view — a promo that rewrites itself per view
             reads as three different features rather than one. */}
         <p className="text-[11px] leading-snug">
-          <strong className="font-semibold">Use your library with Claude.</strong>{" "}
+          <strong className="font-semibold">Use your library with your own AI.</strong>{" "}
           {t("mcpPromo.body")}
         </p>
         <span className="mt-1.5 text-[11px]">{link}</span>
@@ -1573,7 +1573,7 @@ export function McpPromoCard({ view, onOpen, onDismiss }) {
     <div className={`flex items-start gap-3 rounded-xl border p-4 ${accent}`}>
       <Sparkles className="mt-0.5 h-6 w-6 shrink-0 text-accent-600" />
       <p className="flex-1 text-sm leading-snug">
-        <strong className="font-semibold">Use your library with Claude.</strong>{" "}
+        <strong className="font-semibold">Use your library with your own AI.</strong>{" "}
         {t("mcpPromo.body")} {link}
       </p>
       {dismiss}
