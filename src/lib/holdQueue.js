@@ -81,3 +81,38 @@ export function holdBudget(books, limit, max = 3) {
   const left = cap == null ? null : Math.max(0, cap - used);
   return { used, limit: cap, left, worth: worth.slice(0, left == null ? max : Math.min(max, left)) };
 }
+
+// The same sums with several library cards. cards: [{ key, name, limit }]
+// (src/lib/libbyCards.js), first card first. A hold counts against the card it
+// was recorded on (hold_card); one recorded before cards, or on a card since
+// removed, counts against the first.
+//
+// worth: wanted books whose copies are all out, longest wait first, each
+// against the card that reported the shortest wait for it (libby_card). A book
+// is left out when that card has no slot left, and each suggestion uses one.
+// Returns { used, cards: [{ card, used, limit, left }], worth: [{ book, card }] }.
+export function holdBudgets(books, cards, max = 3) {
+  const rows = flat(books);
+  const first = cards[0] ?? null;
+  const known = (key) => cards.find((c) => c.key === key) ?? first;
+  const held = rows.filter(hasHold);
+  const perCard = cards.map((card) => {
+    const used = held.filter((b) => known(b.hold_card) === card).length;
+    const limit = Number(card.limit) > 0 ? Math.floor(Number(card.limit)) : null;
+    return { card, used, limit, left: limit == null ? null : Math.max(0, limit - used) };
+  });
+  const left = new Map(perCard.map((p) => [p.card, p.left]));
+  const worth = [];
+  const waiting = rows
+    .filter((b) => ["wanttoread", "recommended"].includes(b.status) && !hasHold(b) && b.libby_state === "wait")
+    .sort((a, z) => (Number(z.libby_wait_days) || 0) - (Number(a.libby_wait_days) || 0) || (a.title ?? "").localeCompare(z.title ?? ""));
+  for (const book of waiting) {
+    if (worth.length >= max) break;
+    const card = known(book.libby_card);
+    const slots = left.get(card);
+    if (slots === 0) continue;
+    if (slots != null) left.set(card, slots - 1);
+    worth.push({ book, card });
+  }
+  return { used: held.length, cards: perCard, worth };
+}

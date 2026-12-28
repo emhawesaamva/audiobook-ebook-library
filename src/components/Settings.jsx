@@ -17,6 +17,7 @@ import { runImport, diffImport, formatToSource } from "../lib/importBooks.js";
 import { useKind } from "../kinds/KindContext.jsx";
 import { fieldList } from "../kinds/fields.js";
 import { flattenBooks } from "../lib/bookUtils.js";
+import { MAX_CARDS, prefsForCards } from "../lib/libbyCards.js";
 
 const AGE_GROUPS = [
   { value: "adult", label: "Adult" },
@@ -25,18 +26,24 @@ const AGE_GROUPS = [
 ];
 
 export default function Settings({
-  profile, profiles, books, session, libbyKey,
+  profile, profiles, books, session, cards = [],
   audibleSubscriber = false, onAudibleSubscriberChange,
   autoRecommend = true, onAutoRecommendChange,
   onSelectProfile, onRenameProfile, onAgeGroupChange, onDeleteProfile, onImportBooks, onUpdateBooks,
-  onLibbyKeyChange, onRefreshDone, onClose, onSignOut, onToast,
+  onCardsChange, onRefreshDone, onClose, onSignOut, onToast,
 }) {
   const { t, tRich, config } = useKind();
   // Volumes, not entries: a series counts each of its books.
   const bookCount = flattenBooks(books ?? []).length;
   const [name, setName] = useState(profile.name);
   const [confirming, setConfirming] = useState(false);
-  const [libby, setLibby] = useState(libbyKey ?? "");
+  // The library cards being edited: a draft until Save. Always at least one
+  // row, so there is somewhere to type the first code.
+  const blank = { key: "", name: "", limit: "" };
+  const [draft, setDraft] = useState(cards.length ? cards.map((c) => ({ ...c, limit: c.limit ?? "" })) : [blank]);
+  const setCard = (i, patch) => setDraft((d) => d.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  const tidied = prefsForCards(draft).libby_cards;
+  const cardsChanged = JSON.stringify(tidied) !== JSON.stringify(prefsForCards(cards).libby_cards);
 
   // Keep the rename field in sync when a different library is selected.
   useEffect(() => { setName(profile.name); setConfirming(false); }, [profile.id, profile.name]);
@@ -251,25 +258,62 @@ export default function Settings({
       {/* ---- Libby ---- */}
       <div className={section}>
         <div className={labelCls}>Where you get your books <span className="normal-case font-normal">(applies to your whole account)</span></div>
-        <div className="mb-1 text-sm text-zinc-600 dark:text-zinc-300">Libby library code</div>
-        <div className="flex gap-2">
-          <input
-            value={libby}
-            onChange={(e) => setLibby(e.target.value.trim().toLowerCase())}
-            placeholder="e.g. lapl"
-            className={inputCls}
-          />
+        <div className="mb-1 text-sm text-zinc-600 dark:text-zinc-300">Libby library cards</div>
+        <div data-library-cards className="space-y-2">
+          {draft.map((c, i) => (
+            <div key={i} data-library-card className="flex flex-wrap items-center gap-2">
+              <input
+                value={c.key} aria-label={`Library code, card ${i + 1}`}
+                onChange={(e) => setCard(i, { key: e.target.value.trim().toLowerCase() })}
+                placeholder="Code, e.g. lapl"
+                className={`${inputCls} min-w-0 flex-1 basis-28`}
+              />
+              <input
+                value={c.name} aria-label={`Name, card ${i + 1}`} maxLength={40}
+                onChange={(e) => setCard(i, { name: e.target.value })}
+                placeholder="Name (optional)"
+                className={`${inputCls} min-w-0 flex-1 basis-28`}
+              />
+              <input
+                type="number" min="1" max="99" inputMode="numeric" value={c.limit ?? ""} aria-label={`Holds allowed, card ${i + 1}`}
+                onChange={(e) => setCard(i, { limit: e.target.value })}
+                placeholder="Holds"
+                className={`${inputCls} !w-20`}
+              />
+              {(draft.length > 1 || c.key) && (
+                <button
+                  onClick={() => setDraft((d) => (d.length > 1 ? d.filter((_, j) => j !== i) : [blank]))}
+                  aria-label={`Remove card ${i + 1}`}
+                  className="cursor-pointer rounded-md px-2 py-1.5 text-xs text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <button
-            onClick={() => { onLibbyKeyChange(libby || null); onToast?.({ text: libby ? "Libby library saved" : "Libby library cleared" }); }}
-            disabled={(libbyKey ?? "") === libby}
+            onClick={() => { onCardsChange?.(tidied); onToast?.({ text: tidied.length ? `Saved ${tidied.length} library card${tidied.length === 1 ? "" : "s"}` : "Libby library cleared" }); }}
+            disabled={!cardsChanged}
             className={btnSecondary}
           >
             Save
           </button>
+          {draft.length < MAX_CARDS && (
+            <button
+              onClick={() => setDraft((d) => [...d, blank])}
+              className="cursor-pointer text-xs font-medium text-accent-600 hover:text-accent-700"
+            >
+              + Add another library card
+            </button>
+          )}
         </div>
         <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-          The slug from your library's Libby URL (libbyapp.com/library/<strong>code</strong>). With it set, every book's
-          “Libby” action searches your library directly; without it, the universal OverDrive search is used.
+          The code is the slug from your library's Libby URL (libbyapp.com/library/<strong>code</strong>). With one set, every book's
+          “Libby” action searches that library directly; without it, the universal OverDrive search is used. With several
+          cards, each book is checked at all of them and shows the one where it is on the shelf, or has the shortest wait.
+          Holds is how many holds that card allows, for the Libby Holds tab.
         </p>
 
         <label className="mt-4 flex w-fit cursor-pointer items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">

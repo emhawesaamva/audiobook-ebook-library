@@ -291,15 +291,16 @@ test("the header counts books, not entries, so it agrees with Stats", () => {
 // ---- cleanFields and the field registry (plan R3-02) ----
 
 test("the registry's audiobook columns equal the literal list they replaced", () => {
-  // BOOK_COLUMNS as it was declared before the registry (R0 baseline).
+  // BOOK_COLUMNS as it was declared before the registry (R0 baseline), plus
+  // the two library-card columns added since (20270101000000_library_cards.sql).
   const BEFORE = [
     "profile_id", "parent_id", "is_series", "title", "author", "genre", "subgenre",
     "status", "rating", "loved", "notes", "year", "goodreads_rating", "goodreads_url",
     "cover_url", "narrator", "duration_minutes", "description", "date_started",
     "date_finished", "isbn", "asin", "series_position", "progress_percent",
     "dnf_reason", "recommended_by", "queue_position", "reread_count", "tags",
-    "hold_weeks", "hold_date",
-    "libby_state", "libby_wait_days", "libby_checked_at",
+    "hold_weeks", "hold_date", "hold_card",
+    "libby_state", "libby_wait_days", "libby_checked_at", "libby_card",
     "source",
   ];
   assert.deepEqual([...BOOK_COLUMNS].sort(), [...BEFORE].sort());

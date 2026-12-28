@@ -14,7 +14,8 @@ import { fieldWithRole } from "../kinds/fields.js";
 // The list view passes it so the menu opens under the pointer; without it the
 // menu hangs from the card's right edge, which on a full-width list row is a
 // long way from the click.
-export function ActionMenu({ book, libbyKey, affiliateTag, onEdit, onDelete, onQueueToggle, onAdd, onLibbyHold, onBorrowed, readOnly, onClose, anchorX = null }) {
+// libbyName: the library card the Libby link opens, said when there are several.
+export function ActionMenu({ book, libbyKey, libbyName = null, affiliateTag, onEdit, onDelete, onQueueToggle, onAdd, onLibbyHold, onBorrowed, readOnly, onClose, anchorX = null }) {
   const { t, config, icons: { storeLink: StoreIcon } } = useKind();
   const [confirming, setConfirming] = useState(false);
   const ref = useRef(null);
@@ -71,6 +72,7 @@ export function ActionMenu({ book, libbyKey, affiliateTag, onEdit, onDelete, onQ
       onClick={() => { onClose(); if (holdable) onLibbyHold(book); }}
     >
       <Library className="h-3.5 w-3.5" /> Libby
+      {libbyName && <span className="truncate text-zinc-500 dark:text-zinc-400"> · {libbyName}</span>}
       {wait && <span className="sm:hidden text-zinc-500 dark:text-zinc-400"> · {wait}</span>}
     </a>
   );
@@ -200,7 +202,7 @@ function LukewarmNote({ book }) {
 }
 
 // ---- view: card grid ----
-export function BookCardGrid({ book, libbyKey, affiliateTag, onEdit, onDelete, onOpen, onQueueToggle, onAdd, onLibbyHold, onBorrowed, readOnly }) {
+export function BookCardGrid({ book, libbyKey, libbyName, affiliateTag, onEdit, onDelete, onOpen, onQueueToggle, onAdd, onLibbyHold, onBorrowed, readOnly }) {
   const { config, icons: { secondaryCreator: SecondaryCreatorIcon } } = useKind();
   const secondary = fieldWithRole(config, "secondaryCreator");
   const [menu, setMenu] = useState(false);
@@ -243,13 +245,13 @@ export function BookCardGrid({ book, libbyKey, affiliateTag, onEdit, onDelete, o
           </div>
         </div>
       </div>
-      {menu && <ActionMenu book={book} libbyKey={libbyKey} affiliateTag={affiliateTag} onEdit={onEdit} onDelete={onDelete} onQueueToggle={onQueueToggle} onAdd={onAdd} onLibbyHold={onLibbyHold} onBorrowed={onBorrowed} readOnly={readOnly} onClose={() => setMenu(false)} />}
+      {menu && <ActionMenu book={book} libbyKey={libbyKey} libbyName={libbyName} affiliateTag={affiliateTag} onEdit={onEdit} onDelete={onDelete} onQueueToggle={onQueueToggle} onAdd={onAdd} onLibbyHold={onLibbyHold} onBorrowed={onBorrowed} readOnly={readOnly} onClose={() => setMenu(false)} />}
     </div>
   );
 }
 
 // ---- view: cover grid ----
-export function BookCoverTile({ book, libbyKey, affiliateTag, onEdit, onDelete, onOpen, onQueueToggle, onAdd, onLibbyHold, onBorrowed, readOnly }) {
+export function BookCoverTile({ book, libbyKey, libbyName, affiliateTag, onEdit, onDelete, onOpen, onQueueToggle, onAdd, onLibbyHold, onBorrowed, readOnly }) {
   const [menu, setMenu] = useState(false);
   const status = getStatus(book);
   const rating = calcSeriesRating(book);
@@ -276,7 +278,7 @@ export function BookCoverTile({ book, libbyKey, affiliateTag, onEdit, onDelete, 
         </div>
         {book.loved && <Heart className="absolute right-1.5 top-1.5 h-4 w-4 fill-accent-500 text-accent-500 drop-shadow" />}
       </div>
-      {menu && <ActionMenu book={book} libbyKey={libbyKey} affiliateTag={affiliateTag} onEdit={onEdit} onDelete={onDelete} onQueueToggle={onQueueToggle} onAdd={onAdd} onLibbyHold={onLibbyHold} onBorrowed={onBorrowed} readOnly={readOnly} onClose={() => setMenu(false)} />}
+      {menu && <ActionMenu book={book} libbyKey={libbyKey} libbyName={libbyName} affiliateTag={affiliateTag} onEdit={onEdit} onDelete={onDelete} onQueueToggle={onQueueToggle} onAdd={onAdd} onLibbyHold={onLibbyHold} onBorrowed={onBorrowed} readOnly={readOnly} onClose={() => setMenu(false)} />}
       <div className="mt-1.5 line-clamp-2 text-xs font-medium sm:line-clamp-none sm:truncate">{book.title}</div>
       <div className="flex items-center justify-between">
         <span className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">{book.author}</span>
@@ -287,7 +289,7 @@ export function BookCoverTile({ book, libbyKey, affiliateTag, onEdit, onDelete, 
 }
 
 // ---- view: list row ----
-export function BookListRow({ book, libbyKey, affiliateTag, onEdit, onDelete, onOpen, onQueueToggle, onAdd, onLibbyHold, onBorrowed, readOnly }) {
+export function BookListRow({ book, libbyKey, libbyName, affiliateTag, onEdit, onDelete, onOpen, onQueueToggle, onAdd, onLibbyHold, onBorrowed, readOnly }) {
   const { config, icons: { secondaryCreator: SecondaryCreatorIcon } } = useKind();
   const secondary = fieldWithRole(config, "secondaryCreator");
   // false, or { x }: where the click landed, so the menu opens there.
@@ -338,7 +340,7 @@ export function BookListRow({ book, libbyKey, affiliateTag, onEdit, onDelete, on
       <div className="hidden shrink-0 sm:block"><LibbyChip book={book} /></div>
       <div className="hidden shrink-0 text-right sm:block">{rating > 0 && <Stars rating={rating} size="text-xs" />}</div>
       <div className="hidden shrink-0 text-right sm:block"><StatusChip status={status} /></div>
-      {menu && <ActionMenu book={book} libbyKey={libbyKey} affiliateTag={affiliateTag} onEdit={onEdit} onDelete={onDelete} onQueueToggle={onQueueToggle} onAdd={onAdd} onLibbyHold={onLibbyHold} onBorrowed={onBorrowed} readOnly={readOnly} anchorX={menu.x} onClose={() => setMenu(false)} />}
+      {menu && <ActionMenu book={book} libbyKey={libbyKey} libbyName={libbyName} affiliateTag={affiliateTag} onEdit={onEdit} onDelete={onDelete} onQueueToggle={onQueueToggle} onAdd={onAdd} onLibbyHold={onLibbyHold} onBorrowed={onBorrowed} readOnly={readOnly} anchorX={menu.x} onClose={() => setMenu(false)} />}
     </div>
   );
 }

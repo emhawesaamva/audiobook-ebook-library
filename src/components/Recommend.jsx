@@ -9,7 +9,8 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { Dialog, Spinner, Stars, Cover, btnPrimary, btnSecondary, inputCls, labelCls } from "./shared.jsx";
 import { fetchRecommendations, friendlyAiError, tasteBlockFor, DEFAULT_PICKS, CANDIDATES, PROMPT_VERSION, DEFAULT_MODEL } from "../lib/ai.js";
 import { verifyPicks, startAtBookOne, makeExcluder, pickForSaving } from "../lib/recommend.js";
-import { searchBooks, seriesVolumes, resultToBook, libbyAvailability } from "../lib/metadata.js";
+import { searchBooks, seriesVolumes, resultToBook, libbyAvailability, libbyAcrossCards } from "../lib/metadata.js";
+import { cardLabel } from "../lib/libbyCards.js";
 import { flattenBooks, libbySearchUrl, sameTitle } from "../lib/bookUtils.js";
 import { fieldWithRole } from "../kinds/fields.js";
 import Discover from "./Discover.jsx";
@@ -63,21 +64,24 @@ function LibbySetupDialog({ book, onSave, onClose }) {
 // Opening a badge asks whether a hold was placed, same as the Libby links in
 // the library. These recommendations aren't saved books yet, so confirming a
 // hold is what adds them (see saveHold in App).
+// With several library cards, status.card is the one with the best answer
+// (on the shelf, else the shortest wait): the badge names it and links there.
 function LibbyBadge({ status, book, libbyKey, onHold }) {
   const { config } = useKind();
   if (!status) return null;
   const base = "shrink-0 rounded-md px-2.5 py-1.5 text-xs font-bold";
-  const href = libbySearchUrl(book, libbyKey, config.libby.searchSegment);
+  const href = libbySearchUrl(book, status.card?.key ?? libbyKey, config.libby.searchSegment);
+  const where = status.card ? <span data-pick-card> · {cardLabel(status.card).toUpperCase()}</span> : null;
   // Suggest the wait Libby already reported, rounded up to whole weeks — and
   // nothing at all when it is on the shelf, since there is no wait to record.
-  const click = () => onHold?.(book, suggestedHoldWeeks(status));
+  const click = () => onHold?.(book, suggestedHoldWeeks(status), { card: status.card?.key ?? null });
   if (!status.owned)
     return <span className={`${base} bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500`}>NOT ON LIBBY</span>;
   if (status.available)
-    return <a href={href} target="_blank" rel="noopener noreferrer" onClick={click} className={`${base} bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-950 dark:text-emerald-400 dark:hover:bg-emerald-900`}>LIBBY ✓ AVAILABLE</a>;
+    return <a href={href} target="_blank" rel="noopener noreferrer" onClick={click} className={`${base} bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-950 dark:text-emerald-400 dark:hover:bg-emerald-900`}>LIBBY ✓ AVAILABLE{where}</a>;
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" onClick={click} className={`${base} bg-info-100 text-info-700 hover:bg-info-200 dark:bg-info-950 dark:text-info-400 dark:hover:bg-info-900`}>
-      LIBBY · {status.waitDays != null ? `~${status.waitDays}d wait` : `${status.holds} holds`}
+      LIBBY · {status.waitDays != null ? `~${status.waitDays}d wait` : `${status.holds} holds`}{where}
     </a>
   );
 }
@@ -95,7 +99,7 @@ const REJECT_REASONS = ["Not my kind of book", "Too long", "Don't like the narra
 // both are best-effort and never hold up the screen.
 // searches: this library's saved searches, newest first; onSaveSearch /
 // onDeleteSearch keep them. Best-effort, like the event log.
-export default function Recommend({ books, profileName, ageGroup, model, effort, libbyKey, affiliateTag, rejected = [], searches = [], onSaveSearch, onDeleteSearch, onLibbyKeyChange, onAdd, onReject, onRejectReason, onLogPicks, onPickOutcome, onLibbyHold, onRate, onToast }) {
+export default function Recommend({ books, profileName, ageGroup, model, effort, libbyKey, cards = [], affiliateTag, rejected = [], searches = [], onSaveSearch, onDeleteSearch, onLibbyKeyChange, onAdd, onReject, onRejectReason, onLogPicks, onPickOutcome, onLibbyHold, onRate, onToast }) {
   const brand = useBrand();
   const { t, config } = useKind();
   const [q, setQ] = useState("");
@@ -145,6 +149,15 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
     if (id && onPickOutcome) Promise.resolve(onPickOutcome(id, what, bookId)).catch(() => {});
   };
 
+  // A book's availability: at the one library, or the best across the
+  // reader's cards, with the card it came from.
+  const availabilityOf = (title, author) => (cards.length > 1
+    ? libbyAcrossCards(cards, title, author, config.kind).then((best) => ({ ...best.avail, card: best.card }))
+    : libbyAvailability(libbyKey, title, author, config.kind));
+  const cardKeys = cards.map((c) => c.key).join(",");
+  // The set of cards the answers on screen were asked of.
+  const askedOf = useRef(cardKeys);
+
   const shown = res?.shown ?? [];
   const shownKey = shown.map((r) => r.title).join("|");
 
@@ -152,15 +165,18 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
   useEffect(() => {
     if (!libbyKey || !shown.length) return;
     let cancelled = false;
+    // A changed set of cards makes every answer on screen out of date.
+    const stale = askedOf.current !== cardKeys;
+    if (stale) { askedOf.current = cardKeys; setLibbyStatus({}); }
     for (const r of shown) {
-      if (libbyStatus[r.title]) continue;
-      libbyAvailability(libbyKey, r.title, r.author, config.kind)
+      if (!stale && libbyStatus[r.title]) continue;
+      availabilityOf(r.title, r.author)
         .then((status) => !cancelled && setLibbyStatus((m) => ({ ...m, [r.title]: status })))
         .catch(() => {});
     }
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [libbyKey, shownKey]);
+  }, [libbyKey, cardKeys, shownKey]);
 
   const owned = useMemo(() => [...books, ...flattenBooks(books)], [books]);
   const lovedAuthors = useMemo(
@@ -199,7 +215,7 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
     if (filters.availableNow && libbyKey) {
       report({ phase: "library" });
       const states = await Promise.all(kept.map((r) =>
-        libbyAvailability(libbyKey, r.title, r.author, config.kind).catch(() => null)));
+        availabilityOf(r.title, r.author).catch(() => null)));
       setLibbyStatus((m) => ({ ...m, ...Object.fromEntries(kept.map((r, i) => [r.title, states[i]]).filter(([, st]) => st)) }));
       kept = kept.filter((_, i) => states[i]?.owned && states[i]?.available);
     }
@@ -428,7 +444,7 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
         </select>
         {[
           ["firstOnly", "Standalone or first in series", true],
-          ["availableNow", "Available now at my library", !!libbyKey],
+          ["availableNow", cards.length > 1 ? "Available now at one of my libraries" : "Available now at my library", !!libbyKey],
         ].map(([key, label, usable]) => usable && (
           <button
             key={key} type="button" aria-pressed={filters[key]}
