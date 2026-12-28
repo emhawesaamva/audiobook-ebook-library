@@ -223,13 +223,10 @@ test("only the allowlisted tables are reachable", async () => {
   }
 });
 
-test("the affiliate-tag read is SELECT-only and pinned to the one key", async () => {
-  const calls = stubFetch(() => [{ value: "audiolib-20" }]);
-  const tag = await scopeFor().getAffiliateTag();
-  assert.equal(tag, "audiolib-20");
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].method, "GET");
-  assert.ok(calls[0].url.includes("key=eq.affiliate_tag"), calls[0].url);
+test("the affiliate tag is not read while commissions are off", async () => {
+  const calls = stubFetch(() => [{ value: "mytag-20" }]);
+  assert.equal(await scopeFor().getAffiliateTag(), null);
+  assert.equal(calls.length, 0);
 });
 
 test("the blocked-narrator read is SELECT-only, pinned to the bound library, and never silently empty", async () => {

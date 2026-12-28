@@ -137,12 +137,12 @@ test("sameTitle matches equal keys and long prefixes, not short ones", () => {
 
 // ---- URL builders ----
 
-test("audibleSearchUrl builds a keyword search, plus-encoded, with an optional affiliate tag", () => {
+test("audibleSearchUrl builds a keyword search, plus-encoded, and carries no affiliate tag", () => {
   const book = { title: "Dune", author: "Frank Herbert" };
   assert.equal(audibleSearchUrl(book), "https://www.audible.com/search?keywords=Dune+Frank+Herbert");
   assert.equal(
     audibleSearchUrl(book, "mytag-20"),
-    "https://www.audible.com/search?keywords=Dune+Frank+Herbert&tag=mytag-20"
+    "https://www.audible.com/search?keywords=Dune+Frank+Herbert"
   );
 });
 

@@ -2,6 +2,7 @@
 // server and the AI prompts read it). The prompt and URL snapshots in
 // test/contract-snapshots.test.js record it; update them on purpose when it
 // changes. (Plan Part D, R2)
+import { withTag } from "../lib/commission.js";
 import strings from "./audiobook.strings.js";
 import { fmtDuration } from "./format.js";
 
@@ -80,7 +81,7 @@ export default {
     store(book, affiliateTag = null) {
       const q = encodeURIComponent(`${book.title} ${book.author ?? ""}`.trim()).replace(/%20/g, "+");
       const url = `https://www.audible.com/search?keywords=${q}`;
-      return affiliateTag ? `${url}&tag=${affiliateTag}` : url;
+      return withTag(url, affiliateTag);
     },
   },
 

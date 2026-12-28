@@ -46,7 +46,7 @@ export default {
   "stats.noLengths": "Add page counts to books (autofill does this) to unlock reading-length stats.",
   "stats.crowdLocked": "Open <strong>Settings → Refresh metadata</strong> to pull public ratings for your library. Once loaded, you'll see how your taste stacks up against the crowd, your hidden gems, and your most contrarian takes.",
   "settings.storeSubscriber": "I'm a Kindle Unlimited subscriber",
-  "settings.storeSubscriberHelp": "Hides “Find it on Kindle” prompts across the site.",
+  "settings.storeSubscriberHelp": "Shared across your account, to show what your membership already includes.",
   "settings.importHelp": "Accepts Goodreads, StoryGraph, or Libby exports — format is detected automatically. Any other book CSV is mapped with AI (you'll confirm before it imports). Re-import a fresh export any time to <strong>update</strong> your library — new books are added and changes (finished, rated, in progress) are picked up, with a preview of what's new and changed before anything is applied.",
   "settings.refreshHelp": "Searches the ebook catalogue for every book in <strong>{name}</strong> and fills in any missing covers, page counts, publication years, and public crowd ratings. Existing values are never overwritten. Takes about {minutes} min for this library.",
   "settings.triageIntro": "{n} books imported. Of the ones you haven't read yet, the crowd loves these most:",

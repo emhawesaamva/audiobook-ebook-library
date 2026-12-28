@@ -180,7 +180,7 @@ test("R7-02 every read tool on an ebook library: ebook fields, Kindle links, no 
 
     const pick = out.search_catalog.results[0];
     assert.equal(out.search_catalog.source, "google_books");
-    assert.match(pick.kindle_url, /^https:\/\/www\.amazon\.com\/s\?k=.*&i=digital-text&tag=storylib-20$/);
+    assert.match(pick.kindle_url, /^https:\/\/www\.amazon\.com\/s\?k=.*&i=digital-text$/);
     assert.match(pick.libby_url, /\/search\/lapl\/search\/scope-auto\/books\//);
     assert.equal("audible_url" in pick, false);
 

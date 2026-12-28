@@ -225,7 +225,7 @@ ebook library, which is what makes them StoryLib checks.
 | DIFF-03 | Length in pages | R6 | R3 | `test:test/components/BookCard.test.jsx › P-21 card view`; `test:test/components/BookForm.test.jsx › P-42 more details` | done |
 | DIFF-04 | Pages goal, pages stats | R6 | R3 | `e2e:goal-set`; `test:test/stats.test.js › P-67 computeStats(ebook)` | done |
 | DIFF-05 | Kindle links | R6 | R2 | `test:test/kinds.test.js › DIFF-05 store link` | done |
-| DIFF-06 | Kindle modal (honest KU wording) | R6 | | `e2e:kindle-promo` | done |
+| DIFF-06 | Kindle modal (honest KU wording); off since 2026-12-28 with all commissions (`src/lib/commission.js`) | R6 | | `e2e:no-store-promo` | done |
 | DIFF-07 | "Kindle only" Libby badge | R6 | | `test:test/libbyStatus.test.js › P-25 libbyBadge` | done |
 | DIFF-08 | Kindle-via-paste guide; Audible files refused | R6 | R4 | `e2e:import-guides-open`; `e2e:audible-file-refused` | done |
 | DIFF-09 | Ebook catalogue (Google Books + Audible series) | R4 | | `test:test/metadata-core.test.js › ebook search`; `test:test/metadata-core.test.js › search attaches series by title and author` | done |
