@@ -4,7 +4,7 @@
 //
 // Cards live in the account's settings (user_settings.settings.libby_cards).
 // settings.libby_key stays the first card's code and settings.hold_limit its
-// limit, because the MCP server and older sessions read those two.
+// limit, for sessions and tools from before cards that read those two.
 import { hasHold } from "./bookUtils.js";
 
 export const MAX_CARDS = 5;

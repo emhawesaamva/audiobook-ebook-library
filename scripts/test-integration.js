@@ -258,6 +258,9 @@ const taste = await tool("get_taste_profile", {});
 check("the connector is told the library's blocked narrators",
   JSON.stringify(taste.payload?.data?.blocked_narrators) === '["Some Narrator"]', JSON.stringify(taste.payload?.data?.blocked_narrators ?? taste.payload));
 
+check("the connector is told what the library turned down",
+  JSON.stringify(taste.payload?.data?.rejected) === '[{"title":"Bad Book","reason":null}]', JSON.stringify(taste.payload?.data?.rejected ?? taste.payload));
+
 // Alerts: recording is what decides who sends, so it must return only new rows.
 {
   const { supabaseDb } = await import("../api/_lib/alerts-core.js");

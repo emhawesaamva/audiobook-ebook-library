@@ -26,6 +26,8 @@ import { computeStats, listeningYears } from "../../src/lib/stats.js";
 import { toLibbyState } from "../../src/lib/libbyStatus.js";
 import { buildTasteProfile, renderTasteBlock, nest } from "../../src/lib/tasteProfile.js";
 import { makeNarratorBlock } from "../../src/lib/narrators.js";
+import { makeExcluder } from "../../src/lib/recommend.js";
+import { cardsFromPrefs, prefsForCards, cardFor, cardLabel, bestAvailability } from "../../src/lib/libbyCards.js";
 
 // Every tool works on the bound library's kind (R7-02), which the scope
 // carries. A scope without one is an audiobook library, the server's original
@@ -110,6 +112,16 @@ function trimDescription(d) {
   const s = String(d).replace(/\s+/g, " ").trim();
   return s.length > 400 ? `${s.slice(0, 400)}…` : s;
 }
+
+// Library cards, for a reply: only when there are several. With one card every
+// reply keeps the shape it had before cards existed.
+const severalCards = (cards) => (cards.length > 1
+  ? { library_cards: cards.map((c) => ({ library_key: c.key, name: cardLabel(c), hold_limit: c.limit ?? null })) }
+  : {});
+// One card's answer about one book, in brief.
+const cardAnswer = (avail) => (avail
+  ? { library_owns: !!avail.owned, available: !!avail.available, wait_days: avail.waitDays ?? null }
+  : { check_failed: true });
 
 function ok(payload, nextStep) {
   return nextStep ? { ...payload, next_step: nextStep } : payload;
@@ -236,11 +248,11 @@ export const TOOLS = [
       },
     },
     async handler(scope, args) {
-      const [profile, rows, blockedNarrators] = await Promise.all([
-        scope.getProfile(), loadAllBooks(scope), scope.listBlockedNarrators(),
+      const [profile, rows, blockedNarrators, rejected] = await Promise.all([
+        scope.getProfile(), loadAllBooks(scope), scope.listBlockedNarrators(), scope.listTurnedDown(),
       ]);
       const config = cfgOf(scope);
-      const profileData = buildTasteProfile(profile, rows, { maxTitles: args.max_titles ?? 400, config, blockedNarrators });
+      const profileData = buildTasteProfile(profile, rows, { maxTitles: args.max_titles ?? 400, config, blockedNarrators, rejected });
       const format = args.format ?? "both";
       const out = {};
       if (format !== "data") out.prompt_block = renderTasteBlock(profileData, config);
@@ -280,6 +292,7 @@ export const TOOLS = [
         recommenders: [...new Set(rows.map((b) => b.recommended_by).filter(Boolean))].sort(),
         settings: {
           libby_key: settings?.settings?.libby_key ?? null,
+          ...severalCards(cardsFromPrefs(settings?.settings ?? {})),
           ...(isEbook(scope)
             ? { kindle_unlimited_subscriber: !!settings?.settings?.[EBOOK.prefs.storeSubscriber] }
             : { audible_subscriber: !!settings?.settings?.audible_subscriber }),
@@ -511,14 +524,17 @@ export const TOOLS = [
       },
     },
     async handler(scope, args) {
-      const [{ source, results }, settings, tag, rows, blockedNarrators] = await Promise.all([
+      const [{ source, results }, settings, tag, rows, blockedNarrators, rejected] = await Promise.all([
         search(scope, args.query, Math.min(args.limit ?? 8, 20)),
         scope.getSettings(), scope.getAffiliateTag(),
-        loadAllBooks(scope), scope.listBlockedNarrators(),
+        loadAllBooks(scope), scope.listBlockedNarrators(), scope.listTurnedDown(),
       ]);
       // Flagged, not hidden: the listener may be asking about that very book.
+      // The app's own title rule, over the whole list: the profile's is capped.
       const isBlocked = makeNarratorBlock(blockedNarrators);
+      const isTurnedDown = makeExcluder({ rejected: rejected.map((r) => r.title) });
       const anyBlocked = (results ?? []).some((r) => isBlocked(r.narrator));
+      const anyTurnedDown = (results ?? []).some((r) => isTurnedDown({ title: r.title }));
       const libbyKey = settings?.settings?.libby_key ?? null;
       const owned = new Set(rows.map((b) => titleKey(b.title)).filter(Boolean));
       return ok({
@@ -530,8 +546,11 @@ export const TOOLS = [
           libby_url: libbyUrl(scope, r, libbyKey),
           in_library: owned.has(titleKey(r.title)),
           ...(isBlocked(r.narrator) ? { narrator_blocked: true } : {}),
+          ...(isTurnedDown({ title: r.title }) ? { turned_down: true } : {}),
         })),
-      }, (anyBlocked
+      }, (anyTurnedDown
+        ? "Never recommend a result marked turned_down: they already said it isn't for them. "
+        : "") + (anyBlocked
         ? "Never recommend a result marked narrator_blocked: the listener asked not to be suggested that narrator. Another edition read by someone else is fine. "
         : "") + "Call check_availability on the ones you intend to present, then show each with its links.");
     },
@@ -555,8 +574,8 @@ export const TOOLS = [
     name: "check_availability",
     write: false,
     description:
-      "Whether the listener's library lends these audiobooks on Libby, and how long the wait is. Call this on every book you " +
-      "are about to recommend. If no library code is set it returns needs:'library_key' — ask the listener which library they " +
+      "Whether the listener's library lends these audiobooks on Libby, and how long the wait is. Checks every library card they " +
+      "have saved and answers with the best one. Call this on every book you are about to recommend. If no library code is set it returns needs:'library_key' — ask the listener which library they " +
       "borrow from, call set_libby_key, and try again. Anything with a wait: ask whether they placed a hold, and record it with set_hold.",
     inputSchema: {
       type: "object", required: ["books"],
@@ -576,11 +595,16 @@ export const TOOLS = [
     },
     async handler(scope, args) {
       const settings = await scope.getSettings();
-      const saved = settings?.settings?.libby_key ?? null;
-      const key = args.library_key || saved;
+      const saved = cardsFromPrefs(settings?.settings ?? {});
+      const oneOff = String(args.library_key ?? "").trim().toLowerCase();
+      const cards = oneOff ? [cardFor(saved, oneOff) ?? { key: oneOff }] : saved;
+      const several = cards.length > 1;
+      // The cache holds the best answer across the reader's cards. A one-off
+      // look at some other library, or at one card of several, isn't that.
+      const cacheable = !oneOff || (saved.length === 1 && saved[0].key === oneOff);
       const tag = await scope.getAffiliateTag();
 
-      if (!key) {
+      if (!cards.length) {
         return {
           needs: "library_key",
           next_step:
@@ -600,41 +624,64 @@ export const TOOLS = [
 
       const books = (args.books ?? []).slice(0, MAX_AVAILABILITY_BATCH);
       // Sequentially, 20 OverDrive round trips would blow the function's 30s
-      // budget. Three at a time is what the app's own background refresh uses.
+      // budget. Three books at a time, each asking its cards together, is what
+      // the daily alerts run does too.
       const results = new Array(books.length);
       let anyWait = false;
+      let anyFailed = false;
       let cursor = 0;
       const worker = async () => {
         while (cursor < books.length) {
           const i = cursor++;
           const b = books[i];
-          let avail = null;
-          try { avail = isEbook(scope) ? await libbyAvailability(key, b.title, b.author, "ebook") : await libbyAvailability(key, b.title, b.author); }
-          catch { /* best-effort per book; a dead upstream shouldn't fail the batch */ }
+          // Best-effort per card; a dead upstream shouldn't fail the batch.
+          const answers = await Promise.all(cards.map((card) =>
+            libbyAvailability(card.key, b.title, b.author, cfgOf(scope).kind).then((avail) => ({ card, avail }), () => ({ card, avail: null }))));
+          const best = bestAvailability(answers);
+          const perCard = several
+            ? { at_each_library: answers.map((a) => ({ library: cardLabel(a.card), library_key: a.card.key, ...cardAnswer(a.avail) })) }
+            : {};
+          if (answers.some((a) => !a.avail)) anyFailed = true;
+          if (!best) {
+            // No library answered. That is not "doesn't have it", so it is
+            // neither reported nor cached as that.
+            results[i] = {
+              title: b.title, author: b.author ?? null,
+              library_owns: null, available: null, libby_state: null, check_failed: true,
+              ...storeLinks(scope, b, tag), libby_url: libbyUrl(scope, b, cards[0].key), ...perCard,
+            };
+            continue;
+          }
+          const { avail } = best;
           const state = toLibbyState(avail);
           if (state.libby_state === "wait") anyWait = true;
           results[i] = {
             title: b.title, author: b.author ?? null,
+            // With several cards: the one these numbers and the link are for.
+            ...(several ? { library: cardLabel(best.card), library_key: best.card.key } : {}),
             // Whether the public library has a copy to lend — NOT whether it is
             // on the listener's shelf (that is search_catalog's in_library).
             library_owns: !!avail?.owned, available: !!avail?.available,
             wait_days: avail?.waitDays ?? null, holds: avail?.holds ?? 0, copies: avail?.copies ?? 0,
             libby_state: state.libby_state,
             ...storeLinks(scope, b, tag),
-            libby_url: libbyUrl(scope, b, key),
+            libby_url: libbyUrl(scope, b, best.card.key),
+            ...perCard,
           };
           // Warm the same 24h cache the app's background refresh writes, so the
           // UI shows what the assistant just looked up.
-          if (b.book_id && scope.canWrite) {
-            await scope.patchBook(b.book_id, { ...state, libby_checked_at: new Date().toISOString() })
+          if (b.book_id && scope.canWrite && cacheable) {
+            await scope.patchBook(b.book_id, { ...state, libby_card: best.card.key, libby_checked_at: new Date().toISOString() })
               .catch(() => {});
           }
         }
       };
       await Promise.all([worker(), worker(), worker()]);
-      return ok({ library_key: key, results }, anyWait
+      return ok({ ...(several ? severalCards(cards) : { library_key: cards[0].key }), results }, (anyWait
         ? "Present each with its links and wait. For anything with a wait, ask whether they placed a hold — if they did, call set_hold (adding the book first if it isn't in the library)."
-        : `Present each with its ${isEbook(scope) ? "Kindle" : "Audible"} and Libby links.`);
+        : `Present each with its ${isEbook(scope) ? "Kindle" : "Audible"} and Libby links.`)
+        + (several ? " Say which library each answer is for; pass that library_key to set_hold." : "")
+        + (anyFailed ? " Some checks failed: say that availability is unknown there, not that the library doesn't have it." : ""));
     },
   },
 
@@ -885,6 +932,7 @@ export const TOOLS = [
         book_id: { type: "string" },
         weeks: { type: ["integer", "null"], minimum: 1, maximum: 104, description: "The wait Libby quoted, in weeks. null clears the hold." },
         hold_date: { type: "string", description: "When it was placed, YYYY-MM-DD. Defaults to today." },
+        library_key: { type: "string", description: "Which of their library cards the hold is on, by its Libby code. Only needed when they have several cards." },
         today: { type: "string" },
       },
     },
@@ -894,15 +942,25 @@ export const TOOLS = [
       if (args.weeks == null) {
         // hold_weeks and hold_date move together — the books_hold_pair check
         // rejects one without the other.
-        const cleared = await scope.patchBook(book.id, { hold_weeks: null, hold_date: null });
+        const cleared = await scope.patchBook(book.id, { hold_weeks: null, hold_date: null, hold_card: null });
         return { cleared: true, book: summarise(cleared) };
       }
-      const patch = { hold_weeks: args.weeks, hold_date: args.hold_date || resolveToday(args) };
+      const cards = cardsFromPrefs((await scope.getSettings())?.settings ?? {});
+      const named = String(args.library_key ?? "").trim().toLowerCase();
+      if (named && !cardFor(cards, named)) {
+        throw new McpScopeError(`"${named}" isn't one of their saved library cards${cards.length ? ` (${cards.map((c) => c.key).join(", ")})` : ""}. Nothing was saved.`);
+      }
+      const patch = { hold_weeks: args.weeks, hold_date: args.hold_date || resolveToday(args), ...(named ? { hold_card: named } : {}) };
       // Mirrors saveHold in App.jsx: you don't place a hold on something you
       // haven't decided on, so a suggestion becomes a want.
       if (book.status === "recommended") patch.status = "wanttoread";
       const updated = await scope.patchBook(book.id, patch);
-      return { book: summarise(updated), weeks_left: holdWeeksLeft(updated) };
+      const out = { book: summarise(updated), weeks_left: holdWeeksLeft(updated) };
+      if (cards.length < 2) return out;
+      const on = cardFor(cards, updated.hold_card);
+      return on
+        ? { ...out, library: cardLabel(on), library_key: on.key }
+        : ok({ ...out, ...severalCards(cards) }, "The hold is saved, but not which card it is on, so it counts against the first one. Ask which library it's at, then call set_hold again with library_key.");
     },
   },
 
@@ -933,6 +991,7 @@ export const TOOLS = [
       const updated = await scope.patchBook(book.id, {
         hold_weeks: null,
         hold_date: null,
+        hold_card: null,
         status: "reading",
         date_started: book.date_started || resolveToday(args),
         queue_position: null,
@@ -1025,7 +1084,18 @@ export const TOOLS = [
     async handler(scope, args) {
       scope.assertWritable();
       const key = args.libby_key == null ? null : String(args.libby_key).trim().toLowerCase();
-      await scope.mergeSettings({ libby_key: key || null });
+      if (!key) {
+        // The saved cards, not this one code, are what gets checked, so
+        // clearing has to clear them. One is plainly what was meant; several,
+        // with their names and hold limits, are not this tool's to discard.
+        const cards = cardsFromPrefs((await scope.getSettings())?.settings ?? {});
+        if (cards.length > 1) {
+          throw new McpScopeError(`They have ${cards.length} library cards saved (${cards.map(cardLabel).join(", ")}). Nothing was changed. Cards can be removed in the app's Settings.`);
+        }
+        await scope.mergeSettings(prefsForCards([]));
+      } else {
+        await scope.mergeSettings({ libby_key: key });
+      }
       return ok(
         { libby_key: key || null, scope: "account-wide" },
         key ? "Now call check_availability again." : "Libby lookups are off until a code is set."
@@ -1057,8 +1127,8 @@ const EBOOK_DESCRIPTIONS = {
     "in_library flag so you never pitch something the reader already owns.",
   get_series_volumes: "Every volume of a series from the ebook catalogue, in order. Needs the series id (series.asin) from a search_catalog result.",
   check_availability:
-    "Whether the reader's library lends these ebooks on Libby, and how long the wait is. Call this on every book you " +
-    "are about to recommend. If no library code is set it returns needs:'library_key' — ask the reader which library they " +
+    "Whether the reader's library lends these ebooks on Libby, and how long the wait is. Checks every library card they " +
+    "have saved and answers with the best one. Call this on every book you are about to recommend. If no library code is set it returns needs:'library_key' — ask the reader which library they " +
     "borrow from, call set_libby_key, and try again. Anything with a wait: ask whether they placed a hold, and record it with set_hold.",
   add_books: "Add books to the library. Only when the reader asks for something to be added — recommendations stay in the conversation until they say so. Set enrich to fill missing page count/cover/year from the ebook catalogue.",
   update_books: "Change books already in the library — status, rating, loved, tags, notes, progress, dates, queue position. Status changes auto-set reading dates.",
@@ -1191,10 +1261,10 @@ export const PROMPTS = [
       { name: "count", description: "How many suggestions. Defaults to 5.", required: false },
     ],
     async build(scope, args = {}) {
-      const [profile, rows, blockedNarrators] = await Promise.all([
-        scope.getProfile(), loadAllBooks(scope), scope.listBlockedNarrators(),
+      const [profile, rows, blockedNarrators, rejected] = await Promise.all([
+        scope.getProfile(), loadAllBooks(scope), scope.listBlockedNarrators(), scope.listTurnedDown(),
       ]);
-      const block = renderTasteBlock(buildTasteProfile(profile, rows, { blockedNarrators }));
+      const block = renderTasteBlock(buildTasteProfile(profile, rows, { blockedNarrators, rejected }));
       const count = Number(args.count) > 0 ? Number(args.count) : 5;
       const mood = args.mood ? ` They're in the mood for: ${args.mood}.` : "";
       return {
@@ -1219,8 +1289,8 @@ const EBOOK_PROMPTS = [
     description: "Ask for an ebook recommendation grounded in this library's taste profile.",
     arguments: PROMPTS[0].arguments,
     async build(scope, args = {}) {
-      const [profile, rows] = await Promise.all([scope.getProfile(), loadAllBooks(scope)]);
-      const block = renderTasteBlock(buildTasteProfile(profile, rows, { config: EBOOK }), EBOOK);
+      const [profile, rows, rejected] = await Promise.all([scope.getProfile(), loadAllBooks(scope), scope.listTurnedDown()]);
+      const block = renderTasteBlock(buildTasteProfile(profile, rows, { config: EBOOK, rejected }), EBOOK);
       const count = Number(args.count) > 0 ? Number(args.count) : 5;
       const mood = args.mood ? ` They're in the mood for: ${args.mood}.` : "";
       return {

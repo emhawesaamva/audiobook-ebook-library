@@ -431,7 +431,7 @@ test("set_hold clears both hold columns together, and promotes a suggestion to a
   });
   const scope = scopeFor();
   await TOOLS_BY_NAME.get("set_hold").handler(scope, { book_id: BOOK, weeks: null });
-  assert.deepEqual(patched, { hold_weeks: null, hold_date: null });
+  assert.deepEqual(patched, { hold_weeks: null, hold_date: null, hold_card: null });
 
   await TOOLS_BY_NAME.get("set_hold").handler(scope, { book_id: BOOK, weeks: 6, hold_date: "2026-08-01" });
   assert.equal(patched.hold_weeks, 6);
@@ -736,6 +736,116 @@ test("a blocked narrator reaches the profile, the prompt and catalogue results",
   const flags = Object.fromEntries(found.results.map((r) => [r.narrator, r.narrator_blocked]));
   assert.deepEqual(flags, { "Ray Porter": true, "Rosario Dawson": undefined });
   assert.match(found.next_step, /narrator_blocked/);
+});
+
+test("turned-down picks reach the profile and the prompt with their reasons, and catalogue results are marked", async () => {
+  const seen = [];
+  stubFetch((url) => {
+    if (url.includes("/profiles?")) return [{ ...PROFILE, account_id: ACCOUNT }];
+    if (url.includes("/rejected_recommendations?")) { seen.push(url); return [{ title: "Artemis", reason: "Too long" }, { title: "Blindsight", reason: null }]; } // newest first
+    if (url.includes("/rest/v1/")) return [];
+    return { products: ["Artemis: A Novel", "The Martian"].map((title, i) => ({ asin: `B${i}`, title, authors: [{ name: "Andy Weir" }], language: "english" })) };
+  });
+  const taste = await TOOLS_BY_NAME.get("get_taste_profile").handler(scopeFor(), {});
+  assert.match(taste.prompt_block, /TURNED DOWN.*Artemis — "Too long".*Blindsight/);
+  assert.match((await PROMPTS[0].build(scopeFor())).messages[0].content.text, /TURNED DOWN.*Artemis/);
+  assert.ok(seen[0].includes(`profile_id=eq.${MINE}&`), seen[0]);
+
+  const found = await TOOLS_BY_NAME.get("search_catalog").handler(scopeFor(), { query: "Andy Weir" });
+  assert.deepEqual(found.results.map((r) => [r.title, r.turned_down]), [["Artemis: A Novel", true], ["The Martian", undefined]]);
+  assert.match(found.next_step, /turned_down/);
+
+  globalThis.fetch = async () => ({ ok: false, status: 500 });
+  await assert.rejects(scopeFor().listTurnedDown(), McpScopeError);
+});
+
+// ---- several library cards --------------------------------------------------
+
+const TWO_CARDS = { libby_key: "spl", libby_cards: [{ key: "spl", name: "Seattle", limit: 20 }, { key: "kcls", name: "King County", limit: null }] };
+// answers: { spl: "shelf" | days | "none" | "down" }
+function stubCards(settings, answers) {
+  const patches = [];
+  stubFetch((url, init) => {
+    if (init?.method === "PATCH") { patches.push(JSON.parse(init.body)); return [book({ ...JSON.parse(init.body) })]; }
+    if (url.includes("user_settings")) return [{ settings }];
+    if (url.includes("app_settings")) return [];
+    if (url.includes("overdrive.com")) {
+      const a = answers[/libraries\/([^/]+)/.exec(url)[1]];
+      if (a === "down") throw new Error("library unreachable");
+      return { items: a === "none" ? [] : [{ title: "Piranesi", isOwned: true, isAvailable: a === "shelf", estimatedWaitDays: a === "shelf" ? 0 : a }] };
+    }
+    return [book({ status: "wanttoread" })];
+  });
+  return patches;
+}
+const checkCards = (args = {}) => TOOLS_BY_NAME.get("check_availability").handler(scopeFor(), { books: [{ title: "Piranesi", book_id: BOOK }], ...args });
+
+test("check_availability asks every card and answers with the best, naming it", async () => {
+  const patches = stubCards(TWO_CARDS, { spl: 40, kcls: "shelf" });
+  const out = await checkCards();
+  const [r] = out.results;
+  assert.deepEqual([r.library, r.library_key, r.available], ["King County", "kcls", true]);
+  assert.match(r.libby_url, /kcls/);
+  assert.deepEqual(r.at_each_library.map((a) => [a.library_key, a.available, a.wait_days]), [["spl", false, 40], ["kcls", true, 0]]);
+  assert.deepEqual(out.library_cards.map((c) => c.library_key), ["spl", "kcls"]);
+  assert.match(out.next_step, /Say which library/);
+  assert.equal(patches[0].libby_card, "kcls");
+  assert.equal(patches[0].libby_state, "available");
+});
+
+test("a library that can't be reached is unknown, never 'doesn't have it'", async () => {
+  // One down: the other still answers, and the reply says a check failed.
+  stubCards(TWO_CARDS, { spl: "down", kcls: 12 });
+  const some = await checkCards();
+  assert.deepEqual([some.results[0].library_key, some.results[0].wait_days], ["kcls", 12]);
+  assert.equal(some.results[0].at_each_library[0].check_failed, true);
+  assert.match(some.next_step, /unknown/);
+  // All down: nothing is claimed and nothing is cached.
+  const patches = stubCards({ libby_key: "spl" }, { spl: "down" });
+  const none = await checkCards();
+  assert.deepEqual([none.results[0].library_owns, none.results[0].check_failed], [null, true]);
+  assert.deepEqual(patches, []);
+});
+
+test("one card keeps the reply it always had; a one-off library isn't cached as the reader's own", async () => {
+  let patches = stubCards({ libby_key: "spl" }, { spl: 14, lapl: "shelf" });
+  const one = await checkCards();
+  assert.equal(one.library_key, "spl");
+  assert.ok(!("library_cards" in one) && !("at_each_library" in one.results[0]) && !("library" in one.results[0]));
+  assert.equal(patches.length, 1);
+  patches = stubCards(TWO_CARDS, { spl: 14, lapl: "shelf" });
+  assert.equal((await checkCards({ library_key: "LAPL" })).library_key, "lapl");
+  assert.deepEqual(patches, []);
+});
+
+test("set_hold records the card, refuses one they don't have, and asks when it isn't told", async () => {
+  const hold = (args) => TOOLS_BY_NAME.get("set_hold").handler(scopeFor(), { book_id: BOOK, weeks: 6, ...args });
+  let patches = stubCards(TWO_CARDS, {});
+  assert.equal((await hold({ library_key: "KCLS" })).library, "King County");
+  assert.equal(patches[0].hold_card, "kcls");
+
+  patches = stubCards(TWO_CARDS, {});
+  await assert.rejects(hold({ library_key: "nypl" }), /isn't one of their saved library cards/);
+  assert.deepEqual(patches, []);
+
+  assert.match((await hold({})).next_step, /which library/i);
+  assert.ok(!("hold_card" in patches[0])); // unsaid, so whatever was known stays
+  stubCards({ libby_key: "spl" }, {});
+  assert.ok(!("next_step" in await hold({})));
+});
+
+test("clearing the library code clears one card, but won't discard several", async () => {
+  const clear = async (settings) => {
+    let saved = null;
+    stubFetch((url, init) => { if (init?.method === "POST") saved = JSON.parse(init.body)[0].settings; return [{ settings }]; });
+    const failed = await TOOLS_BY_NAME.get("set_libby_key").handler(scopeFor(), { libby_key: null }).then(() => null, (e) => e.message);
+    return { saved, failed };
+  };
+  const one = await clear({ view: "grid", libby_key: "spl", libby_cards: [{ key: "spl" }] });
+  assert.deepEqual(one.saved, { view: "grid", libby_key: null, libby_cards: [], hold_limit: null });
+  const two = await clear(TWO_CARDS);
+  assert.equal(two.saved, null);
+  assert.match(two.failed, /Seattle, King County.*Settings/);
 });
 
 // ---- protocol -------------------------------------------------------------
