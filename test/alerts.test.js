@@ -30,8 +30,8 @@ test("a wanted book alerts when any card has it; a held book only when the hold'
 });
 
 // A fake world: one account, its books, and what the libraries say.
-function world({ settings = { alerts: true, libby_cards: cards }, books = [], sent = [], shelf = {}, failSend = false, email = "reader@example.com" } = {}) {
-  const log = { patched: [], recorded: [], forgotten: [], mails: [], asked: 0 };
+function world({ settings = { alerts: true, libby_cards: cards }, books = [], sent = [], shelf = {}, failSend = false, failClaim = false, taken = [], email = "reader@example.com" } = {}) {
+  const log = { patched: [], recorded: [], released: [], forgotten: [], mails: [], asked: 0 };
   return {
     log,
     deps: {
@@ -44,7 +44,17 @@ function world({ settings = { alerts: true, libby_cards: cards }, books = [], se
         books: async () => books,
         sent: async () => sent,
         patchBook: async (id, patch) => { log.patched.push([id, patch]); },
-        record: async (rows) => { log.recorded.push(...rows); },
+        // taken: rows another run recorded after this one read `sent`.
+        claim: async (rows) => {
+          if (failClaim) throw new Error("database down");
+          const added = rows.filter((r) => !taken.includes(r.book_id));
+          log.recorded.push(...added);
+          return added;
+        },
+        release: async (rows) => {
+          log.released.push(...rows);
+          log.recorded = log.recorded.filter((x) => !rows.some((r) => r.book_id === x.book_id && r.kind === x.kind));
+        },
         forget: async (id) => { log.forgotten.push(id); },
       },
       // shelf: { "<card>:<title>": answer }; anything else has a wait.
@@ -111,6 +121,45 @@ test("a library that cannot be reached says nothing; a refused email records not
   const out = await runAlerts(refused.deps);
   assert.deepEqual([out.emails, out.failed], [0, 1]);
   assert.deepEqual(refused.log.recorded, []); // so tomorrow tries again
+  assert.deepEqual(refused.log.released, [{ book_id: "a", kind: "available" }]);
+});
+
+test("a book that cannot be recorded is not emailed, so it cannot be emailed twice", async () => {
+  const w = world({ books: [want("a")], shelf: { "spl:Book a": SHELF }, failClaim: true });
+  const out = await runAlerts(w.deps);
+  assert.deepEqual(w.log.mails, []);
+  assert.deepEqual([out.emails, out.failed], [0, 1]);
+});
+
+test("two runs at once: each book goes out from the run that recorded it", async () => {
+  const shelf = { "spl:Book a": SHELF, "spl:Book b": SHELF };
+  const some = world({ books: [want("a"), want("b")], shelf, taken: ["a"] });
+  assert.equal((await runAlerts(some.deps)).alerts, 1);
+  assert.doesNotMatch(some.log.mails[0].text, /Book a/);
+  const none = world({ books: [want("a"), want("b")], shelf, taken: ["a", "b"] });
+  assert.deepEqual([(await runAlerts(none.deps)).failed, none.log.mails.length], [0, 0]);
+});
+
+test("a send with no clear answer is asked once more under the same key; a refusal is not", async () => {
+  const run = async (...replies) => {
+    const keys = [];
+    const send = resendSender("k", async (_url, init) => {
+      keys.push(init.headers["Idempotency-Key"]);
+      const status = replies.shift();
+      if (!status) throw new Error("timed out");
+      return { ok: status < 300, status };
+    });
+    const ok = await send({ to: "x" }).then(() => true, () => false);
+    return { ok, keys };
+  };
+  for (const [replies, ok] of [[[null, 200], true], [[500, 200], true], [[null, 409], true], [[null, null], false], [[503, 422], false]]) {
+    const r = await run(...replies);
+    assert.equal(r.ok, ok);
+    assert.equal(r.keys.length, 2);
+    assert.ok(r.keys[0] && r.keys[0] === r.keys[1]);
+  }
+  assert.deepEqual([(await run(422)).keys.length, (await run(200)).keys.length], [1, 1]);
+  assert.notEqual((await run(200)).keys[0], (await run(200)).keys[0]);
 });
 
 test("ebooks go out from StoryLib, in an email of their own", async () => {
@@ -190,6 +239,13 @@ test("the database and mail adapters ask for what they should, and nothing carri
   assert.equal(off.init.method, "POST");
   // Only alerts is sent; the database keeps the other settings.
   assert.deepEqual(JSON.parse(off.init.body), { p_account: ACCOUNT, p_patch: { alerts: false } });
+  await db.claim([{ book_id: "b1", kind: "available" }]);
+  assert.equal(seen.at(-1).init.headers.Prefer, "return=representation,resolution=ignore-duplicates");
+  await db.release([{ book_id: "b1", kind: "available" }, { book_id: "b2", kind: "available" }]);
+  assert.match(seen.at(-1).url, /book_alerts\?kind=eq\.available&book_id=in\.\("b1","b2"\)$/);
+  assert.equal(seen.at(-1).init.method, "DELETE");
+  const unreadable = supabaseDb("https://x.supabase.co", "k", async () => ({ ok: true, status: 201, json: async () => { throw new Error("cut off"); } }));
+  await assert.rejects(unreadable.claim([{ book_id: "b1", kind: "available" }]), /not readable/);
   assert.ok(seen.every((s) => !s.url.includes("service-key")));
 
   const mails = [];

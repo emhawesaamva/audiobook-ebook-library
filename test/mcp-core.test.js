@@ -218,7 +218,7 @@ test("filter values are escaped, so an injected PostgREST operator cannot widen 
 test("only the allowlisted tables are reachable", async () => {
   stubFetch(() => []);
   const scope = scopeFor();
-  for (const table of ["accounts", "app_settings", "feedback", "library_snapshots", "reading_goals", "rejected_recommendations"]) {
+  for (const table of ["accounts", "app_settings", "feedback", "library_snapshots", "reading_goals", "rejected_recommendations", "blocked_narrators"]) {
     await assert.rejects(() => scope.rest(table, "select=*"), /Table not permitted/);
   }
 });
@@ -230,6 +230,17 @@ test("the affiliate-tag read is SELECT-only and pinned to the one key", async ()
   assert.equal(calls.length, 1);
   assert.equal(calls[0].method, "GET");
   assert.ok(calls[0].url.includes("key=eq.affiliate_tag"), calls[0].url);
+});
+
+test("the blocked-narrator read is SELECT-only, pinned to the bound library, and never silently empty", async () => {
+  const calls = stubFetch(() => [{ name: "Ray Porter" }]);
+  assert.deepEqual(await scopeFor().listBlockedNarrators(), ["Ray Porter"]);
+  assert.equal(calls[0].method, "GET");
+  assert.ok(calls[0].url.includes(`blocked_narrators?profile_id=eq.${MINE}&`), calls[0].url);
+  assert.deepEqual(await scopeFor({ kind: "ebook" }).listBlockedNarrators(), []);
+  assert.equal(calls.length, 1); // ebooks have no narrators to ask about
+  globalThis.fetch = async () => ({ ok: false, status: 500 });
+  await assert.rejects(scopeFor().listBlockedNarrators(), McpScopeError);
 });
 
 test("a read-only token refuses every write", async () => {
@@ -706,6 +717,25 @@ test("the recommendation prompt wraps the profile in an actual request", async (
   assert.match(text, /suggest 3 audiobooks/);
   assert.match(text, /something bleak/);
   assert.match(text, /check_availability/);
+});
+
+test("a blocked narrator reaches the profile, the prompt and catalogue results", async () => {
+  const product = (asin, title, narrator) => ({ asin, title, authors: [{ name: "Andy Weir" }], narrators: [{ name: narrator }], language: "english" });
+  stubFetch((url) => {
+    if (url.includes("/profiles?")) return [{ ...PROFILE, account_id: ACCOUNT }];
+    if (url.includes("/blocked_narrators?")) return [{ name: "Ray Porter" }];
+    if (url.includes("/rest/v1/")) return [];
+    return { products: [product("B1", "Artemis", "Ray Porter"), product("B2", "Artemis", "Rosario Dawson")] };
+  });
+  const taste = await TOOLS_BY_NAME.get("get_taste_profile").handler(scopeFor(), {});
+  assert.match(taste.prompt_block, /NEVER WANT.*Ray Porter/);
+  assert.deepEqual(taste.data.blocked_narrators, ["Ray Porter"]);
+  assert.match((await PROMPTS[0].build(scopeFor())).messages[0].content.text, /NEVER WANT.*Ray Porter/);
+
+  const found = await TOOLS_BY_NAME.get("search_catalog").handler(scopeFor(), { query: "Artemis Andy Weir" });
+  const flags = Object.fromEntries(found.results.map((r) => [r.narrator, r.narrator_blocked]));
+  assert.deepEqual(flags, { "Ray Porter": true, "Rosario Dawson": undefined });
+  assert.match(found.next_step, /narrator_blocked/);
 });
 
 // ---- protocol -------------------------------------------------------------
