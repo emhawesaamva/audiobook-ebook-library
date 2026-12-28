@@ -29,6 +29,7 @@ export default function Settings({
   profile, profiles, books, session, cards = [],
   audibleSubscriber = false, onAudibleSubscriberChange,
   subs = {}, onSubsChange,
+  alerts = false, onAlertsChange,
   autoRecommend = true, onAutoRecommendChange,
   onSelectProfile, onRenameProfile, onAgeGroupChange, onDeleteProfile, onImportBooks, onUpdateBooks,
   onCardsChange, onRefreshDone, onClose, onSignOut, onToast,
@@ -315,6 +316,22 @@ export default function Settings({
           “Libby” action searches that library directly; without it, the universal OverDrive search is used. With several
           cards, each book is checked at all of them and shows the one where it is on the shelf, or has the shortest wait.
           Holds is how many holds that card allows, for the Libby Holds tab.
+        </p>
+
+        {/* Email alerts: off until switched on here. They need a library card,
+            because a card is what gets checked. */}
+        <label data-alerts-setting className={`mt-4 flex w-fit items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300 ${cards.length ? "cursor-pointer" : "opacity-60"}`}>
+          <input
+            type="checkbox" checked={!!alerts && cards.length > 0} disabled={!cards.length}
+            onChange={(e) => onAlertsChange?.(e.target.checked)}
+            className="accent-accent-500"
+          />
+          Email me when a book I want can be borrowed, or a hold may be ready
+        </label>
+        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+          {cards.length
+            ? `Your libraries are checked once a day for the books you want and the ones you have on hold, and anything new is sent to ${session?.user?.email ?? "your sign-in address"}. Each book is mentioned once. Every email has a link that turns this off.`
+            : "Save a library card above to use this."}
         </p>
 
         <label className="mt-4 flex w-fit cursor-pointer items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">

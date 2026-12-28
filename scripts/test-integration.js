@@ -131,6 +131,22 @@ const us = await a.rest("user_settings", {
 });
 check("user_settings upsert", us.status === 201 || us.status === 200);
 
+// 10b. merge_user_settings: a stale tab's save keeps what changed elsewhere
+const merge = (who, account, patch) => who.rest("rpc/merge_user_settings", { method: "POST", body: { p_account: account, p_patch: patch } });
+const settingsOf = async (who) => (await who.rest(`user_settings?account_id=eq.${who.userId}&select=theme,settings`)).data?.[0];
+await merge(a, a.userId, { alerts: true, view: "cards" });
+await serviceRest("rpc/merge_user_settings", { method: "POST", body: { p_account: a.userId, p_patch: { alerts: false } } });
+const staleSave = await merge(a, a.userId, { view: "list" });
+const merged = await settingsOf(a);
+check("settings merge: a later save doesn't turn alerts back on",
+  staleSave.status < 300 && merged?.settings?.alerts === false && merged?.settings?.view === "list" && merged?.theme === "light",
+  JSON.stringify(merged));
+await merge(b, b.userId, { view: "covers" });
+check("settings merge: creates the row when there is none", (await settingsOf(b))?.settings?.view === "covers");
+const crossMerge = await merge(b, a.userId, { alerts: true });
+check("settings merge: B cannot write A's settings", crossMerge.status >= 400 && (await settingsOf(a))?.settings?.alerts === false, `status ${crossMerge.status}`);
+check("settings merge: a patch that isn't an object is refused", (await merge(a, a.userId, [1])).status === 400);
+
 // 11. mcp_tokens: RLS, column grants, and the single-library scoping property
 // This is the only test that exercises the MCP's service-role data path against
 // a real database, so it matters more than the unit suite: mcp-scope.js bypasses

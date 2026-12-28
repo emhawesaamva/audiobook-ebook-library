@@ -164,12 +164,10 @@ export default function App({ session, onSignOut }) {
   const [size, setSize] = useState(localStorage.getItem("lib_size") ?? "large");
   const [prefs, setPrefs] = useState({}); // user_settings.settings jsonb (view, libby_key, size, …)
 
+  // Only the changed keys are sent: the rest of `prefs` may be out of date.
   const savePrefs = (patch) => {
-    setPrefs((p) => {
-      const merged = { ...p, ...patch };
-      db.saveUserSettings(uid, { settings: merged }).catch(() => {});
-      return merged;
-    });
+    setPrefs((p) => ({ ...p, ...patch }));
+    db.mergeUserSettings(uid, patch).catch(() => {});
   };
 
   // The reader's library cards, first card first (src/lib/libbyCards.js).
@@ -1429,6 +1427,8 @@ export default function App({ session, onSignOut }) {
           onAudibleSubscriberChange={(v) => savePrefs({ [config.prefs.storeSubscriber]: v })}
           subs={subs}
           onSubsChange={savePrefs}
+          alerts={prefs.alerts === true}
+          onAlertsChange={(v) => savePrefs({ alerts: v })}
           autoRecommend={prefs.auto_recommend !== false}
           onAutoRecommendChange={(v) => savePrefs({ auto_recommend: v })}
           onClose={() => { setSettingsOpen(false); setOnboarding(false); }}
