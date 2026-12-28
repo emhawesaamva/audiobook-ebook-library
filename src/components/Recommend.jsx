@@ -8,8 +8,8 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Dialog, Spinner, Stars, Cover, btnPrimary, btnSecondary, inputCls, labelCls } from "./shared.jsx";
 import { fetchRecommendations, friendlyAiError, tasteBlockFor, DEFAULT_PICKS, CANDIDATES, PROMPT_VERSION, DEFAULT_MODEL } from "../lib/ai.js";
-import { verifyPicks, startAtBookOne, makeExcluder, pickForSaving } from "../lib/recommend.js";
-import { searchBooks, seriesVolumes, resultToBook, libbyAvailability, libbyAcrossCards } from "../lib/metadata.js";
+import { verifyPicks, startAtBookOne, makeExcluder, matchPick, pickForSaving } from "../lib/recommend.js";
+import { searchBooks, browseBy, seriesVolumes, resultToBook, libbyAvailability, libbyAcrossCards } from "../lib/metadata.js";
 import { cardLabel } from "../lib/libbyCards.js";
 import { flattenBooks, libbySearchUrl, sameTitle } from "../lib/bookUtils.js";
 import { fieldWithRole } from "../kinds/fields.js";
@@ -100,6 +100,13 @@ const REJECT_REASONS = ["Not my kind of book", "Too long", NARRATOR_REASON, "Hea
 // A full-cast credit can run to dozens of names; offer the first few.
 const BLOCK_CHOICES = 6;
 
+// narrator: a full name, or "" for anyone. Kinds without narrators never set it.
+const NO_LIMITS = { maxLength: null, firstOnly: false, availableNow: false, narrator: "" };
+// How many of a narrator's books the model is told about, and how many known
+// names the narrator box suggests.
+const NARRATOR_TITLES = 40;
+const NARRATOR_HINTS = 30;
+
 // rejected: [{ title, reason }], the recommendations this library turned down.
 // blockedNarrators: names never to suggest; onBlockNarrator(name) adds one and
 // resolves to whether it was saved.
@@ -133,7 +140,7 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
   const [profileOpen, setProfileOpen] = useState(false);
   // Limits on what is shown, applied to the catalogue's and the library's own
   // data, never to what the model says about a book.
-  const [filters, setFilters] = useState({ maxLength: null, firstOnly: false, availableNow: false });
+  const [filters, setFilters] = useState(NO_LIMITS);
   const lengthSteps = config.kind === "ebook" ? [200, 300, 400, 600] : [300, 600, 900, 1200];
   const lengthLabel = (n) => (config.kind === "ebook" ? `${n} pages` : `${n / 60} hours`);
   const rejectedTitles = rejected.map((r) => r.title);
@@ -194,6 +201,24 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
     () => [...new Set(books.filter((b) => b.loved || Number(b.rating) >= 5).map((b) => b.author).filter(Boolean))],
     [books]);
   const secondary = fieldWithRole(config, "secondaryCreator");
+  // Read by a named narrator: the limit as typed, and the narrators already on
+  // the shelf (most books first) to pick from.
+  const narrator = secondary ? filters.narrator.trim() : "";
+  const knownNarrators = useMemo(() => {
+    if (!secondary) return [];
+    const count = new Map();
+    for (const b of owned) for (const n of creditNames(b[secondary.key])) count.set(n, (count.get(n) ?? 0) + 1);
+    return [...count].sort((a, b) => b[1] - a[1]).slice(0, NARRATOR_HINTS).map(([n]) => n);
+  }, [owned, secondary]);
+  // The catalogue's own list of what they have read, kept for the last name
+  // asked about. null when the catalogue didn't answer.
+  const listing = useRef({ name: "", reply: null });
+  const listedFor = async (name) => {
+    if (listing.current.name !== name || !listing.current.reply) {
+      listing.current = { name, reply: await browseBy("narrator", name, config.kind, NARRATOR_TITLES).catch(() => null) };
+    }
+    return listing.current.reply;
+  };
 
   // The model's candidates, checked against the catalogue and stripped of
   // anything owned or turned down. Returns { checked, picks }.
@@ -203,8 +228,18 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
     const fresh = candidates.filter((r) => !excluded(r));
     const results = [];
     report({ phase: "checking", total: fresh.length, results });
+    const readByThem = makeNarratorBlock(narrator ? [narrator] : []);
+    // With a narrator named, only their editions can match. Their own list is
+    // looked in first: a plain search may not return their edition at all.
+    const search = !narrator ? searchBooks : async (query, limit, kind) => {
+      const pick = fresh.find((r) => `${r.title} ${r.author ?? ""}`.trim() === query);
+      const theirs = listing.current.name === narrator ? listing.current.reply : null;
+      if (pick && matchPick(pick, theirs?.results)) return theirs;
+      const reply = await searchBooks(query, limit, kind);
+      return { ...reply, results: (reply.results ?? []).filter((r) => readByThem(r[secondary.key])) };
+    };
     const { checked, picks } = await verifyPicks(fresh, {
-      search: searchBooks, kind: config.kind, source: config.metadata.source, blockedNarrators,
+      search, kind: config.kind, source: config.metadata.source, blockedNarrators,
       onProgress: ({ pick, found, hit }) => { results.push({ title: hit?.title || pick.title, found, cover_url: hit?.cover_url ?? null }); report({ results: [...results] }); },
     });
     // A series they haven't started is offered from its first book.
@@ -220,6 +255,8 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
         const length = Number(config.effort.of(r.catalog));
         if (filters.maxLength && length > 0 && length > filters.maxLength) return false;
         if (filters.firstOnly && Number(r.catalog.series?.position) > 1) return false;
+        // Checked again: a series' first book may have had another narrator.
+        if (narrator && !readByThem(r.catalog[secondary.key])) return false;
         return true;
       });
     }
@@ -233,19 +270,26 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
     return { checked, picks: kept };
   };
   // The limits, said to the model too, so its candidates aim at them.
-  const limitsText = () => {
+  const limitsText = (theirs = null) => {
     const parts = [];
+    if (narrator) parts.push(`an audiobook narrated by ${narrator}`);
     if (filters.maxLength) parts.push(`no longer than ${lengthLabel(filters.maxLength)}`);
     if (filters.firstOnly) parts.push("a standalone or the first book of a series");
     if (filters.availableNow && libbyKey) parts.push("widely held by public libraries");
-    return parts.length ? `\n\nLimits: each pick must be ${parts.join("; ")}.` : "";
+    if (!parts.length) return "";
+    const excluded = makeExcluder({ owned, rejected: [...rejectedTitles, ...dismissed], blockedNarrators });
+    const titles = (theirs?.results ?? []).filter((r) => !excluded({ title: r.title, catalog: r })).map((r) => `${r.title} (${r.author})`);
+    return `\n\nLimits: each pick must be ${parts.join("; ")}.`
+      + (titles.length ? `\nBooks the catalogue lists as narrated by ${narrator}. Prefer the ones that fit: ${titles.join("; ")}.` : "");
   };
 
   const go = async () => {
-    if (!q.trim() || loading) return;
+    // A narrator alone is enough to ask for.
+    const ask = q.trim() || (narrator ? `Audiobooks narrated by ${narrator}` : "");
+    if (!ask || loading) return;
     setLoading(true);
     setRes(null);
-    setLastQ(q);
+    setLastQ(ask);
     setLibbyStatus({});
     setLastRejected(null);
     const startedAt = Date.now();
@@ -254,6 +298,14 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
       lines: thinkingLines({ books, profileName, ageGroup, rejected, config }),
       covers: waitingCovers(books),
     });
+    let theirs = null;
+    if (narrator) {
+      const refuse = (msg) => { setRes({ error: true, msg, retryable: false }); setProgress(null); setLoading(false); };
+      if (makeNarratorBlock(blockedNarrators)(narrator)) return refuse(`You asked never to be suggested books read by ${narrator}. Allow them again in Settings first.`);
+      theirs = await listedFor(narrator);
+      // The catalogue answered and has nobody by that name: no point asking.
+      if (theirs?.source === config.metadata.source && !theirs.results?.length) return refuse(`The catalogue has nothing read by “${narrator}”. Check the spelling, and use their full name.`);
+    }
     // Picks reach the screen as the model writes them. Each candidate is
     // checked on its own, in the model's order (best first), and its card
     // appears as soon as the catalogue confirms it.
@@ -298,7 +350,7 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
     };
     try {
       const result = await fetchRecommendations({
-        books, profileName, ageGroup, query: `${q}${limitsText()}`, model, effort, rejected, blockedNarrators, config,
+        books, profileName, ageGroup, query: `${ask}${limitsText(theirs)}`, model, effort, rejected, blockedNarrators, config,
         onPick, onHeadline: (h) => { headline = h; },
       });
       await queue;
@@ -313,7 +365,7 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
           : { headline, note: result.note, checked: true, searchId, shown: [], reserve: [] }));
         log(found.slice(0, DEFAULT_PICKS), "search", searchId);
         if (found.length) {
-          Promise.resolve(onSaveSearch?.({ id: searchId, query: q, filters, headline, picks: found.map((r) => pickForSaving(r, config)) })).catch(() => {});
+          Promise.resolve(onSaveSearch?.({ id: searchId, query: ask, filters, headline, picks: found.map((r) => pickForSaving(r, config)) })).catch(() => {});
         }
       }
     } catch (e) {
@@ -338,9 +390,10 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
     setLoadingMore(true);
     const seen = res.shown.map((r) => r.title);
     try {
+      const theirs = narrator ? await listedFor(narrator) : null;
       const result = await fetchRecommendations({
         books, profileName, ageGroup, model, effort, rejected, blockedNarrators, config,
-        query: `${lastQ}${limitsText()}\n\nGive me MORE recommendations for the same request. Do not repeat any of these already-suggested titles: ${seen.join(", ")}.`,
+        query: `${lastQ}${limitsText(theirs)}\n\nGive me MORE recommendations for the same request. Do not repeat any of these already-suggested titles: ${seen.join(", ")}.`,
       });
       const { picks } = await screen(result.recommendations, seen);
       const searchId = crypto.randomUUID();
@@ -360,7 +413,7 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
     const picks = (s.picks ?? []).filter((r) => !excluded(r));
     setQ(s.query);
     setLastQ(s.query);
-    setFilters({ maxLength: null, firstOnly: false, availableNow: false, ...(s.filters ?? {}) });
+    setFilters({ ...NO_LIMITS, ...(s.filters ?? {}) });
     setLibbyStatus({});
     setLastRejected(null);
     setRes({ headline: s.headline ?? "", note: "", checked: true, searchId: s.id, shown: picks.slice(0, DEFAULT_PICKS), reserve: picks.slice(DEFAULT_PICKS) });
@@ -468,6 +521,20 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
           <option value="">Any length</option>
           {lengthSteps.map((n) => <option key={n} value={n}>Up to {lengthLabel(n)}</option>)}
         </select>
+        {secondary && (
+          <>
+            <input
+              type="text" list="known-narrators" aria-label="Narrator" placeholder="Any narrator" maxLength={80}
+              value={filters.narrator}
+              onChange={(e) => setFilters((f) => ({ ...f, narrator: e.target.value }))}
+              onKeyDown={(e) => e.key === "Enter" && go()}
+              className={`w-40 rounded-full border px-3 py-1.5 font-medium ${narrator
+                ? "border-accent-600 bg-accent-100 text-accent-700 dark:bg-accent-700/20 dark:text-accent-400"
+                : "border-zinc-300/90 bg-white dark:border-zinc-700 dark:bg-zinc-900"}`}
+            />
+            <datalist id="known-narrators">{knownNarrators.map((n) => <option key={n} value={n} />)}</datalist>
+          </>
+        )}
         {[
           ["firstOnly", "Standalone or first in series", true],
           ["availableNow", cards.length > 1 ? "Available now at one of my libraries" : "Available now at my library", !!libbyKey],

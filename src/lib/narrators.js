@@ -9,6 +9,7 @@ export const narratorKey = (name) => String(name ?? "").normalize("NFKD").replac
   .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 // blocked: names. Returns credit -> true when any narrator on it is blocked.
+// Also how the Recommend tab's narrator limit tells whose edition it is.
 export function makeNarratorBlock(blocked = []) {
   const keys = new Set(blocked.map(narratorKey).filter(Boolean));
   return (credit) => keys.size > 0 && creditNames(credit).some((n) => keys.has(narratorKey(n)));

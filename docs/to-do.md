@@ -38,6 +38,14 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-28: plan leftovers. Phase 2: the Recommend tab can be limited to a
+  named narrator (AudioLib). The catalogue's own list for that narrator
+  (`by=narrator`) goes to the model, and only their editions are shown; it
+  needs the full name, and suggests the ones on the shelf. Phase 5: a third
+  alert, `wait_drop`, when a held book's library wait is at most half, and at
+  least two weeks less, than what is left of the recorded wait. Told once a
+  hold. Migration `20270105000000_wait_drop_alert.sql` widens the `book_alerts`
+  kind check and must be in production before the code.
 - 2026-12-28: alerts are recorded before they are sent, so a database fault can
   delay an email but not repeat it, and two runs at once can't both send. A
   failed send takes its record back. An unclear answer from Resend is asked
