@@ -105,6 +105,14 @@ export const CANDIDATES = 15;
 // changes to the prompts or the profile. Bump it when either changes what the
 // model is told.
 export const PROMPT_VERSION = "2026-12-27";
+
+// Output budget for a search. The default model reasons before it answers and
+// that reasoning is charged against max_tokens, so the budget has to cover the
+// thinking as well as the JSON. At 4000 a request for 15 candidates was cut off
+// mid-answer and nothing could be parsed. max_tokens is a cap, not a target:
+// an answer that needs less costs no more.
+export const SEARCH_MAX_TOKENS = 16000;
+export const AUTO_MAX_TOKENS = 8000;
 export const DEFAULT_MODEL = "claude-sonnet-5";
 
 // The taste profile exactly as the model receives it. The Recommend tab shows
@@ -121,7 +129,7 @@ export function tasteBlockFor({ books, profileName, ageGroup, rejected = [], con
 
 export async function fetchRecommendations({
   books, profileName, ageGroup, query, model, rejected = [],
-  candidates = CANDIDATES, maxTokens = 4000, config = kindConfig(DEFAULT_KIND),
+  candidates = CANDIDATES, maxTokens = SEARCH_MAX_TOKENS, config = kindConfig(DEFAULT_KIND),
 }) {
   const sys = config.prompts.recommenderSystem({
     tasteBlock: tasteBlockFor({ books, profileName, ageGroup, rejected, config }),
@@ -138,7 +146,11 @@ export async function fetchRecommendations({
   if (d.error) throw new Error(d.error.message);
   const allText = (d.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("\n");
   const jsonStr = extractJSON(allText);
-  if (!jsonStr) throw new Error("No JSON found in response");
+  // Say when the answer was cut off: that is a budget problem on our side, and
+  // "no JSON" alone sends whoever reads the log looking at the prompt.
+  if (!jsonStr) throw new Error(d.stop_reason === "max_tokens"
+    ? "No JSON found in response: cut off at max_tokens"
+    : "No JSON found in response");
   const parsed = JSON.parse(jsonStr);
   const recs = (parsed.recommendations ?? []).filter((r) => r.title && r.author);
   return { recommendations: recs, note: parsed.note ?? "", headline: parsed.headline ?? "" };

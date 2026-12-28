@@ -72,3 +72,21 @@ test("P-81 mapping and repair prompts", async () => {
   await repairImportRows([{ title: "x", rating: 9 }], [{ index: 0, book: { title: "x", rating: 9 }, reasons: ["rating out of range"] }], EBOOK);
   assert.ok(calls[1].system.includes("You fix malformed book records"));
 });
+
+test("a recommendation cut off at max_tokens says so, and asks for room to think", async () => {
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, init) => {
+    calls.push(JSON.parse(init.body));
+    const body = JSON.stringify({ stop_reason: "max_tokens", content: [{ type: "text", text: '{"headline":"x","recommendations":[{"title":"A"' }] });
+    return { ok: true, status: 200, headers: new Map(), text: async () => body, json: async () => JSON.parse(body) };
+  };
+  try {
+    await assert.rejects(
+      fetchRecommendations({ books: LIBRARY, profileName: "Sam", ageGroup: "adult", query: "anything" }),
+      /cut off at max_tokens/,
+    );
+    // The model's reasoning is charged against max_tokens: 4000 was not enough.
+    assert.ok(calls[0].max_tokens >= 16000);
+  } finally { globalThis.fetch = realFetch; }
+});
