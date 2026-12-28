@@ -1,5 +1,6 @@
 // Series detail dialog: header metadata plus the volume list, with add/edit/
 // delete per volume and a "fetch missing volumes" action driven by metadata.
+import { cardForBook, cardLabel } from "../lib/libbyCards.js";
 import { useState } from "react";
 import { Dialog, Stars, StatusChip, Cover, Spinner, btnSecondary, ConfirmRow } from "./shared.jsx";
 import BookForm from "./BookForm.jsx";
@@ -55,7 +56,7 @@ function SeriesQualityCurve({ books }) {
   );
 }
 
-export default function SeriesModal({ series, recommenders = [], allTags = [], libbyKey, affiliateTag, onLibbyHold, onQueueToggle, onClose, onSaveSub, onDeleteSub, onEditHeader, onDeleteSeries, onAddVolumes, onToast }) {
+export default function SeriesModal({ series, recommenders = [], allTags = [], libbyKey, cards = [], affiliateTag, onLibbyHold, onQueueToggle, onClose, onSaveSub, onDeleteSub, onEditHeader, onDeleteSeries, onAddVolumes, onToast }) {
   const { t, config } = useKind();
   const secondary = fieldWithRole(config, "secondaryCreator");
   const [subForm, setSubForm] = useState(null);
@@ -182,7 +183,8 @@ export default function SeriesModal({ series, recommenders = [], allTags = [], l
                 {openMenu === b.id && (
                   <ActionMenu
                     book={b}
-                    libbyKey={libbyKey}
+                    libbyKey={cardForBook(b, cards)?.key ?? libbyKey}
+                    libbyName={cards.length > 1 ? cardLabel(cardForBook(b, cards)) : null}
                     affiliateTag={affiliateTag}
                     onEdit={() => setSubForm(b)}
                     onDelete={async () => { await onDeleteSub(b.id); onToast?.({ text: `Deleted "${b.title}"` }); }}

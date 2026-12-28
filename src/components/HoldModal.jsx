@@ -7,15 +7,21 @@ import { Dialog, btnPrimary, btnSecondary, inputCls, labelCls } from "./shared.j
 import { hasHold, holdWeeksLeft, libbySearchUrl } from "../lib/bookUtils.js";
 import { libbyAvailability } from "../lib/metadata.js";
 import { suggestedHoldWeeks } from "../lib/libbyStatus.js";
+import { cardLabel } from "../lib/libbyCards.js";
 import { Clock, ExternalLink } from "lucide-react";
 import { useKind } from "../kinds/KindContext.jsx";
 
 // Common Libby quotes, so the usual answer is one click rather than typing.
 const PRESETS = [1, 2, 4, 8, 12, 20];
 
-export default function HoldModal({ book, editing = false, chosen = false, suggestWeeks = null, willAdd = false, libbyKey = null, onSave, onClear, onClose }) {
+// cards: the reader's library cards; card: the code of the one this hold is
+// (or is most likely to be) on. With more than one card the form asks which,
+// and the wait it looks up is that library's.
+export default function HoldModal({ book, editing = false, chosen = false, suggestWeeks = null, willAdd = false, cards = [], card = null, onSave, onClear, onClose }) {
   const { tRich, config } = useKind();
   const existing = hasHold(book);
+  const [cardKey, setCardKey] = useState(cards.some((c) => c.key === card) ? card : cards[0]?.key ?? null);
+  const libbyKey = cardKey;
   const [weeks, setWeeks] = useState(
     existing ? String(book.hold_weeks) : suggestWeeks ? String(suggestWeeks) : ""
   );
@@ -33,6 +39,7 @@ export default function HoldModal({ book, editing = false, chosen = false, sugge
   useEffect(() => {
     if (!libbyKey || existing) return;
     let cancelled = false;
+    setAvailState("loading");
     libbyAvailability(libbyKey, book.title, book.author, config.kind)
       .then((s) => {
         if (cancelled) return;
@@ -51,7 +58,7 @@ export default function HoldModal({ book, editing = false, chosen = false, sugge
   const submit = async () => {
     if (!valid || busy) return;
     setBusy(true);
-    try { await onSave(n); } finally { setBusy(false); }
+    try { await onSave(n, cardKey); } finally { setBusy(false); }
   };
 
   const clear = async () => {
@@ -103,6 +110,17 @@ export default function HoldModal({ book, editing = false, chosen = false, sugge
         >
           <ExternalLink className="h-3.5 w-3.5" /> Open it in Libby
         </a>
+      )}
+      {cards.length > 1 && (
+        <div className="mb-3">
+          <label className={labelCls} htmlFor="hold-card">Which library card?</label>
+          <select
+            id="hold-card" value={cardKey ?? ""} onChange={(e) => setCardKey(e.target.value)}
+            className={`${inputCls} cursor-pointer`}
+          >
+            {cards.map((c) => <option key={c.key} value={c.key}>{cardLabel(c)}</option>)}
+          </select>
+        </div>
       )}
       {!existing && <AvailabilityNote state={availState} avail={avail} seeded={suggestWeeks != null} />}
 

@@ -1,4 +1,5 @@
 import { kindConfig, DEFAULT_KIND } from "../kinds/index.js";
+import { bestAvailability } from "./libbyCards.js";
 // Browser client for the metadata proxy (api/metadata.js in prod,
 // Vite middleware in dev — same handler).
 //
@@ -19,6 +20,17 @@ export async function libbyAvailability(libraryKey, title, author, kind = "audio
   );
   if (!r.ok) throw new Error("Availability check failed");
   return r.json();
+}
+
+// The same check at every card, answered with the best of them: on the shelf
+// anywhere wins, then the shortest wait (src/lib/libbyCards.js). Resolves to
+// { card, avail, answers }; rejects only when no library answered.
+export async function libbyAcrossCards(cards, title, author, kind = "audiobook") {
+  const answers = await Promise.all(cards.map((card) =>
+    libbyAvailability(card.key, title, author, kind).then((avail) => ({ card, avail }), () => ({ card, avail: null }))));
+  const best = bestAvailability(answers);
+  if (!best) throw new Error("Availability check failed");
+  return best;
 }
 
 // The catalogue's books by one author, or (audiobooks) read by one narrator.

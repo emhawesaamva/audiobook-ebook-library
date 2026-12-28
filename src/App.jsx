@@ -4,7 +4,8 @@ import { useState, useMemo, useEffect, useCallback, useRef, lazy, Suspense } fro
 import * as dbModule from "./lib/db.js";
 import { fetchRecommendations, autoRecommendQuery, PROMPT_VERSION, DEFAULT_MODEL, AUTO_MAX_TOKENS, AUTO_EFFORT } from "./lib/ai.js";
 import { verifyPicks, startAtBookOne, makeExcluder } from "./lib/recommend.js";
-import { searchBooks as metaSearch, seriesVolumes, resultToBook, libbyAvailability } from "./lib/metadata.js";
+import { searchBooks as metaSearch, seriesVolumes, resultToBook, libbyAcrossCards } from "./lib/metadata.js";
+import { cardsFromPrefs, prefsForCards, cardForBook, cardLabel } from "./lib/libbyCards.js";
 import { getStatus, calcSeriesRating, flattenBooks, sameTitle, hasHold, today, withStatusEffects, libraryCounts, statusLabels } from "./lib/bookUtils.js";
 import { booksNeedingLibbyCheck, toLibbyState } from "./lib/libbyStatus.js";
 import { BookCardGrid, BookCoverTile, BookListRow } from "./components/BookCard.jsx";
@@ -168,6 +169,19 @@ export default function App({ session, onSignOut }) {
       db.saveUserSettings(uid, { settings: merged }).catch(() => {});
       return merged;
     });
+  };
+
+  // The reader's library cards, first card first (src/lib/libbyCards.js).
+  const cards = useMemo(() => cardsFromPrefs(prefs), [prefs.libby_cards, prefs.libby_key, prefs.hold_limit]);
+  // Saving the list also stamps when the set of libraries changed:
+  // availability cached before then asked a different set, so it is looked up
+  // again.
+  // Only when the libraries themselves change: a new name or hold limit asks
+  // nothing different of them.
+  const saveCards = (list) => {
+    const next = prefsForCards(list);
+    const same = next.libby_cards.map((c) => c.key).join(",") === cards.map((c) => c.key).join(",");
+    savePrefs(same ? next : { ...next, libby_cards_changed_at: new Date().toISOString() });
   };
 
   // Audible upsell after adding/wanting a book. Hidden for self-identified
@@ -414,15 +428,17 @@ export default function App({ session, onSignOut }) {
   // instantly from the library load. Anything older than a day is refreshed in
   // the background, a few at a time — this hits an undocumented OverDrive
   // endpoint, so it stays deliberately unhurried and capped per visit.
+  // With several cards each book is asked of every one, and the best answer
+  // is the one kept, with the card it came from.
   const libbyChecked = useRef(new Set());
+  const cardKeys = cards.map((c) => c.key).join(",");
   useEffect(() => {
-    const key = prefs.libby_key;
-    if (!booksReady || !activeId || !key) return;
-    const mark = `${activeId}:${key}`;
+    if (!booksReady || !activeId || !cards.length) return;
+    const mark = `${activeId}:${cardKeys}`;
     if (libbyChecked.current.has(mark)) return;
     libbyChecked.current.add(mark);
 
-    const due = booksNeedingLibbyCheck(books, { limit: 40 });
+    const due = booksNeedingLibbyCheck(books, { limit: 40, since: prefs.libby_cards_changed_at });
     if (!due.length) return;
 
     const profileId = activeId;
@@ -436,7 +452,8 @@ export default function App({ session, onSignOut }) {
           if (activeIdRef.current !== profileId) return;
           let patch;
           try {
-            patch = toLibbyState(await libbyAvailability(key, book.title, book.author, config.kind));
+            const best = await libbyAcrossCards(cards, book.title, book.author, config.kind);
+            patch = { ...toLibbyState(best.avail), libby_card: best.card.key };
           } catch {
             continue; // transient; try again next visit rather than caching a lie
           }
@@ -450,7 +467,7 @@ export default function App({ session, onSignOut }) {
       if (changed && activeIdRef.current === profileId) await refreshBooks(profileId);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [booksReady, activeId, prefs.libby_key]);
+  }, [booksReady, activeId, cardKeys]);
 
   // ---- mutations ----
   const saveBook = async (fields, { targetSeriesId } = {}) => {
@@ -610,6 +627,7 @@ export default function App({ session, onSignOut }) {
     await db.updateBook(book.id, {
       hold_weeks: null,
       hold_date: null,
+      hold_card: null,
       status: "reading",
       date_started: book.date_started || today(),
       queue_position: null,
@@ -621,8 +639,9 @@ export default function App({ session, onSignOut }) {
   // ---- library holds ----
   // A hold is an indicator, not a status. The one status side effect: a book
   // you went and placed a hold on is plainly no longer just "recommended".
-  const saveHold = guard(async (book, weeks) => {
-    const stamp = { hold_weeks: weeks, hold_date: today() };
+  // card: the library card the hold is on (its code), when there are several.
+  const saveHold = guard(async (book, weeks, card = null) => {
+    const stamp = { hold_weeks: weeks, hold_date: today(), hold_card: card || null };
     if (book.id) {
       const patch = { ...stamp };
       if (book.status === "recommended") patch.status = "wanttoread";
@@ -655,7 +674,7 @@ export default function App({ session, onSignOut }) {
   });
 
   const clearHold = guard(async (book) => {
-    await db.updateBook(book.id, { hold_weeks: null, hold_date: null });
+    await db.updateBook(book.id, { hold_weeks: null, hold_date: null, hold_card: null });
     await refreshBooks();
     setHold(null);
     setToast({ text: "Hold cleared" });
@@ -667,8 +686,9 @@ export default function App({ session, onSignOut }) {
   // `chosen` separates the two ways in: the Libby link raises this alongside the
   // navigation, so it has to ask whether a hold happened at all; the card menu's
   // "Put on hold" was picked on purpose, so it states what it does instead.
-  const promptHold = (book, suggestWeeks = null, { chosen = false } = {}) =>
-    setHold({ book, editing: hasHold(book), chosen, suggestWeeks });
+  // `card`: the library card the caller already knows the wait is at.
+  const promptHold = (book, suggestWeeks = null, { chosen = false, card = null } = {}) =>
+    setHold({ book, editing: hasHold(book), chosen, suggestWeeks, card: card ?? cardForBook(book, cards)?.key ?? null });
 
   const startListening = guard(async (book) => {
     await db.updateBook(book.id, { status: "reading", date_started: today(), queue_position: null });
@@ -834,7 +854,9 @@ export default function App({ session, onSignOut }) {
 
   const cardProps = (b) => ({
     book: b,
-    libbyKey: prefs.libby_key,
+    // Each book's Libby link opens the card its hold or best availability is at.
+    libbyKey: cardForBook(b, cards)?.key,
+    libbyName: cards.length > 1 ? cardLabel(cardForBook(b, cards)) : null,
     affiliateTag: appSettings.affiliate_tag || null,
     onEdit: () => (b._parentSeries ? setSeriesOpen(b._parentSeries.id) : setForm({ book: b })),
     onDelete: () => removeBook(b),
@@ -1212,10 +1234,12 @@ export default function App({ session, onSignOut }) {
         {tab === "holds" && (
           <Holds
             books={books}
-            libbyKey={prefs.libby_key}
+            cards={cards}
             holdLimit={prefs.hold_limit}
-            onHoldLimit={(n) => savePrefs({ hold_limit: n })}
-            onEditHold={(book) => setHold({ book, editing: true })}
+            onCardLimit={(key, n) => (key
+              ? saveCards(cards.map((c) => (c.key === key ? { ...c, limit: n } : c)))
+              : savePrefs({ hold_limit: n }))}
+            onEditHold={(book) => setHold({ book, editing: true, card: cardForBook(book, cards)?.key ?? null })}
             onBorrowed={markBorrowed}
           />
         )}
@@ -1238,7 +1262,8 @@ export default function App({ session, onSignOut }) {
             ageGroup={activeProfile.age_group}
             model={appSettings.default_model}
             effort={appSettings.search_effort}
-            libbyKey={prefs.libby_key}
+            libbyKey={cards[0]?.key}
+            cards={cards}
             affiliateTag={appSettings.affiliate_tag || null}
             rejected={rejected}
             onReject={rejectTitle}
@@ -1248,7 +1273,7 @@ export default function App({ session, onSignOut }) {
             onDeleteSearch={forgetSearch}
             onLogPicks={(rows) => db.logRecommendations(activeId, rows)}
             onPickOutcome={db.setRecommendationOutcome}
-            onLibbyKeyChange={(k) => savePrefs({ libby_key: k })}
+            onLibbyKeyChange={(k) => saveCards([{ key: k }, ...cards])}
             onLibbyHold={promptHold}
             onAdd={async (fields) => { const row = await db.createBook({ ...fields, profile_id: activeId }); refreshBooks(); maybePromoteAudible(fields); return row; }}
             onRate={async (id, rating) => { await db.updateBook(id, { rating }); refreshBooks(); }}
@@ -1292,8 +1317,9 @@ export default function App({ session, onSignOut }) {
           chosen={hold.chosen}
           suggestWeeks={hold.suggestWeeks}
           willAdd={!hold.book.id}
-          libbyKey={prefs.libby_key}
-          onSave={(weeks) => saveHold(hold.book, weeks)}
+          cards={cards}
+          card={hold.card}
+          onSave={(weeks, card) => saveHold(hold.book, weeks, card)}
           onClear={() => clearHold(hold.book)}
           onClose={() => setHold(null)}
         />
@@ -1304,7 +1330,8 @@ export default function App({ session, onSignOut }) {
           series={activeSeries}
           recommenders={recommenders}
           allTags={allTags}
-          libbyKey={prefs.libby_key}
+          libbyKey={cards[0]?.key}
+          cards={cards}
           onLibbyHold={promptHold}
           onQueueToggle={queueToggle}
           affiliateTag={appSettings.affiliate_tag || null}
@@ -1371,8 +1398,8 @@ export default function App({ session, onSignOut }) {
           onImportBooks={importBooks}
           onUpdateBooks={updateBooks}
           onRefreshDone={refreshBooks}
-          libbyKey={prefs.libby_key ?? ""}
-          onLibbyKeyChange={(k) => savePrefs({ libby_key: k })}
+          cards={cards}
+          onCardsChange={saveCards}
           audibleSubscriber={!!prefs[config.prefs.storeSubscriber]}
           onAudibleSubscriberChange={(v) => savePrefs({ [config.prefs.storeSubscriber]: v })}
           autoRecommend={prefs.auto_recommend !== false}

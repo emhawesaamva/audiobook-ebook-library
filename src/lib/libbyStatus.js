@@ -60,13 +60,19 @@ export function isLibbyStale(book, now = Date.now(), maxAgeMs = LIBBY_MAX_AGE_MS
 
 // Books worth a lookup right now: tracked status, stale, and not a series
 // header (headers have no status of their own).
-export function booksNeedingLibbyCheck(books, { now = Date.now(), limit = Infinity } = {}) {
+//
+// since: when the reader's library cards last changed (ISO time). A check made
+// before that asked a different set of libraries, so it is stale whatever its
+// age.
+export function booksNeedingLibbyCheck(books, { now = Date.now(), limit = Infinity, since = null } = {}) {
+  const changed = since ? new Date(since).getTime() : NaN;
+  const outdated = (c) => Number.isFinite(changed) && !(new Date(c.libby_checked_at).getTime() >= changed);
   const out = [];
   for (const b of books) {
     const candidates = b.is_series ? (b.books ?? []) : [b];
     for (const c of candidates) {
       if (!LIBBY_TRACKED_STATUSES.includes(c.status)) continue;
-      if (!isLibbyStale(c, now)) continue;
+      if (!isLibbyStale(c, now) && !outdated(c)) continue;
       out.push(c);
       if (out.length >= limit) return out;
     }

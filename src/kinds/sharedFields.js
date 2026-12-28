@@ -78,8 +78,8 @@ export const SHARED_FIELDS = [
   { key: "read_count", column: false, type: "integer", label: "Times read", mapHint: "total times read", in: { mappable: 16 } },
   { key: "tags", type: "tags", label: "Tags",
     in: { mappable: 15, export: 17, form: { at: 20, empty: [] }, mcp: { at: 22, schema: { type: "array", items: { type: "string" } } } } },
-  { key: "hold_weeks" }, { key: "hold_date" },
-  { key: "libby_state" }, { key: "libby_wait_days" }, { key: "libby_checked_at" },
+  { key: "hold_weeks" }, { key: "hold_date" }, { key: "hold_card" },
+  { key: "libby_state" }, { key: "libby_wait_days" }, { key: "libby_checked_at" }, { key: "libby_card" },
   { key: "source", type: "text", in: { mcp: { at: 23, schema: { type: "string", enum: "$SOURCES" } }, catalogMcp: 11, seriesCopy: 14 } },
 ];
 

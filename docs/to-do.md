@@ -38,6 +38,29 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-28: several library cards (plan "Phase 3", the rest of it). Up to
+  five Libby cards in Settings, each a code, a name and a hold limit
+  (`libby_cards` in user settings; `libby_key` and `hold_limit` stay the first
+  card's, for the MCP server). Every tracked book is checked at each card and
+  the best answer is cached with its card (`books.libby_card`: on the shelf,
+  else the shortest wait; `src/lib/libbyCards.js`). A hold records its card
+  (`books.hold_card`); the Holds tab counts slots per card. Recommend's
+  "available now" covers every card and each pick names its card. Migration
+  `20270101000000_library_cards.sql` was applied to production on 2026-12-28,
+  before the code. Changing the cards makes cached availability stale
+  (`libby_cards_changed_at`). The MCP server still reads the first card only.
+- 2026-12-28: search speed. The owned-title check no longer re-derives every
+  title's key on each call (63 ms to 1 ms a render at 320 books), the shelves
+  are memoised, candidates are looked up in parallel, and a search asks the
+  model for medium effort (`app_settings.search_effort` overrides; the
+  auto-recommender uses low). The effect of the effort change on wait and on
+  pick quality has not been measured.
+- 2026-12-28: library fixes (#102): the drawer's Finished opens the edit form
+  for a rating; the rating filter has "Not rated"; the list view's book menu
+  opens at the pointer; card and cover grids start a new row per status or
+  star rating; the store offer is not shown for a book added as finished; a
+  pick added as finished can be rated on its card; the add form says when a
+  book is already in the library.
 - 2026-12-27: shelf "Well loved in <genre>" for the reader's two most enjoyed
   genres (`/api/metadata?by=genre&name=`, `browseGenre` in
   `api/_lib/metadata-core.js`): Audible best sellers in the matching category

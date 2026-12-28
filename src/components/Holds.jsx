@@ -5,7 +5,8 @@ import { Cover, StatusChip } from "./shared.jsx";
 import {
   getStatus, hasHold, holdWeeksLeft, holdGroupLabel, libbySearchUrl,
 } from "../lib/bookUtils.js";
-import { bridgePicks, holdBudget, holdLikelyReady } from "../lib/holdQueue.js";
+import { bridgePicks, holdBudgets, holdLikelyReady } from "../lib/holdQueue.js";
+import { cardForBook, cardLabel } from "../lib/libbyCards.js";
 import { Clock, Pencil, Library, BookCheck } from "lucide-react";
 import { useKind } from "../kinds/KindContext.jsx";
 
@@ -15,54 +16,66 @@ const days = (n) => `${n} day${n === 1 ? "" : "s"}`;
 // next, and what is on the shelf now that fits before the next hold lands.
 // All of it is worked out from the library (src/lib/holdQueue.js); nothing is
 // asked of a model.
-function QueuePanel({ books, libbyKey, holdLimit, onHoldLimit }) {
+//
+// cards: the reader's library cards. With none set up the panel still counts
+// holds against one unnamed card, whose limit is holdLimit. With several, each
+// card has its own line, and every suggestion names the card it is at.
+function QueuePanel({ books, cards, holdLimit, onCardLimit }) {
   const { config } = useKind();
-  const budget = holdBudget(books, holdLimit);
+  const list = cards.length ? cards : [{ key: null, name: "", limit: holdLimit }];
+  const several = list.length > 1;
+  const budget = holdBudgets(books, list);
   const bridge = bridgePicks(books, config);
-  const link = (book) => libbySearchUrl(book, libbyKey, config.libby.searchSegment);
+  const link = (book) => libbySearchUrl(book, cardForBook(book, cards)?.key, config.libby.searchSegment);
+  const at = (book) => (several ? ` at ${cardLabel(cardForBook(book, cards))}` : "");
+  const full = budget.cards.filter((c) => c.left === 0);
   const unit = config.kind === "ebook" ? "pages" : "minutes";
   const row = "flex items-center gap-2 py-1 text-sm";
 
   return (
     <div data-hold-queue className="mb-4 space-y-3 rounded-xl border border-zinc-300/90 bg-white p-3 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-hold-budget>
-        <span className="font-semibold">
-          {budget.limit == null
-            ? `${budget.used} hold${budget.used === 1 ? "" : "s"} recorded`
-            : `${budget.used} of ${budget.limit} holds used · ${budget.left} left`}
-        </span>
-        <label className="ml-auto flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-          My card allows
-          <input
-            key={budget.limit ?? "unset"} type="number" min="1" max="99" inputMode="numeric" aria-label="Holds my library card allows"
-            defaultValue={budget.limit ?? ""} placeholder="?"
-            onBlur={(e) => {
-              const n = Math.floor(Number(e.target.value));
-              const next = n > 0 && n < 100 ? n : null;
-              if (next !== budget.limit) onHoldLimit?.(next);
-            }}
-            className="w-14 rounded-md border border-zinc-300/90 bg-white px-1.5 py-1 text-center text-sm dark:border-zinc-700 dark:bg-zinc-900"
-          />
-          holds
-        </label>
-      </div>
+      {budget.cards.map(({ card, used, limit, left }) => (
+        <div key={card.key ?? "card"} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-hold-budget>
+          <span className="font-semibold">
+            {several && <span data-hold-card>{cardLabel(card)}: </span>}
+            {limit == null
+              ? `${used} hold${used === 1 ? "" : "s"} recorded`
+              : `${used} of ${limit} holds used · ${left} left`}
+          </span>
+          <label className="ml-auto flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+            {several ? "This card allows" : "My card allows"}
+            <input
+              key={`${card.key}:${limit ?? "unset"}`} type="number" min="1" max="99" inputMode="numeric"
+              aria-label={several ? `Holds ${cardLabel(card)} allows` : "Holds my library card allows"}
+              defaultValue={limit ?? ""} placeholder="?"
+              onBlur={(e) => {
+                const n = Math.floor(Number(e.target.value));
+                const next = n > 0 && n < 100 ? n : null;
+                if (next !== limit) onCardLimit?.(card.key, next);
+              }}
+              className="w-14 rounded-md border border-zinc-300/90 bg-white px-1.5 py-1 text-center text-sm dark:border-zinc-700 dark:bg-zinc-900"
+            />
+            holds
+          </label>
+        </div>
+      ))}
 
       {budget.worth.length > 0 && (
         <div data-hold-worth>
           <div className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
             Worth a hold next (longest waits first)
           </div>
-          {budget.worth.map((b) => (
+          {budget.worth.map(({ book: b }) => (
             <div key={b.id ?? b.title} className={row}>
               <a href={link(b)} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate font-medium hover:underline">{b.title}</a>
               <span className="shrink-0 text-xs text-zinc-500 dark:text-zinc-400">
-                {b.libby_wait_days != null ? `about ${days(Number(b.libby_wait_days))} if placed now` : "all copies out"}
+                {b.libby_wait_days != null ? `about ${days(Number(b.libby_wait_days))} if placed now` : "all copies out"}{at(b)}
               </span>
             </div>
           ))}
         </div>
       )}
-      {budget.limit != null && budget.left === 0 && (
+      {full.length > 0 && full.length === budget.cards.length && (
         <p className="text-xs text-zinc-500 dark:text-zinc-400">Every hold slot is in use. The next one frees up when a hold comes through.</p>
       )}
 
@@ -85,12 +98,12 @@ function QueuePanel({ books, libbyKey, holdLimit, onHoldLimit }) {
                 <div key={book.id ?? book.title} className={row}>
                   <a href={link(book)} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate font-medium hover:underline">{book.title}</a>
                   <span className="shrink-0 text-xs text-zinc-500 dark:text-zinc-400">
-                    {config.effort.short(book)} · about {days(n)} for you
+                    {config.effort.short(book)} · about {days(n)} for you{at(book)}
                   </span>
                 </div>
               ))}
               <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
-                Available now at your library. Your pace: about {Math.round(bridge.pace.perDay)} {unit} a day, from {bridge.pace.books} books finished in the last {bridge.pace.window} days.
+                {several ? "Available now at the library named." : "Available now at your library."} Your pace: about {Math.round(bridge.pace.perDay)} {unit} a day, from {bridge.pace.books} books finished in the last {bridge.pace.window} days.
               </p>
             </>
           )}
@@ -100,7 +113,7 @@ function QueuePanel({ books, libbyKey, holdLimit, onHoldLimit }) {
   );
 }
 
-export default function Holds({ books, libbyKey, holdLimit, onHoldLimit, onEditHold, onBorrowed }) {
+export default function Holds({ books, cards = [], holdLimit, onCardLimit, onEditHold, onBorrowed }) {
   // Series members can carry their own hold, so walk headers and children
   // alike; a header itself never has one (its status is derived).
   const held = books
@@ -111,7 +124,7 @@ export default function Holds({ books, libbyKey, holdLimit, onHoldLimit, onEditH
     .map((b) => ({ book: b, weeksLeft: holdLikelyReady(b) ? 0 : holdWeeksLeft(b), live: holdLikelyReady(b) }))
     .sort((a, z) => a.weeksLeft - z.weeksLeft || (a.book.title ?? "").localeCompare(z.book.title ?? ""));
 
-  const panel = <QueuePanel books={books} libbyKey={libbyKey} holdLimit={holdLimit} onHoldLimit={onHoldLimit} />;
+  const panel = <QueuePanel books={books} cards={cards} holdLimit={holdLimit} onCardLimit={onCardLimit} />;
 
   if (!held.length) {
     return (
@@ -168,7 +181,8 @@ export default function Holds({ books, libbyKey, holdLimit, onHoldLimit, onEditH
               book={row.book}
               weeksLeft={row.weeksLeft}
               live={row.live}
-              libbyKey={libbyKey}
+              libbyKey={cardForBook(row.book, cards)?.key}
+              cardName={cards.length > 1 ? cardLabel(cardForBook(row.book, cards)) : null}
               onEditHold={() => onEditHold(row.book)}
               onBorrowed={() => onBorrowed(row.book)}
             />
@@ -179,7 +193,7 @@ export default function Holds({ books, libbyKey, holdLimit, onHoldLimit, onEditH
   );
 }
 
-function HoldRow({ book, weeksLeft, live, libbyKey, onEditHold, onBorrowed }) {
+function HoldRow({ book, weeksLeft, live, libbyKey, cardName, onEditHold, onBorrowed }) {
   const { t, config } = useKind();
   const placed = new Date(`${book.hold_date}T00:00:00`);
   const elapsed = Math.max(0, Math.round((Date.now() - placed) / 86_400_000 / 7));
@@ -197,6 +211,7 @@ function HoldRow({ book, weeksLeft, live, libbyKey, onEditHold, onBorrowed }) {
           {book._parentSeries && <span className="text-accent-600"> · {book._parentSeries.title}</span>}
         </div>
         <div className="mt-0.5 text-[11px] text-zinc-400 dark:text-zinc-500">
+          {cardName && <span data-hold-row-card>{cardName} · </span>}
           {book.hold_weeks}-week hold · placed {elapsed === 0 ? "this week" : `${elapsed} week${elapsed === 1 ? "" : "s"} ago`}
           {live && <span data-hold-live className="font-semibold text-accent-600"> · copies are on the shelf now</span>}
           <span className="sm:hidden">
