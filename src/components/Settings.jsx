@@ -339,7 +339,7 @@ export default function Settings({
           Holds is how many holds that card allows, for the Libby Holds tab.
         </p>
 
-        {/* Email alerts: off until switched on here. They need a library card,
+        {/* Email alerts: on for new accounts (20270107000000). They need a library card,
             because a card is what gets checked. */}
         <label data-alerts-setting className={`mt-4 flex w-fit items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300 ${cards.length ? "cursor-pointer" : "opacity-60"}`}>
           <input

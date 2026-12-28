@@ -206,6 +206,10 @@ export default function OnboardingWizard({ profile, books, onRename, onAgeGroupC
                 </p>
               )}
               <ImportGuides />
+              <p data-email-notice className="text-xs text-zinc-500 dark:text-zinc-400">
+                We'll email you when a new book comes out by an author you rate highly or in a series you've started. If you
+                save a library card, we'll also tell you when a book you want can be borrowed. You can turn either off in Settings.
+              </p>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 No rush — you can import a file or paste a list anytime later from the <strong>⚙ Settings</strong> menu in the top bar.
               </p>
