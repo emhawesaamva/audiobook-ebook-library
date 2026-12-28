@@ -1,6 +1,6 @@
 // App shell: top bar (libraries, search, view toggle, theme, settings),
 // tabs (Library / Stats / Recommend / Admin), and all data orchestration.
-import { useState, useMemo, useEffect, useCallback, useRef, lazy, Suspense } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef, lazy, Suspense, Fragment } from "react";
 import * as dbModule from "./lib/db.js";
 import { fetchRecommendations, autoRecommendQuery, PROMPT_VERSION, DEFAULT_MODEL, AUTO_MAX_TOKENS, AUTO_EFFORT } from "./lib/ai.js";
 import { verifyPicks, startAtBookOne, makeExcluder } from "./lib/recommend.js";
@@ -842,7 +842,8 @@ export default function App({ session, onSignOut }) {
   // In the card and cover grids every group starts a row of its own, the
   // status and rating sorts included.
   const pageRows = useMemo(() => {
-    const labels = statusLabels(t);
+    // The heading spells DNF out; the chip on each card keeps the short form.
+    const labels = { ...statusLabels(t), dnf: "Did not finish" };
     let prevLabel;
     const rows = [];
     for (const b of page) {
@@ -903,6 +904,15 @@ export default function App({ session, onSignOut }) {
         onDismiss={() => savePrefs({ [config.prefs.mcpPromoDismissedAt]: bookCount })}
       />
     );
+
+  // In the grids the promo sits in the first row of cards, whatever that row
+  // is: after the first group's heading when there is one (a heading spans the
+  // whole width, so a promo placed before it sat alone on a row of its own).
+  const gridRows = () => {
+    if (!showMcpPromo) return pageRows;
+    const at = pageRows[0]?.type === "heading" ? 1 : 0;
+    return [...pageRows.slice(0, at), { type: "promo" }, ...pageRows.slice(at)];
+  };
 
   // Underline tabs: the row sits on a shared baseline and the active tab's
   // marker sits *on* that line (-mb-px), so the selected tab reads as connected
@@ -1204,9 +1214,9 @@ export default function App({ session, onSignOut }) {
                 {/* Two columns below 400px: at 320 three left ~85px covers, too narrow
                     for their chips and more than a few letters of title. */}
                 <div className="grid grid-cols-2 gap-3 min-[400px]:grid-cols-3 min-[400px]:gap-4 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7">
-                  {mcpPromo("covers")}
-                  {pageRows.map((row) =>
-                    row.type === "heading"
+                  {gridRows().map((row) =>
+                    row.type === "promo" ? <Fragment key="promo">{mcpPromo("covers")}</Fragment>
+                      : row.type === "heading"
                       ? <GroupHeading key={row.key} label={row.label} grid />
                       : <BookCoverTile key={row.book.id} {...cardProps(row.book)} />
                   )}
@@ -1230,9 +1240,9 @@ export default function App({ session, onSignOut }) {
             ) : (
               <>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {mcpPromo("cards")}
-                  {pageRows.map((row) =>
-                    row.type === "heading"
+                  {gridRows().map((row) =>
+                    row.type === "promo" ? <Fragment key="promo">{mcpPromo("cards")}</Fragment>
+                      : row.type === "heading"
                       ? <GroupHeading key={row.key} label={row.label} grid />
                       : <BookCardGrid key={row.book.id} {...cardProps(row.book)} />
                   )}
@@ -1253,6 +1263,7 @@ export default function App({ session, onSignOut }) {
               ? saveCards(cards.map((c) => (c.key === key ? { ...c, limit: n } : c)))
               : savePrefs({ hold_limit: n }))}
             onEditHold={(book) => setHold({ book, editing: true, card: cardForBook(book, cards)?.key ?? null })}
+            onLibbyHold={promptHold}
             onBorrowed={markBorrowed}
           />
         )}
