@@ -135,3 +135,59 @@ test("a saved pick keeps the reason and the catalogue fields a card needs, and n
   const ebook = pickForSaving({ title: "Piranesi", catalog: { title: "Piranesi", page_count: 272, narrator: "x", duration_minutes: 1 } }, kindConfig("ebook"));
   assert.deepEqual(ebook.catalog, { title: "Piranesi", page_count: 272 });
 });
+
+// ---- book one, and progress ------------------------------------------------
+import { startAtBookOne } from "../src/lib/recommend.js";
+
+const DISC = { asin: "S-DISC", title: "Discworld" };
+const vol = (title, position, asin) => ({ title, author: "Terry Pratchett", asin, position, series: { ...DISC, position } });
+const DISC_VOLUMES = { series: "Discworld", volumes: [vol("The Colour of Magic", 1, "A1"), vol("The Light Fantastic", 2, "A2"), vol("Mort", 4, "A4")] };
+const mort = { title: "Mort", author: "Terry Pratchett", why: "funny", verified: true, catalog: vol("Mort", 4, "A4") };
+
+test("a later volume of an unstarted series is swapped for book one", async () => {
+  const asked = [];
+  const out = await startAtBookOne([mort], { volumes: async (a) => { asked.push(a); return DISC_VOLUMES; }, owned: [] });
+  assert.deepEqual(asked, ["S-DISC"]);
+  assert.equal(out[0].title, "The Colour of Magic");
+  assert.equal(out[0].catalog.asin, "A1");
+  assert.equal(out[0].catalog.series.position, 1);
+  assert.deepEqual(out[0].instead_of, { title: "Mort", position: 4 });
+  assert.equal(out[0].why, "funny");
+});
+
+test("a series the reader has started keeps the later volume", async () => {
+  const out = await startAtBookOne([mort], { volumes: async () => DISC_VOLUMES, owned: [{ title: "The Colour of Magic", asin: null }] });
+  assert.equal(out[0].title, "Mort");
+  assert.equal(out[0].instead_of, undefined);
+});
+
+test("standalones, first books and unlistable series are left alone", async () => {
+  const solo = { title: "Piranesi", verified: true, catalog: { title: "Piranesi", asin: "P", series: null } };
+  const first = { title: "The Colour of Magic", verified: true, catalog: vol("The Colour of Magic", 1, "A1") };
+  let calls = 0;
+  const out = await startAtBookOne([solo, first, mort], { volumes: async () => { calls++; throw new Error("down"); }, owned: [] });
+  assert.equal(calls, 1);
+  assert.deepEqual(out.map((p) => p.title), ["Piranesi", "The Colour of Magic", "Mort"]);
+});
+
+test("two later volumes, or a later volume beside book one, leave one book one", async () => {
+  const fantastic = { title: "The Light Fantastic", verified: true, catalog: vol("The Light Fantastic", 2, "A2") };
+  const first = { title: "The Colour of Magic", verified: true, catalog: vol("The Colour of Magic", 1, "A1") };
+  let calls = 0;
+  const volumes = async () => { calls++; return DISC_VOLUMES; };
+  assert.deepEqual((await startAtBookOne([mort, fantastic], { volumes, owned: [] })).map((p) => p.catalog.asin), ["A1"]);
+  assert.equal(calls, 1);
+  const kept = await startAtBookOne([first, mort], { volumes, owned: [] });
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].instead_of, undefined);
+});
+
+test("verifyPicks reports each lookup as it comes back", async () => {
+  const seen = [];
+  const search = async (q) => ({ source: "audible", results: /Real/.test(q) ? [{ title: "Real Book", author: "A B", asin: "R" }] : [] });
+  await verifyPicks([{ title: "Real Book", author: "A B" }, { title: "Made Up", author: "C D" }], {
+    search, kind: "audiobook", source: "audible", concurrency: 1,
+    onProgress: (p) => seen.push([p.done, p.total, p.pick.title, p.found]),
+  });
+  assert.deepEqual(seen, [[1, 2, "Real Book", true], [2, 2, "Made Up", false]]);
+});

@@ -96,5 +96,16 @@ body {
   to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes spine-wait {
+  0%, 100% { transform: translateY(0); opacity: 0.55; }
+  50% { transform: translateY(-4px); opacity: 1; }
+}
+
 .animate-fade-up { animation: fade-up 0.18s ease-out; }
+/* A book not yet checked, on the search-progress shelf: it lifts a little, as
+   if being pulled out to look at. */
+.spine-wait { animation: spine-wait 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .spine-wait, .animate-fade-up { animation: none; }
+}
 .animate-shake { animation: shake 0.5s ease; }

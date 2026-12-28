@@ -3,8 +3,8 @@
 import { useState, useMemo, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import * as dbModule from "./lib/db.js";
 import { fetchRecommendations, autoRecommendQuery, PROMPT_VERSION, DEFAULT_MODEL, AUTO_MAX_TOKENS } from "./lib/ai.js";
-import { verifyPicks, makeExcluder } from "./lib/recommend.js";
-import { searchBooks as metaSearch, resultToBook, libbyAvailability } from "./lib/metadata.js";
+import { verifyPicks, startAtBookOne, makeExcluder } from "./lib/recommend.js";
+import { searchBooks as metaSearch, seriesVolumes, resultToBook, libbyAvailability } from "./lib/metadata.js";
 import { getStatus, calcSeriesRating, flattenBooks, sameTitle, hasHold, today, withStatusEffects, libraryCounts } from "./lib/bookUtils.js";
 import { booksNeedingLibbyCheck, toLibbyState } from "./lib/libbyStatus.js";
 import { BookCardGrid, BookCoverTile, BookListRow } from "./components/BookCard.jsx";
@@ -367,7 +367,11 @@ export default function App({ session, onSignOut }) {
             const { checked, picks } = await verifyPicks(fresh, { search: metaSearch, kind: config.kind, source: config.metadata.source });
             // With the catalogue unreachable nothing can be checked, and an
             // unchecked book is not worth saving unasked: try again next visit.
-            rec = checked ? picks.find((r) => !excluded(r)) ?? null : null;
+            // A series they haven't started is offered from its first book.
+            const fromTheStart = checked
+              ? await startAtBookOne(picks, { volumes: (asin) => seriesVolumes(asin, config.kind), owned: [...current, ...flattenBooks(current)] })
+              : [];
+            rec = fromTheStart.find((r) => !excluded(r)) ?? null;
           } catch { /* skip this round */ }
           if (!rec || activeIdRef.current !== profileId) continue;
 
