@@ -38,6 +38,11 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-27: shelf "Well loved in <genre>" for the reader's two most enjoyed
+  genres (`/api/metadata?by=genre&name=`, `browseGenre` in
+  `api/_lib/metadata-core.js`): Audible best sellers in the matching category
+  with at least 1,000 ratings averaging 4.4 or more. Audiobooks only. Still not
+  built from Phase 2: a narrator limit.
 - 2026-12-27: hold-aware queue, first part (plan "Phase 3"). The Holds tab
   works out, with no model (`src/lib/holdQueue.js`): hold slots used and left
   against a limit the reader types (`hold_limit` in user settings), which
