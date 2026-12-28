@@ -939,28 +939,21 @@ test("a request without a valid token is refused before any tool can run", async
 });
 
 test("a 401 says how to authenticate, so a client does not have to guess the scheme", async () => {
-  // RFC 7235 requires this, and its absence had a visible cost: with no
-  // challenge to read, Claude's connector guessed OAuth ("Always required —
-  // Detected"), tried a discovery flow on the first Connect, failed, and only
-  // used the configured Authorization header on the retry. Pressing Connect
-  // twice was the symptom.
+  // resource_metadata is what leads a client to the sign-in (oauth-core.js).
   stubFetch(() => []);
 
   // No credentials at all: a bare challenge, inviting one.
   const bare = fakeRes();
   await handleMcpRequest(fakeReq("POST", {}), bare, ENV);
   assert.equal(bare.statusCode, 401);
-  assert.match(bare.getHeader("www-authenticate"), /^Bearer realm="audiolib\.io"$/);
+  assert.match(bare.getHeader("www-authenticate"), /^Bearer realm="audiolib\.io", resource_metadata="https:\/\/audiolib\.io\/\.well-known\/oauth-protected-resource\/api\/mcp", scope="library"$/);
 
   // A token that arrived but is no good: say so, per RFC 6750.
   const bad = fakeRes();
   await handleMcpRequest(fakeReq("POST", { authorization: `Bearer alib_${"A".repeat(43)}` }), bad, ENV);
   assert.equal(bad.statusCode, 401);
   assert.match(bad.getHeader("www-authenticate"), /error="invalid_token"/);
-
-  // resource_metadata is what sends a client off to do OAuth discovery, and
-  // there is nothing to discover — its presence would reintroduce the bug.
-  assert.ok(!/resource_metadata/.test(bad.getHeader("www-authenticate")));
+  assert.match(bad.getHeader("www-authenticate"), /resource_metadata=/);
 });
 
 test("a CORS preflight is answered, not refused", async () => {

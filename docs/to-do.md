@@ -38,6 +38,9 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-28: connecting an assistant by signing in, instead of pasting a token
+  (`api/_lib/oauth-core.js`, `src/components/Connect.jsx`). Pasted tokens still
+  work.
 - 2026-12-28: emails about new books by authors a reader rates well, and in
   series they have started (`api/_lib/new-books.js`, `newReleases` in
   `metadata-core.js`). Its own switch in Settings (`settings.new_books`), no

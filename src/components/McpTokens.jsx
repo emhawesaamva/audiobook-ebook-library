@@ -100,7 +100,9 @@ export default function McpTokens({ profile, onToast }) {
     } catch (e) { onToast?.({ text: e.message, isError: true }); }
   };
 
-  const live = (tokens ?? []).filter((t) => !t.revoked_at);
+  // A signed-in connection renews its hourly token, so what ends it is not
+  // expires_at but going unused until refresh_expires_at.
+  const live = (tokens ?? []).filter((t) => !t.revoked_at && !(t.oauth_client_id && Date.parse(t.refresh_expires_at) <= Date.now()));
 
   return (
     <div>
@@ -118,29 +120,20 @@ export default function McpTokens({ profile, onToast }) {
       {howTo && (
         <ol className="mb-4 space-y-2 rounded-lg border border-zinc-300/90 p-3 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
           <li>
-            <strong className="text-zinc-700 dark:text-zinc-300">1. Make a token below.</strong>{" "}
-            Give it a name, press Create, and copy it. It's only shown once.
-          </li>
-          <li>
-            <strong className="text-zinc-700 dark:text-zinc-300">2. In Claude,</strong> open
+            <strong className="text-zinc-700 dark:text-zinc-300">1. In Claude,</strong> open
             Settings → Connectors → <em>Add</em> → <em>Add custom connector</em>. Name it{" "}
             {/* No full stop after the URL — it sits flush against the address and
                 gets selected along with it when someone copies by hand. */}
             anything; the server URL is <code className="font-mono">{MCP_URL}</code>
           </li>
           <li>
-            <strong className="text-zinc-700 dark:text-zinc-300">3. Set Authentication to “None”.</strong>{" "}
-            Claude pre-selects “Always required”, which means signing in through a login page —
-            this uses a token instead, and “None” is the option that lets you paste one.
-          </li>
-          <li>
-            <strong className="text-zinc-700 dark:text-zinc-300">4. Add a request header</strong>{" "}
-            named <code className="font-mono">authorization</code> with your token as the value.
-            Save, and Claude should list 22 tools.
+            <strong className="text-zinc-700 dark:text-zinc-300">2. Press Connect.</strong>{" "}
+            You'll come back here to sign in, choose a library, and say yes. Claude should then list 22 tools.
           </li>
           <li className="pt-1 text-zinc-500 dark:text-zinc-500">
-            Using Claude Code instead? Paste the one-line command shown with your new token —
-            no clicking required.
+            Does your assistant ask for a token instead? Make one below and send it as a request header
+            named <code className="font-mono">authorization</code>. For Claude Code, paste the one-line
+            command shown with your new token.
           </li>
         </ol>
       )}
@@ -193,7 +186,7 @@ export default function McpTokens({ profile, onToast }) {
       {tokens === null ? (
         <Spinner />
       ) : live.length === 0 ? (
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">No tokens yet.</p>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">Nothing connected yet.</p>
       ) : (
         <div className="space-y-2">
           {live.map((t) => (
@@ -213,8 +206,8 @@ export default function McpTokens({ profile, onToast }) {
                       {!t.can_write && <span className="ml-2 text-xs font-normal text-zinc-500">read-only</span>}
                     </div>
                     <div className="truncate font-mono text-xs text-zinc-500 dark:text-zinc-400">
-                      {t.token_prefix}… · {relative(t.last_used_at)}
-                      {t.expires_at ? ` · expires ${new Date(t.expires_at).toLocaleDateString()}` : " · no expiry"}
+                      {t.oauth_client_id ? "signed in" : `${t.token_prefix}…`} · {relative(t.last_used_at)}
+                      {t.oauth_client_id ? "" : t.expires_at ? ` · expires ${new Date(t.expires_at).toLocaleDateString()}` : " · no expiry"}
                     </div>
                   </div>
                   <button onClick={() => setConfirming(t.id)} className={`${btnDanger} !py-1.5 shrink-0 text-xs`}>Revoke</button>

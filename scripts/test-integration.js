@@ -303,6 +303,46 @@ check("writing a book in another library fails", crossWrite.isError && /No such 
 const untouched = await a.rest(`books?id=eq.${book2Id}&select=rating`);
 check("the other library's book is untouched", untouched.data?.[0]?.rating == null);
 
+// Connecting by signing in, against the real tables: the swaps rely on what a
+// DELETE or a filtered PATCH returns.
+{
+  const { handleOauth } = await import("../api/_lib/oauth-core.js");
+  const { createHash } = await import("node:crypto");
+  const oauth = async (step, body, session) => {
+    const res = { setHeader() {}, end(b) { this.body = b; } };
+    await handleOauth({ method: "POST", url: "/", headers: { host: "audiolib.io", ...(session ? { authorization: `Bearer ${session}` } : {}) }, body }, res, step,
+      { supabaseUrl: BASE, secretKey: process.env.SUPABASE_SECRET_KEY });
+    return { status: res.statusCode, data: JSON.parse(res.body) };
+  };
+  const redirect_uri = "https://claude.ai/api/mcp/auth_callback", code_verifier = "v".repeat(43);
+  const { client_id } = (await oauth("register", { client_name: "Integration", redirect_uris: [redirect_uri] })).data;
+  const request = { response_type: "code", client_id, redirect_uri, code_challenge: createHash("sha256").update(code_verifier).digest("base64url"), code_challenge_method: "S256" };
+  const theirs = await oauth("authorize", { request, allow: true, profile_id: profile2Id }, b.jwt);
+  check("sign-in: B cannot hand over A's library", theirs.status === 400, JSON.stringify(theirs.data));
+  const yes = await oauth("authorize", { request, allow: true, profile_id: profile2Id }, a.jwt);
+  const code = yes.data.redirect && new URL(yes.data.redirect).searchParams.get("code");
+  check("sign-in: the owner gets a code", !!code, JSON.stringify(yes.data));
+  const seen = await a.rest("mcp_oauth_codes?select=code_hash");
+  check("sign-in: codes can't be read by anyone signed in", seen.status >= 400, `status ${seen.status}`);
+  const grant = { grant_type: "authorization_code", client_id, code, redirect_uri, code_verifier };
+  const both = await Promise.all([oauth("token", grant), oauth("token", grant)]);
+  const won = both.filter((r) => r.status === 200);
+  check("sign-in: a code used twice at once works once", won.length === 1, both.map((r) => r.status).join());
+  const first = won[0]?.data ?? {};
+  const reach = await tool("list_books", {}, first.access_token);
+  check("sign-in: the connection reaches only the library chosen",
+    JSON.stringify((reach.payload?.items ?? []).map((x) => x.title)) === '["Only In Library Two"]', JSON.stringify(reach.payload?.items?.map((x) => x.title) ?? reach));
+  const next = await oauth("token", { grant_type: "refresh_token", client_id, refresh_token: first.refresh_token });
+  check("sign-in: it renews", next.status === 200, JSON.stringify(next.data));
+  const old = await mcp({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }, first.access_token);
+  check("sign-in: renewing ends the old token", old.status === 401, `status ${old.status}`);
+  const swapRefresh = await a.rest(`mcp_tokens?oauth_client_id=not.is.null`, { method: "PATCH", body: { refresh_hash: "e".repeat(64) } });
+  check("sign-in: nobody can swap a refresh token's hash", swapRefresh.status >= 400, `status ${swapRefresh.status}`);
+  await a.rest("mcp_tokens?oauth_client_id=not.is.null", { method: "PATCH", body: { revoked_at: new Date().toISOString() } });
+  const ended = await oauth("token", { grant_type: "refresh_token", client_id, refresh_token: next.data.refresh_token });
+  check("sign-in: revoked means it can't renew", ended.data.error === "invalid_grant", JSON.stringify(ended.data));
+}
+
 const revoked = await a.rest(`mcp_tokens?id=eq.${tokenRowId}`, { method: "PATCH", body: { revoked_at: new Date().toISOString() } });
 check("A can revoke their token", revoked.status === 204 || revoked.status === 200);
 const afterRevoke = await mcp({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }, tokenA.raw);

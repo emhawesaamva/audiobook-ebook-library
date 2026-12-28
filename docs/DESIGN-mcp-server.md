@@ -63,6 +63,27 @@ slow down and offline brute force is infeasible. An unsalted digest is also what
 makes the lookup a single indexed `token_hash=eq.…` rather than a table scan
 verifying every row with a KDF.
 
+### Signing in instead of pasting
+
+Since 2026-12-28 the usual way to connect is by signing in: add the address,
+sign in on our page, choose a library. `api/_lib/oauth-core.js` is a small OAuth
+2.1 authorization server for this endpoint alone, and its header lists the
+addresses and the rules it keeps. What it produces is the same `mcp_tokens` row,
+bound to one library, so everything here still applies. Differences:
+
+- The access token lasts an hour and is renewed with a refresh token that works
+  once. An old one reused after a minute ends the connection. Unused for 90
+  days, it lapses.
+- These tokens are made on the server, as the protocol requires. They travel
+  only in response bodies, and nothing logs them.
+- Client registration is open and stores nothing: the client id is its own
+  details, signed with a key derived from the Supabase secret. Changing that
+  secret makes every assistant connect again.
+- An assistant's name is whatever it claims, so the page also shows the address
+  it leads to.
+
+Pasted tokens work as before.
+
 ### Why the service key, and not RLS
 
 Every other data path in this app is authorized by Postgres RLS keyed on

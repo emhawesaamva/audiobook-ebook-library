@@ -287,7 +287,7 @@ test("P-104 kind mismatch", async () => {
   await handleMcpRequest(fakeReq({ host: "audiolib.io", authorization: `Bearer ${RAW}` }), a, ENV);
   assert.equal(a.statusCode, 401);
   assert.equal(JSON.parse(a.body).error, "This token belongs to a StoryLib library — connect it at https://storylib.io/api/mcp");
-  assert.match(a.getHeader("www-authenticate"), /^Bearer realm="audiolib\.io", error="invalid_token", error_description="This token belongs to a StoryLib library — connect it at https:\/\/storylib\.io\/api\/mcp"$/);
+  assert.match(a.getHeader("www-authenticate"), /^Bearer realm="audiolib\.io", resource_metadata="[^"]+", error="invalid_token", error_description="This token belongs to a StoryLib library — connect it at https:\/\/storylib\.io\/api\/mcp"$/);
 
   // An audiobook token at storylib.io: 401 naming AudioLib's.
   stubToken(null);
@@ -302,7 +302,7 @@ test("R7-01 storylib.io's challenge and User-Agent are StoryLib's", async () => 
   const calls = stubToken("ebook");
   const bare = fakeRes();
   await handleMcpRequest(fakeReq({ host: "storylib.io" }), bare, ENV);
-  assert.equal(bare.getHeader("www-authenticate"), 'Bearer realm="storylib.io"');
+  assert.equal(bare.getHeader("www-authenticate"), 'Bearer realm="storylib.io", resource_metadata="https://storylib.io/.well-known/oauth-protected-resource/api/mcp", scope="library"');
   const res = fakeRes();
   await handleMcpRequest(fakeReq({ host: "storylib.io", authorization: `Bearer ${RAW}` }), res, ENV);
   assert.notEqual(res.statusCode, 401, "a matching token is let through");

@@ -29,7 +29,7 @@ export default {
   "admin.affiliateHelp": "When set, all Audible links on the site will include your tag for commission tracking. Amazon's required disclosure will be shown to users automatically.",
 
   // ---- MCP tokens ----
-  "mcpTokens.intro": "Use <code>{url}</code> and create a token to let Claude or another AI or LLM work with your own library. Track books and get recommendations from your own taste. Ask it “what should I listen to next?” and it answers from what you've actually loved. A token reaches <strong>only this library</strong>, never your others, and you can revoke it any time.",
+  "mcpTokens.intro": "Add <code>{url}</code> as a connector in Claude, or another AI or LLM, and sign in to let it work with your own library. Track books and get recommendations from your own taste. Ask it “what should I listen to next?” and it answers from what you've actually loved. Each connection reaches <strong>only one library</strong>, never your others, and you can revoke it any time.",
 
   // ---- onboarding wizard ----
   "wizard.namePlaceholder": "e.g. Sam's Audiobooks",

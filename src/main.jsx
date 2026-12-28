@@ -6,6 +6,8 @@ import Login from "./components/Login.jsx";
 import Landing from "./components/Landing.jsx";
 import App from "./App.jsx";
 import SharePage from "./components/SharePage.jsx";
+import Connect from "./components/Connect.jsx";
+import { CONNECT_PATH, takeConnect } from "./lib/connect.js";
 import { btnPrimary, inputCls, labelCls, Dialog } from "./components/shared.jsx";
 import { BrandProvider } from "./kinds/BrandContext.jsx";
 import { KindProvider } from "./kinds/KindContext.jsx";
@@ -78,6 +80,13 @@ function AuthGate({ startOnLogin = false }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
+  // Signed in on the way to connecting an assistant: go back to that page.
+  const userId = session?.user?.id;
+  useEffect(() => {
+    const address = userId && takeConnect();
+    if (address) window.location.replace(address);
+  }, [userId]);
+
   if (session === undefined) {
     return (
       <div className="flex min-h-screen items-center justify-center text-sm text-zinc-500 dark:text-zinc-400">
@@ -104,6 +113,8 @@ const path = window.location.pathname;
 const shareMatch = path.match(/^\/share\/([^/]+)/);
 if (shareMatch) {
   createRoot(document.getElementById("root")).render(<SharePage profileId={shareMatch[1]} hostBrand={brand} />);
+} else if (path === CONNECT_PATH) {
+  createRoot(document.getElementById("root")).render(<BrandProvider brand={brand}><KindProvider kind={brand.defaultKind}><Connect /></KindProvider></BrandProvider>);
 } else {
   const startOnLogin = path === "/signin" || path === "/login";
   // The brand's kind for everything signed in or out: the app lists only that
