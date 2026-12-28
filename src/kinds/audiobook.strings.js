@@ -77,7 +77,7 @@ export default {
 
   // ---- settings ----
   "settings.storeSubscriber": "I'm an Audible subscriber",
-  "settings.storeSubscriberHelp": "Hides “grab it free on Audible” prompts across the site.",
+  "settings.storeSubscriberHelp": "Used in “best way to get it”, to say when a book comes with your membership.",
   "settings.importHelp": "Accepts Audible Library Extractor (CSV or JSON), Goodreads, StoryGraph, or Libby exports — format is detected automatically. Any other book CSV is mapped with AI (you'll confirm before it imports). Re-import a fresh export any time to <strong>update</strong> your library — new books are added and changes (finished, rated, in progress) are picked up, with a preview of what's new and changed before anything is applied.",
   "settings.refreshHelp": "Searches Audible for every book in <strong>{name}</strong> and fills in any missing covers, narrators, durations, publication years, and public crowd ratings. Existing values are never overwritten. Takes about {minutes} min for this library.",
   "settings.triageIntro": "{n} books imported. Of the ones you haven't listened to yet, the crowd loves these most:",

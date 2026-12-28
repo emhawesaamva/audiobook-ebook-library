@@ -21,6 +21,7 @@ const Settings = lazy(() => import("./components/Settings.jsx"));
 const Admin = lazy(() => import("./components/Admin.jsx"));
 import UpNext from "./components/UpNext.jsx";
 import AudiblePromo from "./components/AudiblePromo.jsx";
+import { COMMISSIONS } from "./lib/commission.js";
 import { BookBestWay } from "./components/BestWay.jsx";
 const OnboardingWizard = lazy(() => import("./components/OnboardingWizard.jsx"));
 import ContactModal from "./components/ContactModal.jsx";
@@ -197,7 +198,7 @@ export default function App({ session, onSignOut }) {
   // throttled to at most once per calendar day per device.
   const [audiblePromo, setAudiblePromo] = useState(null); // book | null
   const maybePromoteAudible = (book) => {
-    if (!book || prefs[config.prefs.storeSubscriber]) return;
+    if (!COMMISSIONS || !book || prefs[config.prefs.storeSubscriber]) return;
     // The offer is for a book they don't have yet. One added as finished,
     // abandoned or in progress is one they have already got hold of.
     if (["read", "reading", "dnf"].includes(book.status)) return;
@@ -1338,7 +1339,7 @@ export default function App({ session, onSignOut }) {
         )}
       </main>
 
-      {appSettings.affiliate_tag && (
+      {COMMISSIONS && appSettings.affiliate_tag && (
         <footer className="mt-8 pb-6 text-center text-xs text-zinc-400 dark:text-zinc-600 px-4">
           {brand.affiliateDisclosure}
         </footer>

@@ -1,6 +1,7 @@
 // Public read-only view of a shared library profile, accessible at /share/{profileId}.
 // Uses a separate anon Supabase client so the viewer's session never leaks into
 // public reads. The viewer's own authenticated client is used only for "add" writes.
+import { COMMISSIONS } from "../lib/commission.js";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
 import supabase from "../lib/supabase.js";
@@ -490,7 +491,7 @@ export default function PublicProfile({ profileId }) {
         )}
       </main>
 
-      {affiliateTag && (
+      {COMMISSIONS && affiliateTag && (
         <footer className="mt-8 pb-6 text-center text-xs text-zinc-400 dark:text-zinc-600 px-4">
           {brand.affiliateDisclosure}
         </footer>

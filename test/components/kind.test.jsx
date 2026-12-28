@@ -26,7 +26,7 @@ test("the store promo keeps AudioLib's wording, with a hostile title", () => {
   const text = document.body.textContent;
   expect(text).toContain("This book is on Audible");
   expect(text).toContain("“Fire <strong>x</strong>” is available on Audible — new members can grab their first audiobook free with a trial.");
-  expect(document.body.querySelector('a[href^="https://www.audible.com/search?keywords="]').getAttribute("href")).toContain("&tag=tag-20");
+  expect(document.body.querySelector('a[href^="https://www.audible.com/search?keywords="]').getAttribute("href")).not.toContain("tag=");
   void container;
 });
 

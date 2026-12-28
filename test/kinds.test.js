@@ -87,7 +87,7 @@ test("the audiobook config reproduces today's values", () => {
   assert.match(audienceInstruction("teens"), /^AUDIENCE: This library belongs to a teenager/);
   assert.equal(audienceInstruction("adult"), null);
   const book = { title: "Project Hail Mary", author: "Andy Weir" };
-  assert.equal(audibleSearchUrl(book, "t-20"), "https://www.audible.com/search?keywords=Project+Hail+Mary+Andy+Weir&tag=t-20");
+  assert.equal(audibleSearchUrl(book, "t-20"), "https://www.audible.com/search?keywords=Project+Hail+Mary+Andy+Weir");
   assert.equal(kindConfig("audiobook").links.store(book, "t-20"), audibleSearchUrl(book, "t-20"));
   assert.equal(libbySearchUrl(book, "lapl"), "https://libbyapp.com/search/lapl/search/scope-auto/audiobooks/query-Project%20Hail%20Mary%20Andy%20Weir/language-en/page-1");
 });
@@ -131,8 +131,8 @@ test("P-78 copy", () => {
 
 test("DIFF-05 store link", () => {
   const book = { title: "Project Hail Mary", author: "Andy Weir" };
-  assert.equal(kindConfig("audiobook").links.store(book, "t-20"), "https://www.audible.com/search?keywords=Project+Hail+Mary+Andy+Weir&tag=t-20");
-  assert.equal(kindConfig("ebook").links.store(book, "t-20"), "https://www.amazon.com/s?k=Project+Hail+Mary+Andy+Weir&i=digital-text&tag=t-20");
+  assert.equal(kindConfig("audiobook").links.store(book, "t-20"), "https://www.audible.com/search?keywords=Project+Hail+Mary+Andy+Weir");
+  assert.equal(kindConfig("ebook").links.store(book, "t-20"), "https://www.amazon.com/s?k=Project+Hail+Mary+Andy+Weir&i=digital-text");
   assert.equal(kindConfig("ebook").links.store(book), "https://www.amazon.com/s?k=Project+Hail+Mary+Andy+Weir&i=digital-text");
   assert.equal(B["links.storeButton"], "KINDLE ↗");
 });

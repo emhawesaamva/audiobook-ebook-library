@@ -1,5 +1,6 @@
 // The ebook kind: StoryLib's contents (plan R6-02). Same shape as
 // audiobook.js; the differences are the deliberate ones in Part B (DIFF-02..13).
+import { withTag } from "../lib/commission.js";
 import strings from "./ebook.strings.js";
 
 const pages = (n) => `${Number(n).toLocaleString("en-US")} ${Number(n) === 1 ? "page" : "pages"}`;
@@ -60,7 +61,7 @@ export default {
     store(book, affiliateTag = null) {
       const q = encodeURIComponent(`${book.title} ${book.author ?? ""}`.trim()).replace(/%20/g, "+");
       const url = `https://www.amazon.com/s?k=${q}&i=digital-text`;
-      return affiliateTag ? `${url}&tag=${affiliateTag}` : url;
+      return withTag(url, affiliateTag);
     },
   },
 
