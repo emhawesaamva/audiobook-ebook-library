@@ -13,7 +13,10 @@ Em decided on 2026-12-15 to ship everything left at once: R9-01 launch (#73),
 R9-02 (#72, no 14-day wait) and the backlog drafts #76–#78, in release PR #80.
 
 ### Waiting on Em
-Nothing open.
+- Alerts send nothing until `RESEND_API_KEY` is set in Vercel (Production).
+  Em creates the key in Resend ("Sending access") and adds it; it must not be
+  pasted into a chat or committed. Both sending domains are verified in Resend
+  (2026-12-28).
 
 ### Agent
 Nothing open.
@@ -38,6 +41,20 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-28: alerts (plan "Phase 5"). An account that turns them on in
+  Settings (`alerts` in user settings; off by default; needs a library card)
+  gets one email a day at most per site, listing wanted books that can be
+  borrowed and holds whose card has a copy on the shelf
+  (`api/_lib/alerts-core.js`). The run is a private scheduled function
+  (`api/alerts-run.js`; `vercel.json` "schedules", 15:00 UTC daily): it checks
+  each such account's wanted and held books at its library cards from the
+  server, which no part of the app did before. `book_alerts` (migration
+  `20270102000000_book_alerts.sql`, applied to production 2026-12-28; service
+  role only) records what was sent so each book is told once per change. Mail
+  goes through Resend from `alerts@audiolib.io` / `alerts@storylib.io`, replies
+  to `hello@storylib.io`. Every email links to `/api/alerts?off=<signed>`,
+  which turns alerts off after a button press or a mail app's one-click POST.
+  Limits: 50 emails a run, 60 books an account.
 - 2026-12-28: the status sort runs reading, want, recommended, finished, did
   not finish (Em's order); the grid heading spells "Did not finish". The
   "use your library with Claude" card sits in the first row of cards, after

@@ -1,6 +1,12 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "functions": {
+    "api/alerts-run.js": { "maxDuration": 300, "experimentalTriggers": [{ "type": "schedule/v1beta" }] }
+  },
+  "schedules": {
+    "alerts": { "schedule": "0 15 * * *", "function": "api/alerts-run" }
+  },
   "rewrites": [
     { "source": "/v1/:path*", "destination": "/api/v1/:path*" },
     { "source": "/robots.txt",  "has": [{ "type": "host", "value": "storylib.io" }], "destination": "/hosts/storylib/robots.txt" },

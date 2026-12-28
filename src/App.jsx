@@ -1429,6 +1429,8 @@ export default function App({ session, onSignOut }) {
           onAudibleSubscriberChange={(v) => savePrefs({ [config.prefs.storeSubscriber]: v })}
           subs={subs}
           onSubsChange={savePrefs}
+          alerts={prefs.alerts === true}
+          onAlertsChange={(v) => savePrefs({ alerts: v })}
           autoRecommend={prefs.auto_recommend !== false}
           onAutoRecommendChange={(v) => savePrefs({ auto_recommend: v })}
           onClose={() => { setSettingsOpen(false); setOnboarding(false); }}
