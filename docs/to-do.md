@@ -38,6 +38,11 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-28: the status sort runs reading, want, recommended, finished, did
+  not finish (Em's order); the grid heading spells "Did not finish". The
+  "use your library with Claude" card sits in the first row of cards, after
+  the first heading. The titles suggested on the Holds tab open Libby and ask
+  whether a hold was placed.
 - 2026-12-28: best way to get it (plan "Phase 4"). One line of advice on each
   pick and in the menu of each wanted book (`src/lib/bestWay.js`,
   `src/components/BestWay.jsx`): borrow now, included in a subscription the

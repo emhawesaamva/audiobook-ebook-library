@@ -39,12 +39,12 @@ test("headings are monotonic with their comparators, so none repeats", () => {
   assert.deepEqual(sorted.map((b) => b.duration_minutes), [1300, 905, 610, 330, 280, 120, null]);
 });
 
-test("the status sort orders recommended, want, reading, read, dnf, then by rating", () => {
+test("the status sort orders reading, want, recommended, read, dnf, then by rating", () => {
   const books = [
     { title: "d", status: "dnf" }, { title: "r", status: "read", rating: 3 }, { title: "r5", status: "read", rating: 5 },
     { title: "w", status: "wanttoread" }, { title: "now", status: "reading" }, { title: "rec", status: "recommended" },
   ];
-  assert.deepEqual([...books].sort(compareEntries("status")).map((b) => b.title), ["rec", "w", "now", "r5", "r", "d"]);
+  assert.deepEqual([...books].sort(compareEntries("status")).map((b) => b.title), ["now", "w", "rec", "r5", "r", "d"]);
 });
 
 test("crowdRating takes a series' best volume", () => {

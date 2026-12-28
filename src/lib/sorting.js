@@ -56,7 +56,9 @@ export function sortGroupLabel(sortBy, b, config = kindConfig(DEFAULT_KIND), { e
   }
 }
 
-const STATUS_ORDER = { recommended: 0, wanttoread: 1, reading: 2, read: 3, dnf: 4 };
+// What is in hand first, then what is wanted, then what was suggested; the
+// finished shelf after those, and abandoned books last (Em, 2026-12-28).
+const STATUS_ORDER = { reading: 0, wanttoread: 1, recommended: 2, read: 3, dnf: 4 };
 
 // The comparator for a sort order.
 export function compareEntries(sortBy, config = kindConfig(DEFAULT_KIND)) {

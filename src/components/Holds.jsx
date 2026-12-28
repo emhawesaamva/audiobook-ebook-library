@@ -20,7 +20,11 @@ const days = (n) => `${n} day${n === 1 ? "" : "s"}`;
 // cards: the reader's library cards. With none set up the panel still counts
 // holds against one unnamed card, whose limit is holdLimit. With several, each
 // card has its own line, and every suggestion names the card it is at.
-function QueuePanel({ books, cards, holdLimit, onCardLimit }) {
+//
+// Each suggested title opens Libby in a new tab and, alongside it, asks whether
+// a hold was placed, the same as the Libby link in a book's menu. The click
+// is never intercepted.
+function QueuePanel({ books, cards, holdLimit, onCardLimit, onLibbyHold }) {
   const { config } = useKind();
   const list = cards.length ? cards : [{ key: null, name: "", limit: holdLimit }];
   const several = list.length > 1;
@@ -29,6 +33,8 @@ function QueuePanel({ books, cards, holdLimit, onCardLimit }) {
   const link = (book) => libbySearchUrl(book, cardForBook(book, cards)?.key, config.libby.searchSegment);
   const at = (book) => (several ? ` at ${cardLabel(cardForBook(book, cards))}` : "");
   const full = budget.cards.filter((c) => c.left === 0);
+  // The cached wait, in whole weeks, to start the hold form from.
+  const weeksFor = (b) => (Number(b.libby_wait_days) > 0 ? Math.max(1, Math.ceil(Number(b.libby_wait_days) / 7)) : null);
   const unit = config.kind === "ebook" ? "pages" : "minutes";
   const row = "flex items-center gap-2 py-1 text-sm";
 
@@ -67,7 +73,7 @@ function QueuePanel({ books, cards, holdLimit, onCardLimit }) {
           </div>
           {budget.worth.map(({ book: b }) => (
             <div key={b.id ?? b.title} className={row}>
-              <a href={link(b)} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate font-medium hover:underline">{b.title}</a>
+              <a href={link(b)} target="_blank" rel="noopener noreferrer" data-hold-suggestion onClick={() => onLibbyHold?.(b, weeksFor(b))} className="min-w-0 flex-1 truncate font-medium hover:underline">{b.title}</a>
               <span className="shrink-0 text-xs text-zinc-500 dark:text-zinc-400">
                 {b.libby_wait_days != null ? `about ${days(Number(b.libby_wait_days))} if placed now` : "all copies out"}{at(b)}
               </span>
@@ -96,7 +102,7 @@ function QueuePanel({ books, cards, holdLimit, onCardLimit }) {
             <>
               {bridge.picks.slice(0, 5).map(({ book, days: n }) => (
                 <div key={book.id ?? book.title} className={row}>
-                  <a href={link(book)} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate font-medium hover:underline">{book.title}</a>
+                  <a href={link(book)} target="_blank" rel="noopener noreferrer" data-hold-suggestion onClick={() => onLibbyHold?.(book)} className="min-w-0 flex-1 truncate font-medium hover:underline">{book.title}</a>
                   <span className="shrink-0 text-xs text-zinc-500 dark:text-zinc-400">
                     {config.effort.short(book)} · about {days(n)} for you{at(book)}
                   </span>
@@ -113,7 +119,7 @@ function QueuePanel({ books, cards, holdLimit, onCardLimit }) {
   );
 }
 
-export default function Holds({ books, cards = [], holdLimit, onCardLimit, onEditHold, onBorrowed }) {
+export default function Holds({ books, cards = [], holdLimit, onCardLimit, onEditHold, onBorrowed, onLibbyHold }) {
   // Series members can carry their own hold, so walk headers and children
   // alike; a header itself never has one (its status is derived).
   const held = books
@@ -124,7 +130,7 @@ export default function Holds({ books, cards = [], holdLimit, onCardLimit, onEdi
     .map((b) => ({ book: b, weeksLeft: holdLikelyReady(b) ? 0 : holdWeeksLeft(b), live: holdLikelyReady(b) }))
     .sort((a, z) => a.weeksLeft - z.weeksLeft || (a.book.title ?? "").localeCompare(z.book.title ?? ""));
 
-  const panel = <QueuePanel books={books} cards={cards} holdLimit={holdLimit} onCardLimit={onCardLimit} />;
+  const panel = <QueuePanel books={books} cards={cards} holdLimit={holdLimit} onCardLimit={onCardLimit} onLibbyHold={onLibbyHold} />;
 
   if (!held.length) {
     return (
