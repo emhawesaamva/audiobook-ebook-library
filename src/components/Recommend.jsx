@@ -7,7 +7,7 @@
 // profile.
 import { useState, useEffect, useRef } from "react";
 import { Dialog, Spinner, Stars, Cover, btnPrimary, btnSecondary, inputCls, labelCls } from "./shared.jsx";
-import { fetchRecommendations, friendlyAiError, tasteBlockFor, DEFAULT_PICKS, PROMPT_VERSION, DEFAULT_MODEL } from "../lib/ai.js";
+import { fetchRecommendations, friendlyAiError, tasteBlockFor, DEFAULT_PICKS, CANDIDATES, PROMPT_VERSION, DEFAULT_MODEL } from "../lib/ai.js";
 import { verifyPicks, startAtBookOne, makeExcluder, pickForSaving } from "../lib/recommend.js";
 import { searchBooks, seriesVolumes, resultToBook, libbyAvailability } from "../lib/metadata.js";
 import { flattenBooks, libbySearchUrl, sameTitle } from "../lib/bookUtils.js";
@@ -223,22 +223,68 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
       lines: thinkingLines({ books, profileName, ageGroup, rejected, config }),
       covers: waitingCovers(books),
     });
+    // Picks reach the screen as the model writes them. Each candidate is
+    // checked on its own, in the model's order (best first), and its card
+    // appears as soon as the catalogue confirms it.
+    const searchId = crypto.randomUUID();
+    const reportTo = (patch) => setProgress((p) => p && { ...p, ...patch });
+    const found = [];        // verified picks, in order
+    const unchecked = [];    // candidates the catalogue did not answer for
+    const results = [];      // one per candidate, for the progress row
+    const keys = new Set();
+    let answered = false, started = false, headline = "", queue = Promise.resolve();
+    const onPick = (candidate) => {
+      // How long the model took to produce its first candidate paces the next wait.
+      if (!started) { started = true; rememberMs(Date.now() - startedAt); }
+      queue = queue.then(async () => {
+        const { checked, picks } = await screen([candidate]);
+        if (!checked) unchecked.push(...picks);
+        else answered = true;
+        const pick = checked ? picks[0] : null;
+        const key = pick && (pick.catalog.asin || pick.catalog.google_id || pick.catalog.title);
+        const fresh = !!pick && !keys.has(key);
+        if (fresh) {
+          keys.add(key);
+          found.push(pick);
+          // Functional, so a pick turned down mid-search stays gone and the
+          // next one takes its place.
+          setRes((p) => {
+            const base = p && !p.error ? p : { headline, note: "", checked: true, searchId, shown: [], reserve: [] };
+            return base.shown.length < DEFAULT_PICKS
+              ? { ...base, headline, shown: [...base.shown, pick] }
+              : { ...base, headline, reserve: [...base.reserve, pick] };
+          });
+        }
+        results.push({ title: pick?.catalog.title || candidate.title, found: fresh, cover_url: pick?.catalog.cover_url ?? null });
+        reportTo({ phase: "checking", total: Math.max(CANDIDATES, results.length), results: [...results] });
+      }).catch((e) => console.error("A pick could not be shown", e)); // one bad pick must not stop the rest
+    };
     try {
-      const result = await fetchRecommendations({ books, profileName, ageGroup, query: `${q}${limitsText()}`, model, rejected, config });
-      rememberMs(Date.now() - startedAt);
-      const { checked, picks } = await screen(result.recommendations, [], (patch) => setProgress((p) => p && { ...p, ...patch }));
-      const searchId = crypto.randomUUID();
-      setRes({
-        headline: result.headline, note: result.note, checked, searchId,
-        shown: picks.slice(0, DEFAULT_PICKS), reserve: picks.slice(DEFAULT_PICKS),
+      const result = await fetchRecommendations({
+        books, profileName, ageGroup, query: `${q}${limitsText()}`, model, rejected, config,
+        onPick, onHeadline: (h) => { headline = h; },
       });
-      log(picks.slice(0, DEFAULT_PICKS), "search", searchId);
-      if (checked && picks.length) {
-        Promise.resolve(onSaveSearch?.({ id: searchId, query: q, filters, headline: result.headline, picks: picks.map((r) => pickForSaving(r, config)) })).catch(() => {});
+      await queue;
+      headline = result.headline || headline;
+      if (!answered && unchecked.length) {
+        // The catalogue answered for none of them: show them, marked unchecked.
+        setRes({ headline, note: result.note, checked: false, searchId, shown: unchecked.slice(0, DEFAULT_PICKS), reserve: unchecked.slice(DEFAULT_PICKS) });
+        log(unchecked.slice(0, DEFAULT_PICKS), "search", searchId);
+      } else {
+        setRes((p) => (p && !p.error
+          ? { ...p, headline, note: result.note }
+          : { headline, note: result.note, checked: true, searchId, shown: [], reserve: [] }));
+        log(found.slice(0, DEFAULT_PICKS), "search", searchId);
+        if (found.length) {
+          Promise.resolve(onSaveSearch?.({ id: searchId, query: q, filters, headline, picks: found.map((r) => pickForSaving(r, config)) })).catch(() => {});
+        }
       }
     } catch (e) {
+      await queue;
       const friendly = friendlyAiError(e.message);
-      setRes({ error: true, msg: friendly.text, retryable: friendly.retryable });
+      // Picks already on screen stay there; the failure is said beside them.
+      if (found.length) onToast?.({ text: friendly.text, isError: true });
+      else setRes({ error: true, msg: friendly.text, retryable: friendly.retryable });
     }
     setProgress(null);
     setLoading(false);
@@ -521,7 +567,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
         );
       })}
 
-      {shown.length > 0 && (
+      {shown.length > 0 && !loading && (
         <button onClick={loadMore} disabled={loadingMore} className={`${btnSecondary} w-full`}>
           {loadingMore ? <><Spinner /> Finding more…</> : "More recommendations"}
         </button>

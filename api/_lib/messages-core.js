@@ -203,6 +203,27 @@ export async function verifySession(req, supabaseUrl, supabaseSecret) {
   }
 }
 
+// Copy an upstream event stream to the response, chunk by chunk.
+async function pipeStream(upstream, res) {
+  res.statusCode = 200;
+  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  // Stops proxies holding the chunks back until the answer is complete.
+  res.setHeader("X-Accel-Buffering", "no");
+  try {
+    const reader = upstream.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      res.write(Buffer.from(value));
+    }
+  } catch {
+    /* the upstream dropped mid-answer: end what was sent; the client keeps
+       the picks it already has */
+  }
+  res.end();
+}
+
 export async function handleMessages(req, res, { anthropicKey, geminiKey, supabaseUrl, supabaseSecret, forceGemini, requireSession = true } = {}) {
   const json = makeJson(res);
 
@@ -249,6 +270,12 @@ export async function handleMessages(req, res, { anthropicKey, geminiKey, supaba
       },
       body: JSON.stringify(body),
     });
+    // A streamed answer is passed through as it arrives, so the browser can
+    // show each recommendation as the model finishes writing it. Only a
+    // success streams: an error (credit exhausted included) comes back as
+    // JSON whatever was asked for, and takes the ordinary path below, so the
+    // Gemini fallback still answers, in one piece.
+    if (body?.stream === true && r.ok && r.body) return await pipeStream(r, res);
     status = r.status;
     data = await r.json();
   } catch (err) {

@@ -24,6 +24,87 @@ export async function claudeFetch(body, extraHeaders = {}) {
   catch { throw new Error(text.slice(0, 120)); }
 }
 
+// The same request, answered as a stream. onText(textSoFar) is called as the
+// answer grows. Resolves to the shape claudeFetch gives ({ content, stop_reason }
+// or { error }), so callers read both alike. If the proxy answers in one piece
+// instead (an error, or the Gemini fallback), that reply is returned as is.
+export async function claudeStream(body, onText) {
+  const token = await accessToken();
+  const r = await fetch("/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ ...body, stream: true }),
+  });
+  const type = r.headers?.get?.("content-type") ?? "";
+  if (!/event-stream/i.test(type) || !r.body?.getReader) {
+    const text = await r.text();
+    try { return JSON.parse(text); }
+    catch { throw new Error(text.slice(0, 120)); }
+  }
+
+  const reader = r.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "", text = "", stopReason = null, error = null;
+  const take = (line) => {
+    if (!line.startsWith("data:")) return;
+    let ev;
+    try { ev = JSON.parse(line.slice(5)); } catch { return; }
+    if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta") {
+      text += ev.delta.text ?? "";
+      onText?.(text);
+    } else if (ev.type === "message_delta" && ev.delta?.stop_reason) {
+      stopReason = ev.delta.stop_reason;
+    } else if (ev.type === "error") {
+      error = ev.error ?? { message: "The stream ended with an error" };
+    }
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+    lines.forEach((l) => take(l.trim()));
+  }
+  take(buffer.trim());
+  // An error after some text: keep the text. The caller decides what is usable.
+  if (error && !text) return { error };
+  return { content: [{ type: "text", text }], stop_reason: stopReason ?? (error ? "error" : null) };
+}
+
+// The recommendations already complete in a partly written answer: every
+// closed object in the "recommendations" array so far, in order.
+export function partialRecommendations(txt) {
+  const key = txt.indexOf('"recommendations"');
+  const open = key < 0 ? -1 : txt.indexOf("[", key);
+  if (open < 0) return [];
+  const out = [];
+  let depth = 0, start = -1, inStr = false, esc = false;
+  for (let i = open + 1; i < txt.length; i++) {
+    const c = txt[i];
+    if (esc) { esc = false; continue; }
+    if (c === "\\" && inStr) { esc = true; continue; }
+    if (c === '"') { inStr = !inStr; continue; }
+    if (inStr) continue;
+    if (c === "{") { if (depth === 0) start = i; depth++; }
+    else if (c === "}") {
+      depth--;
+      if (depth === 0 && start !== -1) {
+        try { out.push(JSON.parse(txt.slice(start, i + 1))); } catch { /* not valid yet */ }
+        start = -1;
+      }
+    } else if (c === "]" && depth === 0) break;
+  }
+  return out;
+}
+
+// The headline, once the model has finished writing it.
+export function partialHeadline(txt) {
+  const m = /"headline"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(txt);
+  if (!m) return "";
+  try { return JSON.parse(m[1]); } catch { return ""; }
+}
+
 export function extractJSON(txt) {
   let depth = 0, start = -1, inStr = false, esc = false;
   for (let i = 0; i < txt.length; i++) {
@@ -127,25 +208,45 @@ export function tasteBlockFor({ books, profileName, ageGroup, rejected = [], con
   return renderTasteBlock(profile, config, { instructions: false });
 }
 
+//
+// With onPick the answer is streamed: onPick(pick) is called for each
+// candidate as soon as the model has finished writing it, and
+// onHeadline(text) once for the headline. Every candidate is passed to onPick
+// exactly once, streamed or not, before the promise resolves.
 export async function fetchRecommendations({
   books, profileName, ageGroup, query, model, rejected = [],
   candidates = CANDIDATES, maxTokens = SEARCH_MAX_TOKENS, config = kindConfig(DEFAULT_KIND),
+  onPick, onHeadline,
 }) {
   const sys = config.prompts.recommenderSystem({
     tasteBlock: tasteBlockFor({ books, profileName, ageGroup, rejected, config }),
     candidates,
   });
 
-  const d = await claudeFetch({
+  const request = {
     model: model || DEFAULT_MODEL,
     max_tokens: maxTokens,
     system: sys,
     messages: [{ role: "user", content: query }],
-  });
+  };
+  const usable = (r) => r?.title && r?.author;
+  let sent = 0, headline = "";
+  const emit = (text) => {
+    if (!headline && onHeadline) { headline = partialHeadline(text); if (headline) onHeadline(headline); }
+    const ready = partialRecommendations(text);
+    for (; sent < ready.length; sent++) if (usable(ready[sent])) onPick(ready[sent]);
+  };
+
+  const d = onPick ? await claudeStream(request, emit) : await claudeFetch(request);
 
   if (d.error) throw new Error(d.error.message);
   const allText = (d.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("\n");
+  if (onPick) emit(allText);
   const jsonStr = extractJSON(allText);
+  // A stream that broke off after some picks: those picks stand.
+  if (!jsonStr && sent > 0) {
+    return { recommendations: partialRecommendations(allText).filter(usable), note: "", headline: partialHeadline(allText), cutOff: true };
+  }
   // Say when the answer was cut off: that is a budget problem on our side, and
   // "no JSON" alone sends whoever reads the log looking at the prompt.
   if (!jsonStr) throw new Error(d.stop_reason === "max_tokens"

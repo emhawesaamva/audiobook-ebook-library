@@ -90,3 +90,70 @@ test("a recommendation cut off at max_tokens says so, and asks for room to think
     assert.ok(calls[0].max_tokens >= 16000);
   } finally { globalThis.fetch = realFetch; }
 });
+
+// ---- streamed recommendations ----------------------------------------------
+import { partialRecommendations, partialHeadline } from "../src/lib/ai.js";
+
+test("complete picks are read out of a partly written answer", () => {
+  const text = '{"headline":"Say \\"hi\\"","recommendations":[{"title":"A {brace}","author":"B"},{"title":"C","author":"D"},{"title":"E","auth';
+  assert.deepEqual(partialRecommendations(text), [{ title: "A {brace}", author: "B" }, { title: "C", author: "D" }]);
+  assert.equal(partialHeadline(text), 'Say "hi"');
+  assert.deepEqual(partialRecommendations('{"headline":"x'), []);
+  assert.equal(partialHeadline('{"headline":"unfinis'), "");
+  // Nothing after the array closes is taken for a pick.
+  assert.equal(partialRecommendations('{"recommendations":[{"title":"A","author":"B"}],"note":"{x}"}').length, 1);
+});
+
+const sse = (events) => events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join("");
+function streamFetch(payload, pieces = 7) {
+  const size = Math.ceil(payload.length / pieces);
+  const chunks = Array.from({ length: pieces }, (_, i) => payload.slice(i * size, (i + 1) * size));
+  return async () => ({
+    ok: true, status: 200, headers: new Map([["content-type", "text/event-stream"]]),
+    body: new ReadableStream({ start(c) { chunks.forEach((x) => c.enqueue(new TextEncoder().encode(x))); c.close(); } }),
+  });
+}
+const deltas = (text, n = 9) => {
+  const size = Math.ceil(text.length / n);
+  return Array.from({ length: n }, (_, i) => ({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: text.slice(i * size, (i + 1) * size) } }));
+};
+const ANSWER = '{"headline":"Three for you","recommendations":[{"title":"One","author":"A"},{"title":"Two","author":"B"},{"title":"No Author"},{"title":"Three","author":"C"}],"note":"n"}';
+
+test("streamed picks are handed over one at a time, each once, in order", async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = streamFetch(sse([{ type: "message_start" }, { type: "ping" }, ...deltas(ANSWER), { type: "message_delta", delta: { stop_reason: "end_turn" } }]));
+  try {
+    const picks = [], heads = [];
+    const out = await fetchRecommendations({ books: LIBRARY, profileName: "Sam", query: "x", onPick: (p) => picks.push(p.title), onHeadline: (h) => heads.push(h) });
+    assert.deepEqual(picks, ["One", "Two", "Three"]);
+    assert.deepEqual(heads, ["Three for you"]);
+    assert.deepEqual(out.recommendations.map((r) => r.title), ["One", "Two", "Three"]);
+    assert.equal(out.note, "n");
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("a stream that breaks off keeps the picks it delivered", async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = streamFetch(sse([...deltas(ANSWER.slice(0, 110)), { type: "error", error: { type: "overloaded_error", message: "Overloaded" } }]));
+  try {
+    const picks = [];
+    const out = await fetchRecommendations({ books: LIBRARY, profileName: "Sam", query: "x", onPick: (p) => picks.push(p.title) });
+    assert.deepEqual(picks, ["One", "Two"]);
+    assert.equal(out.cutOff, true);
+    assert.deepEqual(out.recommendations.map((r) => r.title), ["One", "Two"]);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("an error before any text is still an error, and a one-piece reply still delivers every pick", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = streamFetch(sse([{ type: "error", error: { type: "overloaded_error", message: "Overloaded" } }]));
+    await assert.rejects(fetchRecommendations({ books: LIBRARY, profileName: "Sam", query: "x", onPick() {} }), /Overloaded/);
+
+    const body = JSON.stringify({ content: [{ type: "text", text: ANSWER }], stop_reason: "end_turn" });
+    globalThis.fetch = async () => ({ ok: true, status: 200, headers: new Map([["content-type", "application/json"]]), text: async () => body });
+    const picks = [];
+    await fetchRecommendations({ books: LIBRARY, profileName: "Sam", query: "x", onPick: (p) => picks.push(p.title) });
+    assert.deepEqual(picks, ["One", "Two", "Three"]);
+  } finally { globalThis.fetch = realFetch; }
+});
