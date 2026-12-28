@@ -38,6 +38,9 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-28: commissions off (Em). One switch, `COMMISSIONS` in
+  `src/lib/commission.js`: no affiliate tags, store prompts, disclosures or
+  Admin tag field. The saved tag stays in `app_settings`, unused.
 - 2026-12-28: new accounts start with both kinds of email on (migration
   `20270107000000`); first-run setup says so. Existing accounts keep their own
   choice.

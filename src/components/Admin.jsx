@@ -1,4 +1,5 @@
 // Admin tab (owner only): user list with usage counts, app settings.
+import { COMMISSIONS } from "../lib/commission.js";
 import { useState, useEffect } from "react";
 import supabase from "../lib/supabase.js";
 import { setAppSetting, listFeedback, listRecommendationEvents } from "../lib/db.js";
@@ -143,7 +144,7 @@ export default function Admin({ appSettings, onSettingsChange, onToast }) {
           Disable new account signups
         </label>
 
-        <div className="mt-4 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+        {COMMISSIONS && <div className="mt-4 border-t border-zinc-100 pt-4 dark:border-zinc-800">
           <label className={labelCls}>Amazon Associates affiliate tag</label>
           <div className="mt-1.5 flex gap-2">
             <input
@@ -164,7 +165,7 @@ export default function Admin({ appSettings, onSettingsChange, onToast }) {
           <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
             {t("admin.affiliateHelp")}
           </p>
-        </div>
+        </div>}
       </div>
 
       <div className="rounded-xl border border-zinc-300/90 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">

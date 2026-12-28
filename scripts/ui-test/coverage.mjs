@@ -1300,9 +1300,9 @@ try {
     if (KIND.kind !== "ebook" && row.page_count != null) throw new Error("an audiobook import kept a page count");
   });
 
-  await step("kindle-promo", async () => {
-    // The store promo (Audible for AudioLib, Kindle for StoryLib, D-06): not a
-    // subscriber, not shown today, then add a book.
+  await step("no-store-promo", async () => {
+    // Commissions are off (src/lib/commission.js): not a subscriber, not shown
+    // today, then add a book, and no store promo or tagged link appears.
     const acct = await me();
     const [us] = await service.rest(`user_settings?account_id=eq.${acct}&select=settings`);
     await service.rest(`user_settings?account_id=eq.${acct}`, { method: "PATCH", body: { settings: { ...(us?.settings ?? {}), [KIND.prefs.storeSubscriber]: false } } });
@@ -1311,10 +1311,10 @@ try {
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.locator('button[aria-label="Settings"]').waitFor({ state: "visible" });
     await addBookManually("Promo Stub Book");
-    await page.getByText(S["promo.title"]).waitFor({ state: "visible" });
-    const href = await page.getByRole("link", { name: S["promo.cta"] }).getAttribute("href");
-    if (!href.startsWith(KIND.links.store({ title: "x" }).split("?")[0])) throw new Error(`promo links to ${href}`);
-    await page.getByRole("button", { name: S["promo.subscriber"] }).click();
+    await page.waitForTimeout(800);
+    if (await page.getByText(S["promo.title"]).count()) throw new Error("the store promo still appears");
+    if (await page.locator('a[href*="tag="]').count()) throw new Error("a link still carries an affiliate tag");
+    if (await page.getByText("As an Amazon Associate").count()) throw new Error("the disclosure still shows");
   });
 
   await step("share-add-to-my-library", async () => {
@@ -1355,7 +1355,8 @@ try {
     await service.rest(`accounts?id=eq.${await me()}`, { method: "PATCH", body: { is_admin: true } });
     await page.goto(FIRST_URL, { waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: "Admin", exact: true }).click();
-    await page.getByText(S["admin.affiliateHelp"].slice(0, 40), { exact: false }).first().waitFor({ state: "visible" });
+    await page.getByText("Disable new account signups").waitFor({ state: "visible" });
+    if (await page.getByText("Amazon Associates affiliate tag").count()) throw new Error("the affiliate tag field still shows");
     await service.rest(`accounts?id=eq.${await me()}`, { method: "PATCH", body: { is_admin: false } });
     await goLibrary();
   });

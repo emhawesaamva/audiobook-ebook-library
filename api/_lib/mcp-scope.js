@@ -25,6 +25,7 @@
 //   - only an allowlist of tables is reachable at all
 //   - ids and filter values are validated/encoded, never interpolated raw
 
+import { COMMISSIONS } from "../../src/lib/commission.js";
 import { cleanFields } from "../../src/lib/bookUtils.js";
 import { kindConfig } from "../../src/kinds/index.js";
 
@@ -113,6 +114,7 @@ export function makeScope(env, { accountId, profileId, tokenId, canWrite, kind =
 
   // One of three reads the MCP makes outside its own tables. SELECT only, one key.
   async function getAffiliateTag() {
+    if (!COMMISSIONS) return null;
     const res = await fetch(
       `${env.supabaseUrl}/rest/v1/app_settings?${eq("key", APP_SETTINGS_READ_KEY)}&select=value`,
       { headers }
