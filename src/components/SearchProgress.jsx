@@ -1,37 +1,38 @@
-// The wait while a search runs: a shelf that fills as the search goes.
+// The wait while a search runs, shown with real covers.
 //
-// One spine per candidate. While the model is choosing, outlines appear along
-// the shelf at the pace the last search took (an estimate, labelled as one).
-// Once the catalogue is being checked the count is real: each spine turns
-// solid as its book is confirmed, or drops out if the catalogue doesn't have
-// it. The words under the shelf say what the model was handed about this
-// reader (src/lib/searchProgress.js), then which book was just confirmed.
+// Choosing: the reader's own books, a highlight moving along them, while the
+// lines say what the model was handed (src/lib/searchProgress.js). A thin bar
+// fills at the pace the last search took: an estimate, and the only one here.
+// Checking: one slot per candidate. Each fills with the book's own cover as
+// the catalogue confirms it; a book the catalogue doesn't have gives up its
+// slot. That count is real.
 import { useEffect, useState } from "react";
+import { Cover } from "./shared.jsx";
 import { lineAt, thinkingFraction } from "../lib/searchProgress.js";
 
-// Spine heights and widths, fixed so the shelf doesn't reshuffle on each tick.
-const HEIGHTS = [34, 42, 30, 38, 44, 32, 40, 36, 46, 31, 39, 43, 33, 41, 37];
-const WIDTHS = [9, 12, 8, 11, 10, 13, 9, 12, 10, 8, 11, 9, 13, 10, 12];
-
 const STAGES = [["thinking", "Choosing"], ["checking", "Checking"], ["library", "Your library"]];
+const SIZE = "h-14 w-10 shrink-0";
 
 // expected: ms to pace the first stage by. last: how long that stage took last
 // time on this device, or null when there is nothing to quote.
-export default function SearchProgress({ progress, expected, last, catalogue, candidates }) {
+// covers: [{ title, cover_url }] from the reader's library; may be empty.
+export default function SearchProgress({ progress, expected, last, catalogue, covers = [] }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
   }, []);
 
-  const { phase, startedAt, lines, results = [], total } = progress;
+  const { phase, startedAt, lines, results = [], total = 0 } = progress;
   const elapsed = now - startedAt;
   const thinking = phase === "thinking";
-  const count = thinking ? candidates : Math.max(total || 0, 1);
-  const outlined = thinking ? Math.max(1, Math.ceil(thinkingFraction(elapsed, expected) * count)) : count;
   const found = results.filter((r) => r.found);
+  const waiting = Math.max(0, total - results.length);
   const latest = found[found.length - 1];
   const stages = STAGES.filter(([key]) => key !== "library" || progress.library);
+  const at = stages.findIndex(([k]) => k === phase);
+  // The cover being "looked at" moves along the row.
+  const looking = covers.length ? Math.floor(elapsed / 900) % covers.length : -1;
 
   const line = thinking
     ? lineAt(lines, elapsed)
@@ -43,41 +44,48 @@ export default function SearchProgress({ progress, expected, last, catalogue, ca
       ? "Taking longer than last time, still working"
       : last ? `This part took ${Math.round(last / 1000)} seconds last time` : "This is the slow part: choosing takes the longest")
     : phase === "checking"
-      ? `${results.length} of ${count} checked on ${catalogue}, ${found.length} confirmed`
+      ? `${results.length} of ${total} checked on ${catalogue}, ${found.length} confirmed`
       : `${found.length} confirmed on ${catalogue}`;
 
   return (
     <div data-search-progress={phase} role="status" aria-live="polite"
       className="rounded-xl border border-zinc-300/90 bg-white px-4 py-4 dark:border-zinc-800 dark:bg-zinc-900">
       <ol className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium">
-        {stages.map(([key, label], i) => {
-          const at = stages.findIndex(([k]) => k === phase);
-          return (
-            <li key={key} className={`flex items-center gap-2 ${i === at ? "text-accent-700 dark:text-accent-400" : i < at ? "text-zinc-600 dark:text-zinc-300" : "text-zinc-400 dark:text-zinc-600"}`}>
-              {i > 0 && <span aria-hidden className="text-zinc-300 dark:text-zinc-700">›</span>}
-              {i < at ? "✓ " : ""}{label}
-            </li>
-          );
-        })}
+        {stages.map(([key, label], i) => (
+          <li key={key} className={`flex items-center gap-2 ${i === at ? "text-accent-700 dark:text-accent-400" : i < at ? "text-zinc-600 dark:text-zinc-300" : "text-zinc-400 dark:text-zinc-600"}`}>
+            {i > 0 && <span aria-hidden className="text-zinc-300 dark:text-zinc-700">›</span>}
+            {i < at ? "✓ " : ""}{label}
+          </li>
+        ))}
         <li className="ml-auto tabular-nums text-zinc-500 dark:text-zinc-400" aria-hidden>{Math.floor(elapsed / 1000)}s</li>
       </ol>
 
-      <div aria-hidden className="flex h-12 items-end gap-1 border-b-2 border-zinc-300 dark:border-zinc-700">
-        {Array.from({ length: count }, (_, i) => {
-          const r = thinking ? null : results[i];
-          const size = { height: HEIGHTS[i % HEIGHTS.length], width: WIDTHS[i % WIDTHS.length] };
-          if (i >= outlined) return <span key={i} style={size} />;
-          const look = r?.found
-            ? "bg-accent-600 border-accent-600"
-            : r
-              ? "border-zinc-300 opacity-30 dark:border-zinc-700"
-              : "spine-wait border-zinc-400 dark:border-zinc-500";
-          return (
-            <span key={i} style={{ ...size, animationDelay: `${(i % 5) * 0.16}s` }}
-              className={`rounded-t-sm border transition-colors duration-300 ${look} ${r ? "" : "animate-fade-up"}`} />
-          );
-        })}
-      </div>
+      {thinking ? (
+        <>
+          {covers.length > 0 && (
+            <div aria-hidden className="flex items-center gap-1.5 overflow-hidden py-1">
+              {covers.map((b, i) => (
+                <Cover key={b.title} book={b} rounded="rounded-sm"
+                  className={`${SIZE} transition-all duration-500 ${i === looking ? "scale-110 opacity-100 shadow-md ring-2 ring-accent-600" : "opacity-45"}`} />
+              ))}
+            </div>
+          )}
+          <div aria-hidden className="mt-2 h-1 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+            <div className="h-full rounded-full bg-accent-600 transition-[width] duration-300 ease-linear"
+              style={{ width: `${Math.round(thinkingFraction(elapsed, expected) * 100)}%` }} />
+          </div>
+        </>
+      ) : (
+        <div aria-hidden className="flex flex-wrap items-center gap-1.5">
+          {found.map((r) => (
+            <Cover key={r.title} book={r} rounded="rounded-sm" className={`${SIZE} animate-fade-up shadow-sm`} />
+          ))}
+          {Array.from({ length: waiting }, (_, i) => (
+            <span key={i} style={{ animationDelay: `${(i % 5) * 0.16}s` }}
+              className={`${SIZE} slot-wait rounded-sm border border-dashed border-zinc-300 bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800`} />
+          ))}
+        </div>
+      )}
 
       <p key={line} className="animate-fade-up mt-3 text-sm font-medium text-zinc-800 dark:text-zinc-100">{line}{/^Found /.test(line) ? "" : "…"}</p>
       <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{detail}</p>

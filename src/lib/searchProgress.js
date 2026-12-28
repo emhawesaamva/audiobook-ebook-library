@@ -81,3 +81,16 @@ export function expectedMs(storage = globalThis.localStorage) {
 export function rememberMs(ms, storage = globalThis.localStorage) {
   try { storage?.setItem(KEY, String(Math.round(ms))); } catch { /* private mode: pace from the default */ }
 }
+
+// The reader's own books shown while the model chooses: up to n with a cover,
+// favourites first, in a different order each search.
+export function waitingCovers(books = [], n = 7, rng = Math.random) {
+  const rows = flatRows(books).filter((b) => b.title && b.cover_url && b.status !== "recommended");
+  const loved = rows.filter((b) => b.loved || Number(b.rating) >= 5);
+  const rest = rows.filter((b) => !loved.includes(b));
+  const seen = new Set();
+  return [...sample(loved, n, rng), ...sample(rest, n, rng)]
+    .filter((b) => !seen.has(b.title) && seen.add(b.title))
+    .slice(0, n)
+    .map((b) => ({ title: b.title, cover_url: b.cover_url }));
+}

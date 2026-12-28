@@ -60,7 +60,7 @@ async function mapLimit(items, limit, fn) {
 //                   as unreachable. Every candidate comes back with
 //                   verified: false, and the caller says so on screen.
 //
-// onProgress({ done, total, pick, found }) is called as each lookup comes back,
+// onProgress({ done, total, pick, found, hit }) is called as each lookup comes back,
 // in the order they finish, so a waiting screen can count them.
 export async function verifyPicks(picks, { search, kind, source, concurrency = 4, onProgress }) {
   let done = 0;
@@ -73,7 +73,7 @@ export async function verifyPicks(picks, { search, kind, source, concurrency = 4
     } catch {
       out = { pick, answered: false, hit: null };
     }
-    try { onProgress?.({ done: ++done, total: picks.length, pick, found: !!out.hit }); } catch { /* a display problem must not fail the search */ }
+    try { onProgress?.({ done: ++done, total: picks.length, pick, found: !!out.hit, hit: out.hit }); } catch { /* a display problem must not fail the search */ }
     return out;
   });
 

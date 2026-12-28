@@ -58,3 +58,20 @@ test("pace comes from the last search on this device, when there was one", () =>
   assert.equal(expectedMs(storage), DEFAULT_EXPECTED_MS);
   assert.equal(expectedMs({ getItem() { throw new Error("blocked"); } }), DEFAULT_EXPECTED_MS);
 });
+
+import { waitingCovers } from "../src/lib/searchProgress.js";
+
+test("the covers shown while waiting are the reader's own, favourites first", () => {
+  const books = [
+    { title: "Plain", status: "read", rating: 3, cover_url: "p.jpg" },
+    { title: "No Cover", status: "read", rating: 5 },
+    { title: "Suggested", status: "recommended", cover_url: "s.jpg" },
+    { title: "Loved", status: "read", loved: true, cover_url: "l.jpg" },
+    { title: "Saga", is_series: true, books: [{ title: "Volume One", status: "read", rating: 5, cover_url: "v.jpg" }] },
+  ];
+  const covers = waitingCovers(books, 7, first);
+  assert.deepEqual(covers.map((c) => c.title), ["Loved", "Volume One", "Plain"]);
+  assert.deepEqual(covers[0], { title: "Loved", cover_url: "l.jpg" });
+  assert.equal(waitingCovers(books, 1, first).length, 1);
+  assert.deepEqual(waitingCovers([]), []);
+});
