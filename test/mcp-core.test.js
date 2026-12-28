@@ -759,6 +759,62 @@ test("turned-down picks reach the profile and the prompt with their reasons, and
   await assert.rejects(scopeFor().listTurnedDown(), McpScopeError);
 });
 
+test("get_shelves browses without a model: next in series, then creators and genres, minus what they own or refused", async () => {
+  const HEAD = "eeeeeeee-1111-4111-8111-111111111111";
+  const row = (id, over) => book({ id: `${id}${BOOK.slice(1)}`, ...over });
+  const rows = [
+    book({ id: HEAD, title: "Saga", is_series: true, status: null, rating: null }),
+    row("1", { title: "Saga One", parent_id: HEAD, series_position: 1, narrator: "Ray Porter", genre: "Science Fiction" }),
+    row("2", { title: "Saga Two", parent_id: HEAD, series_position: 2, status: "wanttoread", rating: null }),
+    row("3", { title: "Loved Alone", narrator: "Ray Porter, Robin Miles", genre: "Science Fiction" }),
+    row("5", { title: "Loved Again", narrator: "Robin Miles" }),
+  ];
+  const product = (title, narrator) => ({ asin: `B-${title}`, title, authors: [{ name: "Andy Weir" }], narrators: [{ name: narrator }], language: "english" });
+  const asked = [];
+  let age_group = "adult";
+  const run = async (down, args = {}) => {
+    asked.length = 0;
+    stubFetch((url) => {
+      if (url.includes("/profiles?")) return [{ ...PROFILE, age_group, account_id: ACCOUNT }];
+      if (url.includes("/blocked_narrators?")) return [{ name: "Ray Porter" }];
+      if (url.includes("/rejected_recommendations?")) return [{ title: "Refused", reason: null }];
+      if (url.includes("/user_settings?")) return [{ settings: { libby_key: "spl" } }];
+      if (url.includes("/books?")) return rows;
+      if (url.includes("/rest/v1/")) return [];
+      const by = /[?&](author|narrator)=([^&]+)/.exec(url);
+      if (!by) return { products: [], categories: [] };
+      asked.push(`${by[1]}:${decodeURIComponent(by[2])}`);
+      if (by[1] === down) throw new Error("catalogue down");
+      return { products: [product("Loved Alone", "Robin Miles"), product("Refused", "Robin Miles"), product("Blocked One", "Ray Porter"), product("Fresh", "Robin Miles"), product("Newer", "Robin Miles")] };
+    });
+    return TOOLS_BY_NAME.get("get_shelves").handler(scopeFor(), args);
+  };
+
+  const out = await run(null);
+  assert.deepEqual(out.next_in_series.map((n) => [n.series, n.book.title]), [["Saga", "Saga Two"]]);
+  assert.match(out.next_in_series[0].libby_url, /spl/);
+  assert.deepEqual(asked.sort(), ["author:Andy Weir", "narrator:Robin Miles"]); // the blocked narrator gets no shelf
+  assert.deepEqual(out.shelves.map((s) => [s.by, s.name, s.books.map((b) => b.title)]), [
+    ["author", "Andy Weir", ["Fresh", "Newer"]], ["narrator", "Robin Miles", ["Fresh", "Newer"]],
+  ]);
+  assert.match(out.shelves[0].books[0].audible_url, /audible\.com/);
+  assert.ok(!("unavailable" in out));
+  assert.equal((await run(null, { limit: 1 })).shelves[0].books.length, 1);
+
+  // One listing down: the rest still come, and it is said.
+  const part = await run("narrator");
+  assert.deepEqual(part.unavailable, [{ by: "narrator", name: "Robin Miles" }]);
+  assert.equal(part.shelves.length, 1);
+  assert.match(part.next_step, /unavailable/);
+
+  // The catalogue has no age rating: a child's library sends its rule along.
+  assert.ok(!("audience_rule" in out));
+  age_group = "children";
+  const child = await run(null);
+  assert.match(child.audience_rule, /child/i);
+  assert.match(child.next_step, /not checked for age/);
+});
+
 // ---- several library cards --------------------------------------------------
 
 const TWO_CARDS = { libby_key: "spl", libby_cards: [{ key: "spl", name: "Seattle", limit: 20 }, { key: "kcls", name: "King County", limit: null }] };

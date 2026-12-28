@@ -194,7 +194,7 @@ INV-1 was retired on 2026-12-27 and the job removed; the snapshots remain as
 | P-98 | `/v1/messages` AI proxy, Gemini fallback | R6 | | `test:test/messages-core.test.js` | done |
 | P-99 | MCP identity (`initialize`) | R7 | | `test:test/mcp-ebook.test.js › P-99 storylib identity` | done |
 | P-100 | MCP server instructions | R7 | | `test:test/mcp-ebook.test.js › P-100 ebook instructions` | done |
-| P-101 | MCP tool (21) and prompt names | R7 | | `test:test/mcp-ebook.test.js › P-101 tool and prompt names` | done |
+| P-101 | MCP tool (22) and prompt names | R7 | | `test:test/mcp-ebook.test.js › P-101 tool and prompt names` | done |
 | P-102 | MCP tool descriptions, schemas, outputs | R7 | | `test:test/mcp-ebook.test.js › P-102 ebook tools list`; `test:test/contract-snapshots.test.js › R0-03 MCP initialize result, tools/list and prompts/list` | done |
 | P-103 | MCP catalogue enrichment on add | R7 | | `test:test/mcp-ebook.test.js › P-103 ebook enrichment` | done |
 | P-104 | Token/library kind mismatch | R7 | | `test:test/mcp-ebook.test.js › P-104 kind mismatch` | done |
