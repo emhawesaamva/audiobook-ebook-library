@@ -1190,6 +1190,8 @@ export default function App({ session, onSignOut }) {
           <Holds
             books={books}
             libbyKey={prefs.libby_key}
+            holdLimit={prefs.hold_limit}
+            onHoldLimit={(n) => savePrefs({ hold_limit: n })}
             onEditHold={(book) => setHold({ book, editing: true })}
             onBorrowed={markBorrowed}
           />
