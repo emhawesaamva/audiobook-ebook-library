@@ -84,7 +84,7 @@ INV-1 was retired on 2026-12-27 and the job removed; the snapshots remain as
 | P-28 | Up Next / Now Reading drawer and accordion | R6 | R2 | `e2e:up-next-add-and-start`; `e2e:finishing-a-queued-book-takes-it-out-of-the-queue` | done |
 | P-29 | Crowd-pick nudge when the queue is empty | R6 | R3 | `e2e:up-next-crowd-nudge` | done |
 | P-30 | Starter explainer card (3 views) | R6 | R1 | `test:test/components/StarterExplainer.test.jsx › P-30 starter explainer` | done |
-| P-31 | "Use your library with Claude" promo; per-brand dismissal | R6 | R5 | `test:test/components/McpPromo.test.jsx › P-31 mcp promo`; `e2e:mcp-promo-shows-first-and-dismisses` | done |
+| P-31 | "Use your library with your own AI" promo; per-brand dismissal | R6 | R5 | `test:test/components/McpPromo.test.jsx › P-31 mcp promo`; `e2e:mcp-promo-shows-first-and-dismisses` | done |
 | P-32 | Share modal link | R6 | | `e2e:share-dialog` | done |
 | P-33 | Contact modal → `feedback` brand | R5 | | `script:scripts/test-integration.js › feedback brand` | done |
 

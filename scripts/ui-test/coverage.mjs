@@ -819,12 +819,12 @@ try {
     await page.locator('button[title="list"]').click();
     await page.waitForTimeout(500);
 
-    const promo = page.getByText(/Use your library with Claude/);
+    const promo = page.getByText(/Use your library with your own AI/);
     await promo.waitFor({ state: "visible" });
 
     const isFirst = await page.evaluate(() => {
       const promo = [...document.querySelectorAll("div.border-b")]
-        .find((d) => /Use your library with Claude/.test(d.textContent ?? ""));
+        .find((d) => /Use your library with your own AI/.test(d.textContent ?? ""));
       return !!promo && promo.parentElement.firstElementChild === promo;
     });
     if (!isFirst) throw new Error("promo is not the first row in the list");
@@ -832,18 +832,18 @@ try {
     // It survives a view change...
     await page.locator('button[title="covers"]').click();
     await page.waitForTimeout(400);
-    await page.getByText(/Use your library with Claude/).first().waitFor({ state: "visible" });
+    await page.getByText(/Use your library with your own AI/).first().waitFor({ state: "visible" });
 
     // ...and goes away when dismissed, for good — the dismissal is stored on the
     // account, not in this tab.
     await page.getByRole("button", { name: "Dismiss" }).first().click();
     await page.waitForTimeout(600);
-    if (await page.getByText(/Use your library with Claude/).first().isVisible().catch(() => false)) {
+    if (await page.getByText(/Use your library with your own AI/).first().isVisible().catch(() => false)) {
       throw new Error("promo still visible after dismiss");
     }
     await page.reload({ waitUntil: "networkidle" });
     await page.waitForTimeout(1500);
-    if (await page.getByText(/Use your library with Claude/).first().isVisible().catch(() => false)) {
+    if (await page.getByText(/Use your library with your own AI/).first().isVisible().catch(() => false)) {
       throw new Error("promo came back after a reload — the dismissal did not persist");
     }
     await page.locator('button[title="cards"]').click().catch(() => {});
