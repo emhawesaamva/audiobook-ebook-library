@@ -5,7 +5,7 @@
 // rating. With a Libby library code configured, each pick also shows live
 // library availability. "Not for me" is remembered and fed back into the
 // profile.
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { Dialog, Spinner, Stars, Cover, btnPrimary, btnSecondary, inputCls, labelCls } from "./shared.jsx";
 import { fetchRecommendations, friendlyAiError, tasteBlockFor, DEFAULT_PICKS, CANDIDATES, PROMPT_VERSION, DEFAULT_MODEL } from "../lib/ai.js";
 import { verifyPicks, startAtBookOne, makeExcluder, pickForSaving } from "../lib/recommend.js";
@@ -95,7 +95,7 @@ const REJECT_REASONS = ["Not my kind of book", "Too long", "Don't like the narra
 // both are best-effort and never hold up the screen.
 // searches: this library's saved searches, newest first; onSaveSearch /
 // onDeleteSearch keep them. Best-effort, like the event log.
-export default function Recommend({ books, profileName, ageGroup, model, libbyKey, affiliateTag, rejected = [], searches = [], onSaveSearch, onDeleteSearch, onLibbyKeyChange, onAdd, onReject, onRejectReason, onLogPicks, onPickOutcome, onLibbyHold, onRate, onToast }) {
+export default function Recommend({ books, profileName, ageGroup, model, effort, libbyKey, affiliateTag, rejected = [], searches = [], onSaveSearch, onDeleteSearch, onLibbyKeyChange, onAdd, onReject, onRejectReason, onLogPicks, onPickOutcome, onLibbyHold, onRate, onToast }) {
   const brand = useBrand();
   const { t, config } = useKind();
   const [q, setQ] = useState("");
@@ -162,8 +162,10 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [libbyKey, shownKey]);
 
-  const owned = [...books, ...flattenBooks(books)];
-  const lovedAuthors = [...new Set(books.filter((b) => b.loved || Number(b.rating) >= 5).map((b) => b.author).filter(Boolean))];
+  const owned = useMemo(() => [...books, ...flattenBooks(books)], [books]);
+  const lovedAuthors = useMemo(
+    () => [...new Set(books.filter((b) => b.loved || Number(b.rating) >= 5).map((b) => b.author).filter(Boolean))],
+    [books]);
   const secondary = fieldWithRole(config, "secondaryCreator");
 
   // The model's candidates, checked against the catalogue and stripped of
@@ -238,8 +240,14 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     const onPick = (candidate) => {
       // How long the model took to produce its first candidate paces the next wait.
       if (!started) { started = true; rememberMs(Date.now() - startedAt); }
+      // The catalogue lookup starts now, alongside the ones before it; only
+      // putting the card on screen waits its turn, so the order stays the
+      // model's. Checked one after another, a slow lookup held up every pick
+      // behind it.
+      const lookup = screen([candidate]);
+      lookup.catch(() => {}); // reported below, when its turn comes
       queue = queue.then(async () => {
-        const { checked, picks } = await screen([candidate]);
+        const { checked, picks } = await lookup;
         if (!checked) unchecked.push(...picks);
         else answered = true;
         const pick = checked ? picks[0] : null;
@@ -263,7 +271,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     };
     try {
       const result = await fetchRecommendations({
-        books, profileName, ageGroup, query: `${q}${limitsText()}`, model, rejected, config,
+        books, profileName, ageGroup, query: `${q}${limitsText()}`, model, effort, rejected, config,
         onPick, onHeadline: (h) => { headline = h; },
       });
       await queue;
@@ -304,7 +312,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     const seen = res.shown.map((r) => r.title);
     try {
       const result = await fetchRecommendations({
-        books, profileName, ageGroup, model, rejected, config,
+        books, profileName, ageGroup, model, effort, rejected, config,
         query: `${lastQ}${limitsText()}\n\nGive me MORE recommendations for the same request. Do not repeat any of these already-suggested titles: ${seen.join(", ")}.`,
       });
       const { picks } = await screen(result.recommendations, seen);

@@ -2,7 +2,7 @@
 // tabs (Library / Stats / Recommend / Admin), and all data orchestration.
 import { useState, useMemo, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import * as dbModule from "./lib/db.js";
-import { fetchRecommendations, autoRecommendQuery, PROMPT_VERSION, DEFAULT_MODEL, AUTO_MAX_TOKENS } from "./lib/ai.js";
+import { fetchRecommendations, autoRecommendQuery, PROMPT_VERSION, DEFAULT_MODEL, AUTO_MAX_TOKENS, AUTO_EFFORT } from "./lib/ai.js";
 import { verifyPicks, startAtBookOne, makeExcluder } from "./lib/recommend.js";
 import { searchBooks as metaSearch, seriesVolumes, resultToBook, libbyAvailability } from "./lib/metadata.js";
 import { getStatus, calcSeriesRating, flattenBooks, sameTitle, hasHold, today, withStatusEffects, libraryCounts, statusLabels } from "./lib/bookUtils.js";
@@ -367,7 +367,7 @@ export default function App({ session, onSignOut }) {
           try {
             const result = await fetchRecommendations({
               books: current, profileName: name, ageGroup: age_group, query, rejected: turnedDown,
-              model: appSettings.default_model, maxTokens: AUTO_MAX_TOKENS, candidates: AUTO_CANDIDATES, config,
+              model: appSettings.default_model, maxTokens: AUTO_MAX_TOKENS, effort: AUTO_EFFORT, candidates: AUTO_CANDIDATES, config,
             });
             const fresh = result.recommendations.filter((r) => !excluded(r));
             const { checked, picks } = await verifyPicks(fresh, { search: metaSearch, kind: config.kind, source: config.metadata.source });
@@ -1237,6 +1237,7 @@ export default function App({ session, onSignOut }) {
             profileName={activeProfile.name}
             ageGroup={activeProfile.age_group}
             model={appSettings.default_model}
+            effort={appSettings.search_effort}
             libbyKey={prefs.libby_key}
             affiliateTag={appSettings.affiliate_tag || null}
             rejected={rejected}

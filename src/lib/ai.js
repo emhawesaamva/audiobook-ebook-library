@@ -185,7 +185,7 @@ export const CANDIDATES = 15;
 // Stamped on every recommendation event, so results can be compared across
 // changes to the prompts or the profile. Bump it when either changes what the
 // model is told.
-export const PROMPT_VERSION = "2026-12-27";
+export const PROMPT_VERSION = "2026-12-28";
 
 // Output budget for a search. The default model reasons before it answers and
 // that reasoning is charged against max_tokens, so the budget has to cover the
@@ -195,6 +195,18 @@ export const PROMPT_VERSION = "2026-12-27";
 export const SEARCH_MAX_TOKENS = 16000;
 export const AUTO_MAX_TOKENS = 8000;
 export const DEFAULT_MODEL = "claude-sonnet-5";
+
+// How hard the model reasons before it answers. Its own default is "high",
+// and on a search that reasoning is most of the wait before the first pick.
+// A search runs at "medium"; the auto-recommender, which wants one book and
+// has nobody waiting on its wording, at "low". app_settings.search_effort
+// overrides the search's level without a deploy.
+export const EFFORTS = ["low", "medium", "high"];
+export const SEARCH_EFFORT = "medium";
+export const AUTO_EFFORT = "low";
+// Models that take output_config.effort. Older ones reject the field, and the
+// model is a setting, so it is only sent where it is known to be accepted.
+export const takesEffort = (model) => /^claude-(fable|mythos|opus|sonnet|haiku)-5|^claude-(opus|sonnet)-4-[678]/.test(model ?? "");
 
 // The taste profile exactly as the model receives it. The Recommend tab shows
 // this to the reader, so what is said about them is never hidden.
@@ -216,7 +228,7 @@ export function tasteBlockFor({ books, profileName, ageGroup, rejected = [], con
 export async function fetchRecommendations({
   books, profileName, ageGroup, query, model, rejected = [],
   candidates = CANDIDATES, maxTokens = SEARCH_MAX_TOKENS, config = kindConfig(DEFAULT_KIND),
-  onPick, onHeadline,
+  effort, onPick, onHeadline,
 }) {
   const sys = config.prompts.recommenderSystem({
     tasteBlock: tasteBlockFor({ books, profileName, ageGroup, rejected, config }),
@@ -229,6 +241,8 @@ export async function fetchRecommendations({
     system: sys,
     messages: [{ role: "user", content: query }],
   };
+  const level = EFFORTS.includes(effort) ? effort : SEARCH_EFFORT;
+  if (takesEffort(request.model)) request.output_config = { effort: level };
   const usable = (r) => r?.title && r?.author;
   let sent = 0, headline = "";
   const emit = (text) => {
