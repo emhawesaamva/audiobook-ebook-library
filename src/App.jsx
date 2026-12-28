@@ -173,9 +173,16 @@ export default function App({ session, onSignOut }) {
 
   // The reader's library cards, first card first (src/lib/libbyCards.js).
   const cards = useMemo(() => cardsFromPrefs(prefs), [prefs.libby_cards, prefs.libby_key, prefs.hold_limit]);
-  // Saving the list also stamps when it changed: availability cached before
-  // then asked a different set of libraries, so it is looked up again.
-  const saveCards = (list) => savePrefs({ ...prefsForCards(list), libby_cards_changed_at: new Date().toISOString() });
+  // Saving the list also stamps when the set of libraries changed:
+  // availability cached before then asked a different set, so it is looked up
+  // again.
+  // Only when the libraries themselves change: a new name or hold limit asks
+  // nothing different of them.
+  const saveCards = (list) => {
+    const next = prefsForCards(list);
+    const same = next.libby_cards.map((c) => c.key).join(",") === cards.map((c) => c.key).join(",");
+    savePrefs(same ? next : { ...next, libby_cards_changed_at: new Date().toISOString() });
+  };
 
   // Audible upsell after adding/wanting a book. Hidden for self-identified
   // subscribers (Settings toggle or the modal's "Already a subscriber"), and
@@ -1324,6 +1331,7 @@ export default function App({ session, onSignOut }) {
           recommenders={recommenders}
           allTags={allTags}
           libbyKey={cards[0]?.key}
+          cards={cards}
           onLibbyHold={promptHold}
           onQueueToggle={queueToggle}
           affiliateTag={appSettings.affiliate_tag || null}
