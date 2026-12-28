@@ -157,3 +157,32 @@ test("an error before any text is still an error, and a one-piece reply still de
     assert.deepEqual(picks, ["One", "Two", "Three"]);
   } finally { globalThis.fetch = realFetch; }
 });
+
+// ---- reasoning effort -------------------------------------------------------
+import { takesEffort } from "../src/lib/ai.js";
+
+test("a search asks for medium effort, an override is honoured, and old models are not sent the field", async () => {
+  assert.ok(takesEffort("claude-sonnet-5"));
+  assert.ok(takesEffort("claude-opus-4-8"));
+  assert.ok(!takesEffort("claude-haiku-4-5-20251001"));
+  assert.ok(!takesEffort("claude-sonnet-4-5"));
+
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, init) => {
+    calls.push(JSON.parse(init.body));
+    const body = JSON.stringify({ content: [{ type: "text", text: '{"headline":"x","recommendations":[]}' }] });
+    return { ok: true, status: 200, headers: new Map(), text: async () => body, json: async () => JSON.parse(body) };
+  };
+  const ask = (extra) => fetchRecommendations({ books: LIBRARY, profileName: "Sam", ageGroup: "adult", query: "anything", ...extra });
+  try {
+    await ask({});
+    await ask({ effort: "low" });
+    await ask({ effort: "bogus" });
+    await ask({ model: "claude-haiku-4-5-20251001" });
+    assert.deepEqual(calls[0].output_config, { effort: "medium" });
+    assert.deepEqual(calls[1].output_config, { effort: "low" });
+    assert.deepEqual(calls[2].output_config, { effort: "medium" });
+    assert.equal(calls[3].output_config, undefined);
+  } finally { globalThis.fetch = realFetch; }
+});

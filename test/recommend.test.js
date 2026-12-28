@@ -191,3 +191,13 @@ test("verifyPicks reports each lookup as it comes back", async () => {
   });
   assert.deepEqual(seen, [[1, 2, "Real Book", true], [2, 2, "Made Up", false]]);
 });
+
+test("the owned check agrees with sameTitle, title by title", async () => {
+  const { sameTitle } = await import("../src/lib/bookUtils.js");
+  const owned = ["Dune", "The Long Way to a Small, Angry Planet", "Project Hail Mary: A Novel", "Run", "A Memory Called Empire", ""];
+  const asked = ["dune", "Dune Messiah", "The Long Way", "Long Way to a Small Angry Planet (Unabridged)", "Project Hail Mary", "Running", "Run", "Memory Called Empire: Teixcalaan 1", "An Unrelated Book", "", null];
+  const excluded = makeExcluder({ owned: owned.map((title) => ({ title })) });
+  for (const title of asked) {
+    assert.equal(excluded({ title }), owned.some((o) => sameTitle(o, title)), `"${title}"`);
+  }
+});

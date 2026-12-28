@@ -2,7 +2,7 @@
 // well, more read by narrators you rate well. Built from the library and the
 // catalogue's own listings (src/lib/shelves.js); no model is involved, so they
 // are there for readers who would rather not ask one.
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, memo } from "react";
 import { Cover, Stars, Spinner } from "./shared.jsx";
 import { browseBy, resultToBook } from "../lib/metadata.js";
 import { flattenBooks } from "../lib/bookUtils.js";
@@ -100,12 +100,17 @@ function CreatorShelf({ by, name, excluded, onAdd, onReject }) {
   );
 }
 
-export default function Discover({ books, rejected = [], onAdd, onReject }) {
+// Memoised, and its lists worked out once per library change: the Recommend tab
+// re-renders on every keystroke in the search box and every pick that streams
+// in, and none of that changes what is on these shelves.
+function Discover({ books, rejected = [], onAdd, onReject }) {
   const { config } = useKind();
-  const next = nextInSeries(books);
-  const { authors, narrators } = shelfCreators(books, config);
-  const excluded = makeExcluder({ owned: [...books, ...flattenBooks(books)], rejected: rejected.map((r) => r.title) });
-  const genres = shelfGenres(books, config);
+  const { next, authors, narrators, genres } = useMemo(
+    () => ({ next: nextInSeries(books), ...shelfCreators(books, config), genres: shelfGenres(books, config) }),
+    [books, config]);
+  const excluded = useMemo(
+    () => makeExcluder({ owned: [...books, ...flattenBooks(books)], rejected: rejected.map((r) => r.title) }),
+    [books, rejected]);
   if (!next.length && !authors.length && !narrators.length && !genres.length) return null;
 
   return (
@@ -127,3 +132,5 @@ export default function Discover({ books, rejected = [], onAdd, onReject }) {
     </div>
   );
 }
+
+export default memo(Discover);

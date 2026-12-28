@@ -165,9 +165,25 @@ export function pickForSaving(pick, config) {
 // and, once verified, on the catalogue's title and id too: "The Martian
 // (Unabridged)" and a different ASIN can both be the book the reader owns.
 // owned: [{ title, asin }] (every row, volumes included); rejected: [title].
+//
+// The owned titles are reduced to their keys once, here, not on every check:
+// the Recommend tab asks this of every pick and every shelf listing on each
+// render, and comparing title by title cost 60ms a render at 300 books.
+// The rule is sameTitle's: equal keys, or one a prefix of the other when the
+// shorter is at least 8 characters.
 export function makeExcluder({ owned = [], rejected = [] }) {
   const ids = new Set(owned.map((b) => b.asin).filter(Boolean));
-  const titles = [...owned.map((b) => b.title), ...rejected].filter(Boolean);
-  const taken = (title) => !!title && titles.some((t) => sameTitle(t, title));
+  const exact = new Set([...owned.map((b) => b.title), ...rejected].map(titleKey).filter(Boolean));
+  const keys = [...exact];
+  const long = keys.filter((k) => k.length >= 8);
+  const answers = new Map();
+  const taken = (title) => {
+    const k = titleKey(title);
+    if (!k) return false;
+    if (!answers.has(k)) {
+      answers.set(k, exact.has(k) || long.some((o) => k.startsWith(o)) || (k.length >= 8 && keys.some((o) => o.startsWith(k))));
+    }
+    return answers.get(k);
+  };
   return (pick) => taken(pick.title) || taken(pick.catalog?.title) || (!!pick.catalog?.asin && ids.has(pick.catalog.asin));
 }
