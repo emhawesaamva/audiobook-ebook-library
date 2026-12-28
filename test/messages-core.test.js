@@ -248,3 +248,42 @@ test("handleMessages without Supabase settings refuses rather than running open"
   await handleMessages(POST({ authorization: "Bearer t" }), res, { anthropicKey: "k" });
   assert.equal(res.statusCode, 500);
 });
+
+// ---- streaming -------------------------------------------------------------
+const streamOf = (chunks) => new ReadableStream({
+  start(c) { chunks.forEach((x) => c.enqueue(new TextEncoder().encode(x))); c.close(); },
+});
+function streamRes() {
+  const res = fakeRes();
+  res.chunks = [];
+  res.write = (b) => { res.chunks.push(Buffer.from(b).toString("utf8")); };
+  return res;
+}
+
+test("a streamed answer is passed through chunk by chunk", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    const calls = stubFetch([["api.anthropic.com", { ok: true, status: 200, body: streamOf(["event: a\ndata: {\"x\":1}\n\n", "data: {\"x\":2}\n\n"]) }]]);
+    const res = streamRes();
+    await handleMessages(fakeReq({ stream: true, messages: [{ role: "user", content: "hi" }] }), res, { anthropicKey: "k", requireSession: false });
+    assert.equal(JSON.parse(calls[0].opts.body).stream, true);
+    assert.equal(res.statusCode, 200);
+    assert.match(res.headers["Content-Type"], /text\/event-stream/);
+    assert.deepEqual(res.chunks, ["event: a\ndata: {\"x\":1}\n\n", "data: {\"x\":2}\n\n"]);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("a stream request that hits the credit error still falls back to Gemini, in one piece", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    stubFetch([
+      ["api.anthropic.com", makeResp(400, { type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low to access the Anthropic API." } })],
+      ["generativelanguage.googleapis.com", makeResp(200, { candidates: [{ content: { parts: [{ text: '{"ok":1}' }] } }] })],
+    ]);
+    const res = streamRes();
+    await handleMessages(fakeReq({ stream: true, messages: [{ role: "user", content: "hi" }] }), res, { anthropicKey: "k", geminiKey: "g", requireSession: false });
+    assert.equal(res.headers["Content-Type"], "application/json");
+    assert.equal(res.json._provider, "gemini");
+    assert.deepEqual(res.chunks, []);
+  } finally { globalThis.fetch = realFetch; }
+});
