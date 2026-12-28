@@ -38,6 +38,17 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-27: hold-aware queue, first part (plan "Phase 3"). The Holds tab
+  works out, with no model (`src/lib/holdQueue.js`): hold slots used and left
+  against a limit the reader types (`hold_limit` in user settings), which
+  wanted books to hold next (longest wait first), and bridge picks: wanted
+  books on the shelf now that fit before the next hold at the reader's own
+  pace. A held book whose copies are available is shown as likely ready. The
+  library's live wait is not used to correct a hold's countdown: it is the
+  wait for a hold placed today. Not done: several library cards, and the
+  "available now" filter across cards.
+- 2026-12-27: picks are shown as the model writes them (#99): the proxy passes
+  a streamed answer through and each candidate is checked and shown on its own.
 - 2026-12-27: search wait and book one. A search shows a shelf that fills as
   it runs (`src/components/SearchProgress.jsx`, `src/lib/searchProgress.js`;
   since redrawn with real covers: the reader's own while the model chooses,

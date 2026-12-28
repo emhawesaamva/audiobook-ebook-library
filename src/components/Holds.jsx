@@ -5,20 +5,118 @@ import { Cover, StatusChip } from "./shared.jsx";
 import {
   getStatus, hasHold, holdWeeksLeft, holdGroupLabel, libbySearchUrl,
 } from "../lib/bookUtils.js";
+import { bridgePicks, holdBudget, holdLikelyReady } from "../lib/holdQueue.js";
 import { Clock, Pencil, Library, BookCheck } from "lucide-react";
 import { useKind } from "../kinds/KindContext.jsx";
 
-export default function Holds({ books, libbyKey, onEditHold, onBorrowed }) {
+const days = (n) => `${n} day${n === 1 ? "" : "s"}`;
+
+// What to do about the queue: slots left on the card, which waits to join
+// next, and what is on the shelf now that fits before the next hold lands.
+// All of it is worked out from the library (src/lib/holdQueue.js); nothing is
+// asked of a model.
+function QueuePanel({ books, libbyKey, holdLimit, onHoldLimit }) {
+  const { config } = useKind();
+  const budget = holdBudget(books, holdLimit);
+  const bridge = bridgePicks(books, config);
+  const link = (book) => libbySearchUrl(book, libbyKey, config.libby.searchSegment);
+  const unit = config.kind === "ebook" ? "pages" : "minutes";
+  const row = "flex items-center gap-2 py-1 text-sm";
+
+  return (
+    <div data-hold-queue className="mb-4 space-y-3 rounded-xl border border-zinc-300/90 bg-white p-3 text-sm dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-hold-budget>
+        <span className="font-semibold">
+          {budget.limit == null
+            ? `${budget.used} hold${budget.used === 1 ? "" : "s"} recorded`
+            : `${budget.used} of ${budget.limit} holds used · ${budget.left} left`}
+        </span>
+        <label className="ml-auto flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+          My card allows
+          <input
+            key={budget.limit ?? "unset"} type="number" min="1" max="99" inputMode="numeric" aria-label="Holds my library card allows"
+            defaultValue={budget.limit ?? ""} placeholder="?"
+            onBlur={(e) => {
+              const n = Math.floor(Number(e.target.value));
+              const next = n > 0 && n < 100 ? n : null;
+              if (next !== budget.limit) onHoldLimit?.(next);
+            }}
+            className="w-14 rounded-md border border-zinc-300/90 bg-white px-1.5 py-1 text-center text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          />
+          holds
+        </label>
+      </div>
+
+      {budget.worth.length > 0 && (
+        <div data-hold-worth>
+          <div className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+            Worth a hold next (longest waits first)
+          </div>
+          {budget.worth.map((b) => (
+            <div key={b.id ?? b.title} className={row}>
+              <a href={link(b)} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate font-medium hover:underline">{b.title}</a>
+              <span className="shrink-0 text-xs text-zinc-500 dark:text-zinc-400">
+                {b.libby_wait_days != null ? `about ${days(Number(b.libby_wait_days))} if placed now` : "all copies out"}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      {budget.limit != null && budget.left === 0 && (
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">Every hold slot is in use. The next one frees up when a hold comes through.</p>
+      )}
+
+      {bridge.next && (
+        <div data-hold-bridge>
+          <div className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+            While you wait for {bridge.next.title} (about {days(bridge.horizon)})
+          </div>
+          {!bridge.pace ? (
+            <p className="py-1 text-xs text-zinc-500 dark:text-zinc-400">
+              Finish two books with a finish date and a length, and this will show what is on the shelf now that you could finish first.
+            </p>
+          ) : bridge.picks.length === 0 ? (
+            <p className="py-1 text-xs text-zinc-500 dark:text-zinc-400">
+              Nothing you want is both on the shelf now and short enough to finish first at your pace.
+            </p>
+          ) : (
+            <>
+              {bridge.picks.slice(0, 5).map(({ book, days: n }) => (
+                <div key={book.id ?? book.title} className={row}>
+                  <a href={link(book)} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate font-medium hover:underline">{book.title}</a>
+                  <span className="shrink-0 text-xs text-zinc-500 dark:text-zinc-400">
+                    {config.effort.short(book)} · about {days(n)} for you
+                  </span>
+                </div>
+              ))}
+              <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
+                Available now at your library. Your pace: about {Math.round(bridge.pace.perDay)} {unit} a day, from {bridge.pace.books} books finished in the last {bridge.pace.window} days.
+              </p>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function Holds({ books, libbyKey, holdLimit, onHoldLimit, onEditHold, onBorrowed }) {
   // Series members can carry their own hold, so walk headers and children
   // alike; a header itself never has one (its status is derived).
   const held = books
     .flatMap((b) => (b.is_series ? (b.books ?? []).map((c) => ({ ...c, _parentSeries: b })) : [b]))
     .filter(hasHold)
-    .map((b) => ({ book: b, weeksLeft: holdWeeksLeft(b) }))
+    // Copies on the shelf mean the hold has very likely come through, whatever
+    // the typed wait says: it joins the "may be ready" group.
+    .map((b) => ({ book: b, weeksLeft: holdLikelyReady(b) ? 0 : holdWeeksLeft(b), live: holdLikelyReady(b) }))
     .sort((a, z) => a.weeksLeft - z.weeksLeft || (a.book.title ?? "").localeCompare(z.book.title ?? ""));
+
+  const panel = <QueuePanel books={books} libbyKey={libbyKey} holdLimit={holdLimit} onHoldLimit={onHoldLimit} />;
 
   if (!held.length) {
     return (
+      <>
+      {panel}
       <div className="py-16 text-center text-sm text-zinc-500 dark:text-zinc-400">
         <Clock className="mx-auto mb-3 h-8 w-8 text-zinc-300 dark:text-zinc-700" />
         <p className="mx-auto max-w-md leading-relaxed">
@@ -26,6 +124,7 @@ export default function Holds({ books, libbyKey, onEditHold, onBorrowed }) {
           and you&rsquo;ll be asked how long the wait is — holds you record show up here, counting down.
         </p>
       </div>
+      </>
     );
   }
 
@@ -44,6 +143,7 @@ export default function Holds({ books, libbyKey, onEditHold, onBorrowed }) {
 
   return (
     <>
+      {panel}
       <div className="mb-4 text-xs text-zinc-500 dark:text-zinc-400">
         {held.length} book{held.length === 1 ? "" : "s"} on hold
         {ready > 0 && <> · <strong className="text-accent-600">{ready}</strong> may be ready</>}
@@ -67,6 +167,7 @@ export default function Holds({ books, libbyKey, onEditHold, onBorrowed }) {
               key={row.book.id}
               book={row.book}
               weeksLeft={row.weeksLeft}
+              live={row.live}
               libbyKey={libbyKey}
               onEditHold={() => onEditHold(row.book)}
               onBorrowed={() => onBorrowed(row.book)}
@@ -78,7 +179,7 @@ export default function Holds({ books, libbyKey, onEditHold, onBorrowed }) {
   );
 }
 
-function HoldRow({ book, weeksLeft, libbyKey, onEditHold, onBorrowed }) {
+function HoldRow({ book, weeksLeft, live, libbyKey, onEditHold, onBorrowed }) {
   const { t, config } = useKind();
   const placed = new Date(`${book.hold_date}T00:00:00`);
   const elapsed = Math.max(0, Math.round((Date.now() - placed) / 86_400_000 / 7));
@@ -97,6 +198,7 @@ function HoldRow({ book, weeksLeft, libbyKey, onEditHold, onBorrowed }) {
         </div>
         <div className="mt-0.5 text-[11px] text-zinc-400 dark:text-zinc-500">
           {book.hold_weeks}-week hold · placed {elapsed === 0 ? "this week" : `${elapsed} week${elapsed === 1 ? "" : "s"} ago`}
+          {live && <span data-hold-live className="font-semibold text-accent-600"> · copies are on the shelf now</span>}
           <span className="sm:hidden">
             {" · "}
             {weeksLeft === 0
