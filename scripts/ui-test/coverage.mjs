@@ -968,7 +968,8 @@ try {
 
     // Settings lists it, and revoking it ends the renewals too.
     await page.unroute("http://localhost:9/**");
-    await page.goto(FIRST_URL, { waitUntil: "domcontentloaded" });
+    // Where the suite signed in, which sign-out returns to.
+    await page.goto(`${BASE}/signin`, { waitUntil: "domcontentloaded" });
     await addBtn().waitFor({ state: "visible" });
     await openSettings();
     await page.getByText("E2E Assistant").waitFor({ state: "visible" });
