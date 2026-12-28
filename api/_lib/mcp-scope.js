@@ -33,15 +33,15 @@ import { kindConfig } from "../../src/kinds/index.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Tables an MCP token may touch, apart from the two narrow reads below
-// (getAffiliateTag, listBlockedNarrators). Everything absent from this set is
-// unreachable: accounts, feedback, library_snapshots, reading_goals and rejected_recommendations are all out of
-// scope for the MCP by design.
+// Tables an MCP token may touch, apart from the three narrow reads below
+// (getAffiliateTag, listBlockedNarrators, listTurnedDown). Everything absent
+// from this set is unreachable, and unwritable, by design: accounts, feedback,
+// library_snapshots, reading_goals.
 // Exported for test/mcp-scope-columns.test.js only. Not for mutation.
 export const TABLES = new Set(["books", "book_reads", "profiles", "user_settings", "mcp_tokens"]);
 
-// The first narrow exception: Audible links carry the affiliate tag the app appends
-// everywhere else, and it lives in app_settings. That table is already
+// The first narrow exception: Audible links carry the affiliate tag the app
+// appends everywhere else, and it lives in app_settings. That table is already
 // world-readable (appsettings_read ... using (true)), so this grants no
 // privilege — but it is SELECT-only and pinned to the single key.
 const APP_SETTINGS_READ_KEY = "affiliate_tag";
@@ -108,7 +108,7 @@ export function makeScope(env, { accountId, profileId, tokenId, canWrite, kind =
     return rest("books", parts.join("&"));
   }
 
-  // One of two reads the MCP makes outside its own tables. SELECT only, one key.
+  // One of three reads the MCP makes outside its own tables. SELECT only, one key.
   async function getAffiliateTag() {
     const res = await fetch(
       `${env.supabaseUrl}/rest/v1/app_settings?${eq("key", APP_SETTINGS_READ_KEY)}&select=value`,
@@ -120,17 +120,28 @@ export function makeScope(env, { accountId, profileId, tokenId, canWrite, kind =
     return typeof v === "string" && v ? v : null;
   }
 
-  // The other: names this library never wants suggested. SELECT only, bound
+  // The other two: what this library never wants suggested. SELECT only, bound
   // library only. A failure throws: answering without the list would suggest
-  // the very narrators it exists to keep out. Ebooks have no narrators.
+  // the very things it exists to keep out.
+  async function listNeverSuggest(table, query, what) {
+    const res = await fetch(`${env.supabaseUrl}/rest/v1/${table}?${scoped()}&${query}`, { headers });
+    if (!res.ok) throw new McpScopeError(`Couldn't read this library's ${what}. Try again.`);
+    return res.json();
+  }
+
+  // Ebooks have no narrators.
   async function listBlockedNarrators() {
     if (config.kind === "ebook") return [];
-    const res = await fetch(
-      `${env.supabaseUrl}/rest/v1/blocked_narrators?${scoped()}&select=name&order=created_at`,
-      { headers }
-    );
-    if (!res.ok) throw new McpScopeError("Couldn't read this library's blocked narrators. Try again.");
-    return (await res.json()).map((r) => r.name).filter(Boolean);
+    const rows = await listNeverSuggest("blocked_narrators", "select=name&order=created_at", "blocked narrators");
+    return rows.map((r) => r.name).filter(Boolean);
+  }
+
+  // Recommendations marked "Not for me", as { title, reason }, oldest first
+  // (what buildTasteProfile takes). Read newest first, so that if the list ever
+  // outgrows one PostgREST page it is the oldest that are lost.
+  async function listTurnedDown() {
+    const rows = await listNeverSuggest("rejected_recommendations", "select=title,reason&order=created_at.desc", "turned-down recommendations");
+    return rows.filter((r) => r.title).map((r) => ({ title: r.title, reason: r.reason ?? null })).reverse();
   }
 
   async function getProfile() {
@@ -270,7 +281,7 @@ export function makeScope(env, { accountId, profileId, tokenId, canWrite, kind =
 
   return {
     profileId: pid, accountId: aid, canWrite, config,
-    rest, selectBooks, getProfile, getSettings, getAffiliateTag, listBlockedNarrators,
+    rest, selectBooks, getProfile, getSettings, getAffiliateTag, listBlockedNarrators, listTurnedDown,
     getBook, insertBooks, patchBook, deleteBook, insertRead, listReads,
     patchProfile, mergeSettings, stampUsage, assertWritable,
   };

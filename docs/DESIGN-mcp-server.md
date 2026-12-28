@@ -119,10 +119,10 @@ a token reaches outside its library.
   the UI. `add_books` is a plain create. This also keeps `src/lib/csv.js` and
   `src/lib/importBooks.js` out of the serverless bundle.
 - **Recommendation storage, and therefore rejection.** Recommendations live in
-  the conversation, so there is nothing to reject; `rejected_recommendations` is
-  unreachable. The library's blocked narrators are readable (one SELECT, bound
-  library only) so a recommendation can respect them; they are changed only in
-  the app.
+  the conversation, so there is nothing to reject here. What the reader turned
+  down in the app (`rejected_recommendations`) and the library's blocked
+  narrators are readable, one SELECT each, bound library only, so a
+  recommendation can respect them. They are changed only in the app.
 - **Goals.** `reading_goals` is unreachable.
 - **Creating or deleting libraries.** A token can rename the one it is bound to
   and change its age group. Nothing more.

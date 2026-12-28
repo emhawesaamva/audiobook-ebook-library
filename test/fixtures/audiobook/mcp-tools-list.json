@@ -237,7 +237,7 @@
     },
     {
       "name": "check_availability",
-      "description": "Whether the listener's library lends these audiobooks on Libby, and how long the wait is. Call this on every book you are about to recommend. If no library code is set it returns needs:'library_key' — ask the listener which library they borrow from, call set_libby_key, and try again. Anything with a wait: ask whether they placed a hold, and record it with set_hold.",
+      "description": "Whether the listener's library lends these audiobooks on Libby, and how long the wait is. Checks every library card they have saved and answers with the best one. Call this on every book you are about to recommend. If no library code is set it returns needs:'library_key' — ask the listener which library they borrow from, call set_libby_key, and try again. Anything with a wait: ask whether they placed a hold, and record it with set_hold.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -931,6 +931,10 @@
           "hold_date": {
             "type": "string",
             "description": "When it was placed, YYYY-MM-DD. Defaults to today."
+          },
+          "library_key": {
+            "type": "string",
+            "description": "Which of their library cards the hold is on, by its Libby code. Only needed when they have several cards."
           },
           "today": {
             "type": "string"

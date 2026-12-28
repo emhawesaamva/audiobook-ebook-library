@@ -48,7 +48,13 @@ When an item is finished, move it to "Done" below with the date.
 - 2026-12-28: the MCP server reads the library's blocked narrators (one
   SELECT, bound library only; `listBlockedNarrators` in `mcp-scope.js`). The
   taste profile and the prompt name them, and `search_catalog` marks a result
-  `narrator_blocked`. It still can't see the turned-down list.
+  `narrator_blocked`.
+- 2026-12-28: the MCP server also reads the picks turned down in the app, with
+  reasons (`listTurnedDown`; `search_catalog` marks a result `turned_down`),
+  and works with every saved library card: `check_availability` answers with
+  the best card and lists each one, `set_hold` takes the card a hold is on, and
+  `get_library` lists the cards. A library that can't be reached is now
+  reported as unknown; it used to be reported, and cached, as "doesn't have it".
 - 2026-12-28: alerts (plan "Phase 5"). An account that turns them on in
   Settings (`alerts` in user settings; off by default; needs a library card)
   gets one email a day at most per site, listing wanted books that can be
@@ -90,7 +96,7 @@ When an item is finished, move it to "Done" below with the date.
   "available now" covers every card and each pick names its card. Migration
   `20270101000000_library_cards.sql` was applied to production on 2026-12-28,
   before the code. Changing the cards makes cached availability stale
-  (`libby_cards_changed_at`). The MCP server still reads the first card only.
+  (`libby_cards_changed_at`).
 - 2026-12-28: "never this narrator again" (Em's choice for the narrator limit).
   After "Not for me" and "Don't like the narrator", the reader can block the
   narrator for that library (`blocked_narrators`, `src/lib/narrators.js`).
