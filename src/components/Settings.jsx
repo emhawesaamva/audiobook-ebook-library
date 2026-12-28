@@ -28,6 +28,7 @@ const AGE_GROUPS = [
 export default function Settings({
   profile, profiles, books, session, cards = [],
   audibleSubscriber = false, onAudibleSubscriberChange,
+  subs = {}, onSubsChange,
   autoRecommend = true, onAutoRecommendChange,
   onSelectProfile, onRenameProfile, onAgeGroupChange, onDeleteProfile, onImportBooks, onUpdateBooks,
   onCardsChange, onRefreshDone, onClose, onSignOut, onToast,
@@ -326,8 +327,38 @@ export default function Settings({
           {t("settings.storeSubscriber")}
         </label>
         <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-          {t("settings.storeSubscriberHelp")}
+          {t("settings.storeSubscriberHelp")} It is also used for the “best way to get it” advice on books you want.
         </p>
+        {/* AudioLib only: the store's prices and plans come from Audible's
+            catalogue, and the ebook catalogue has none. */}
+        {config.kind !== "ebook" && (
+          <div data-subscriptions className="mt-3 space-y-2 text-sm text-zinc-600 dark:text-zinc-300">
+            {audibleSubscriber && (
+              <label className="flex flex-wrap items-center gap-2">
+                A credit costs me
+                <input
+                  key={subs.creditCost ?? "unset"} type="number" min="1" max="100" step="0.01" inputMode="decimal"
+                  aria-label="What an Audible credit costs me" defaultValue={subs.creditCost ?? ""} placeholder="e.g. 14.95"
+                  onBlur={(e) => {
+                    const n = Math.round(Number(e.target.value) * 100) / 100;
+                    const next = n > 0 && n <= 100 ? n : null;
+                    if (next !== (subs.creditCost ?? null)) onSubsChange?.({ credit_cost: next });
+                  }}
+                  className={`${inputCls} !w-28`}
+                />
+                <span className="text-xs text-zinc-500 dark:text-zinc-400">Optional. With it, the advice says when cash is cheaper than a credit.</span>
+              </label>
+            )}
+            <label className="flex w-fit cursor-pointer items-center gap-2">
+              <input
+                type="checkbox" checked={!!subs.kindleUnlimited}
+                onChange={(e) => onSubsChange?.({ kindle_unlimited_subscriber: e.target.checked })}
+                className="accent-accent-500"
+              />
+              I have Kindle Unlimited
+            </label>
+          </div>
+        )}
 
         <label className="mt-4 flex w-fit cursor-pointer items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
           <input

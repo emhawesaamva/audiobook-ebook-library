@@ -21,6 +21,7 @@ const Settings = lazy(() => import("./components/Settings.jsx"));
 const Admin = lazy(() => import("./components/Admin.jsx"));
 import UpNext from "./components/UpNext.jsx";
 import AudiblePromo from "./components/AudiblePromo.jsx";
+import { BookBestWay } from "./components/BestWay.jsx";
 const OnboardingWizard = lazy(() => import("./components/OnboardingWizard.jsx"));
 import ContactModal from "./components/ContactModal.jsx";
 import { useBrand } from "./kinds/BrandContext.jsx";
@@ -183,6 +184,15 @@ export default function App({ session, onSignOut }) {
     const same = next.libby_cards.map((c) => c.key).join(",") === cards.map((c) => c.key).join(",");
     savePrefs(same ? next : { ...next, libby_cards_changed_at: new Date().toISOString() });
   };
+
+  // What the reader has said they subscribe to, for "best way to get it".
+  // The two flags are each brand's own "I'm a subscriber" setting; both live
+  // in the one account, so either site can read the other's.
+  const subs = useMemo(() => ({
+    audible: !!prefs.audible_subscriber,
+    kindleUnlimited: !!prefs.kindle_unlimited_subscriber,
+    creditCost: Number(prefs.credit_cost) > 0 ? Number(prefs.credit_cost) : null,
+  }), [prefs.audible_subscriber, prefs.kindle_unlimited_subscriber, prefs.credit_cost]);
 
   // Audible upsell after adding/wanting a book. Hidden for self-identified
   // subscribers (Settings toggle or the modal's "Already a subscriber"), and
@@ -857,6 +867,9 @@ export default function App({ session, onSignOut }) {
     // Each book's Libby link opens the card its hold or best availability is at.
     libbyKey: cardForBook(b, cards)?.key,
     libbyName: cards.length > 1 ? cardLabel(cardForBook(b, cards)) : null,
+    // Only for a book still to be got, and not one already on hold.
+    advice: !b.is_series && ["wanttoread", "recommended"].includes(b.status) && !hasHold(b)
+      ? <BookBestWay book={b} cards={cards} subs={subs} /> : null,
     affiliateTag: appSettings.affiliate_tag || null,
     onEdit: () => (b._parentSeries ? setSeriesOpen(b._parentSeries.id) : setForm({ book: b })),
     onDelete: () => removeBook(b),
@@ -1264,6 +1277,7 @@ export default function App({ session, onSignOut }) {
             effort={appSettings.search_effort}
             libbyKey={cards[0]?.key}
             cards={cards}
+            subs={subs}
             affiliateTag={appSettings.affiliate_tag || null}
             rejected={rejected}
             onReject={rejectTitle}
@@ -1402,6 +1416,8 @@ export default function App({ session, onSignOut }) {
           onCardsChange={saveCards}
           audibleSubscriber={!!prefs[config.prefs.storeSubscriber]}
           onAudibleSubscriberChange={(v) => savePrefs({ [config.prefs.storeSubscriber]: v })}
+          subs={subs}
+          onSubsChange={savePrefs}
           autoRecommend={prefs.auto_recommend !== false}
           onAutoRecommendChange={(v) => savePrefs({ auto_recommend: v })}
           onClose={() => { setSettingsOpen(false); setOnboarding(false); }}
