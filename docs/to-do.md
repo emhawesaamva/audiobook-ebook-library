@@ -38,6 +38,14 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-27: search wait and book one. A search shows a shelf that fills as
+  it runs (`src/components/SearchProgress.jsx`, `src/lib/searchProgress.js`):
+  lines about what the model was handed while it chooses, paced by how long
+  the last search took on this device, then a real count as each candidate is
+  checked. A verified pick that is a later volume of a series the reader has
+  not started is swapped for its first book (`startAtBookOne` in
+  `src/lib/recommend.js`); the card says which book was suggested. Output
+  budget for a search raised to 16000 tokens after answers were cut off (#96).
 - 2026-12-27: finding, the surface (plan "Phase 2"), first part. Shelves on
   the Recommend tab that use no model: next in your series, more by authors
   and narrators you rate well (`/api/metadata?by=author|narrator&name=`,

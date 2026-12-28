@@ -7,12 +7,14 @@
 // profile.
 import { useState, useEffect, useRef } from "react";
 import { Dialog, Spinner, Stars, Cover, btnPrimary, btnSecondary, inputCls, labelCls } from "./shared.jsx";
-import { fetchRecommendations, friendlyAiError, tasteBlockFor, DEFAULT_PICKS, PROMPT_VERSION, DEFAULT_MODEL } from "../lib/ai.js";
-import { verifyPicks, makeExcluder, pickForSaving } from "../lib/recommend.js";
-import { searchBooks, resultToBook, libbyAvailability } from "../lib/metadata.js";
+import { fetchRecommendations, friendlyAiError, tasteBlockFor, DEFAULT_PICKS, CANDIDATES, PROMPT_VERSION, DEFAULT_MODEL } from "../lib/ai.js";
+import { verifyPicks, startAtBookOne, makeExcluder, pickForSaving } from "../lib/recommend.js";
+import { searchBooks, seriesVolumes, resultToBook, libbyAvailability } from "../lib/metadata.js";
 import { flattenBooks, libbySearchUrl, sameTitle } from "../lib/bookUtils.js";
 import { fieldWithRole } from "../kinds/fields.js";
 import Discover from "./Discover.jsx";
+import SearchProgress from "./SearchProgress.jsx";
+import { thinkingLines, expectedMs, lastMs, rememberMs, CATALOGUE_NAMES } from "../lib/searchProgress.js";
 import { suggestedHoldWeeks } from "../lib/libbyStatus.js";
 import { BookOpen, Plus, Check, ThumbsDown } from "lucide-react";
 import { useBrand } from "../kinds/BrandContext.jsx";
@@ -102,6 +104,9 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
   // recommendations" reveals before asking the model again.
   const [res, setRes] = useState(null);
   const [loading, setLoading] = useState(false);
+  // While a search runs: { phase, startedAt, lines, results, total, library }.
+  // See SearchProgress.jsx.
+  const [progress, setProgress] = useState(null);
   const [added, setAdded] = useState({});
   const [libbyStatus, setLibbyStatus] = useState({});
   const [libbySetup, setLibbySetup] = useState(null); // book whose badge was clicked
@@ -161,12 +166,22 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
 
   // The model's candidates, checked against the catalogue and stripped of
   // anything owned or turned down. Returns { checked, picks }.
-  const screen = async (candidates, alsoSkip = []) => {
+  // report: called with what to merge into the search-progress state.
+  const screen = async (candidates, alsoSkip = [], report = () => {}) => {
     const excluded = makeExcluder({ owned, rejected: [...rejectedTitles, ...dismissed, ...alsoSkip] });
     const fresh = candidates.filter((r) => !excluded(r));
-    const { checked, picks } = await verifyPicks(fresh, { search: searchBooks, kind: config.kind, source: config.metadata.source });
+    const results = [];
+    report({ phase: "checking", total: fresh.length, results });
+    const { checked, picks } = await verifyPicks(fresh, {
+      search: searchBooks, kind: config.kind, source: config.metadata.source,
+      onProgress: ({ pick, found }) => { results.push({ title: pick.title, found }); report({ results: [...results] }); },
+    });
+    // A series they haven't started is offered from its first book.
+    const fromTheStart = checked
+      ? await startAtBookOne(picks, { volumes: (asin) => seriesVolumes(asin, config.kind), owned })
+      : picks;
     // Again, now that each pick has its catalogue title and id.
-    let kept = picks.filter((r) => !excluded(r));
+    let kept = fromTheStart.filter((r) => !excluded(r));
     // The length and series limits need the catalogue's record; unchecked
     // picks have none, so they pass (and the screen says they're unchecked).
     if (checked) {
@@ -178,6 +193,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
       });
     }
     if (filters.availableNow && libbyKey) {
+      report({ phase: "library" });
       const states = await Promise.all(kept.map((r) =>
         libbyAvailability(libbyKey, r.title, r.author, config.kind).catch(() => null)));
       setLibbyStatus((m) => ({ ...m, ...Object.fromEntries(kept.map((r, i) => [r.title, states[i]]).filter(([, st]) => st)) }));
@@ -201,9 +217,15 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     setLastQ(q);
     setLibbyStatus({});
     setLastRejected(null);
+    const startedAt = Date.now();
+    setProgress({
+      phase: "thinking", startedAt, results: [], total: 0, library: !!(filters.availableNow && libbyKey),
+      lines: thinkingLines({ books, profileName, ageGroup, rejected, config }),
+    });
     try {
       const result = await fetchRecommendations({ books, profileName, ageGroup, query: `${q}${limitsText()}`, model, rejected, config });
-      const { checked, picks } = await screen(result.recommendations);
+      rememberMs(Date.now() - startedAt);
+      const { checked, picks } = await screen(result.recommendations, [], (patch) => setProgress((p) => p && { ...p, ...patch }));
       const searchId = crypto.randomUUID();
       setRes({
         headline: result.headline, note: result.note, checked, searchId,
@@ -217,6 +239,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
       const friendly = friendlyAiError(e.message);
       setRes({ error: true, msg: friendly.text, retryable: friendly.retryable });
     }
+    setProgress(null);
     setLoading(false);
   };
 
@@ -350,6 +373,13 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
         ))}
       </div>
 
+      {loading && progress && (
+        <SearchProgress
+          progress={progress} expected={expectedMs()} last={lastMs()} candidates={CANDIDATES}
+          catalogue={CATALOGUE_NAMES[config.metadata.source] ?? "the catalogue"}
+        />
+      )}
+
       {res?.error && (
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm text-red-600 dark:text-red-400">{res.msg}</p>
@@ -450,6 +480,11 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
             </div>
           </div>
           <p className="mt-3 text-sm text-zinc-700 dark:text-zinc-200">{r.why}</p>
+          {r.instead_of && (
+            <p data-pick-start-here className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+              Suggested for <span className="font-medium">{r.instead_of.title}</span>, book {r.instead_of.position} of this series. This is where it starts.
+            </p>
+          )}
           {r.similarity && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">↔ {r.similarity}</p>}
           {c.description && <p className="mt-2 line-clamp-3 text-sm text-zinc-500 dark:text-zinc-400">{c.description}</p>}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">

@@ -59,15 +59,22 @@ async function mapLimit(items, limit, fn) {
 //   checked false — the catalogue answered for none of them, so it is treated
 //                   as unreachable. Every candidate comes back with
 //                   verified: false, and the caller says so on screen.
-export async function verifyPicks(picks, { search, kind, source, concurrency = 4 }) {
+//
+// onProgress({ done, total, pick, found }) is called as each lookup comes back,
+// in the order they finish, so a waiting screen can count them.
+export async function verifyPicks(picks, { search, kind, source, concurrency = 4, onProgress }) {
+  let done = 0;
   const looked = await mapLimit(picks, concurrency, async (pick) => {
+    let out;
     try {
       const reply = await search(`${pick.title} ${pick.author ?? ""}`.trim(), 5, kind);
       const answered = reply?.source === source;
-      return { pick, answered, hit: answered ? matchPick(pick, reply.results) : null };
+      out = { pick, answered, hit: answered ? matchPick(pick, reply.results) : null };
     } catch {
-      return { pick, answered: false, hit: null };
+      out = { pick, answered: false, hit: null };
     }
+    try { onProgress?.({ done: ++done, total: picks.length, pick, found: !!out.hit }); } catch { /* a display problem must not fail the search */ }
+    return out;
   });
 
   if (!looked.some((l) => l.answered)) {
@@ -86,6 +93,56 @@ export async function verifyPicks(picks, { search, kind, source, concurrency = 4
   return { checked: true, picks: verified };
 }
 
+// A series the reader hasn't started is recommended from its first book.
+//
+// The prompt asks the model for that, and it mostly complies, but it also names
+// the volume it likes best ("Mort", book 4 of Discworld). A verified pick that
+// is a later volume is swapped for book one of the same series, unless the
+// reader already has any volume of it: then they have started, and the later
+// book stands.
+//
+// volumes(seriesAsin) -> { volumes: [catalogue results with .position] }
+// (src/lib/metadata.js seriesVolumes). owned: [{ title, asin }], every row.
+// A swapped pick keeps the model's reason, which was written about the later
+// book, so it carries instead_of: { title, position } and the card says so.
+// A series that can't be listed, or has no numbered first book, is left alone.
+export async function startAtBookOne(picks, { volumes, owned = [] }) {
+  const ids = new Set(owned.map((b) => b.asin).filter(Boolean));
+  const has = (v) => (!!v.asin && ids.has(v.asin)) || owned.some((b) => b.title && v.title && sameTitle(b.title, v.title));
+  const listed = new Map();
+  const list = (asin) => {
+    if (!listed.has(asin)) listed.set(asin, Promise.resolve().then(() => volumes(asin)).catch(() => null));
+    return listed.get(asin);
+  };
+
+  const swapped = await Promise.all(picks.map(async (pick) => {
+    const series = pick.catalog?.series;
+    if (pick.verified === false || !series?.asin || !(Number(series.position) > 1)) return pick;
+    const vols = (await list(series.asin))?.volumes ?? [];
+    if (!vols.length || vols.some(has)) return pick;
+    const first = vols.find((v) => Number(v.position) === 1);
+    if (!first?.title) return pick;
+    return {
+      ...pick,
+      title: first.title, author: first.author ?? pick.author, year: first.year ?? null,
+      catalog: { ...first, series: { asin: series.asin, title: series.title, position: 1 } },
+      instead_of: { title: pick.catalog.title || pick.title, position: Number(series.position) },
+    };
+  }));
+
+  // Two later volumes of one series both become its first book, and the model
+  // may have named that book as well: keep the first of each.
+  const seen = new Set();
+  return swapped.filter((pick) => {
+    const c = pick.catalog;
+    if (!c) return true;
+    const key = c.asin || c.google_id || titleKey(c.title);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 // What of a pick is kept when its search is saved: the model's reason and the
 // catalogue fields the card and the add button use, nothing else.
 // The kind's own fields (narrator and length, or page count) come from its
@@ -99,6 +156,7 @@ export function pickForSaving(pick, config) {
     title: pick.title, author: pick.author ?? null, year: pick.year ?? null,
     why: pick.why ?? "", similarity: pick.similarity ?? "", genre: pick.genre ?? "", subgenre: pick.subgenre ?? "",
     verified: pick.verified !== false,
+    ...(pick.instead_of ? { instead_of: pick.instead_of } : {}),
     catalog: c ? Object.fromEntries(kept.filter((k) => c[k] != null).map((k) => [k, c[k]])) : null,
   };
 }
