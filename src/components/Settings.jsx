@@ -347,7 +347,7 @@ export default function Settings({
             onChange={(e) => onAlertsChange?.(e.target.checked)}
             className="accent-accent-500"
           />
-          Email me when a book I want can be borrowed, or a hold may be ready
+          Email me when a book I want can be borrowed, or a hold may be ready or come much sooner
         </label>
         <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
           {cards.length

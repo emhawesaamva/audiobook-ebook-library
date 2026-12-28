@@ -27,6 +27,7 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { cardsFromPrefs, cardFor, cardLabel, bestAvailability } from "../../src/lib/libbyCards.js";
 import { toLibbyState, LIBBY_TRACKED_STATUSES } from "../../src/lib/libbyStatus.js";
 import { hasHold, libbySearchUrl } from "../../src/lib/bookUtils.js";
+import { holdDaysLeft } from "../../src/lib/holdQueue.js";
 import { kindConfig } from "../../src/kinds/index.js";
 
 export const MAX_EMAILS = 50;
@@ -55,6 +56,18 @@ export function readOffToken(token, secret) {
   return want.length === got.length && timingSafeEqual(want, got) ? accountId : null;
 }
 
+// ---- has a hold's wait dropped sharply? --------------------------------------
+// The rule is wait_drop's, below. Returns { days, left } or null.
+export const DROP_SHARE = 0.5;
+export const DROP_DAYS = 14;
+export function waitDrop(book, avail, now = Date.now()) {
+  const raw = avail?.waitDays;
+  const days = raw == null || raw === "" ? NaN : Number(raw);
+  const left = holdDaysLeft(book, now);
+  if (!avail?.owned || avail.available || !Number.isFinite(days) || left == null) return null;
+  return days <= left * DROP_SHARE && left - days >= DROP_DAYS ? { days, left } : null;
+}
+
 // ---- what to say about one book ----------------------------------------------
 // answers: [{ card, avail }] from every card (avail null where the check
 // failed). Returns null when no library answered; otherwise
@@ -64,7 +77,11 @@ export function readOffToken(token, secret) {
 //               shelf at one of the cards.
 //   hold_ready  a held book with a copy on the shelf at the card the hold is
 //               on (the first card when the hold names none).
-export function judge(book, answers, cards) {
+//   wait_drop   a held book whose library now quotes a far shorter wait than
+//               is left of the one recorded: at most half, and at least two
+//               weeks less. The library's figure is for a hold placed today,
+//               so a reader already in the queue should wait no longer.
+export function judge(book, answers, cards, now = Date.now()) {
   const best = bestAvailability(answers);
   if (!best) return null;
   const patch = { ...toLibbyState(best.avail), libby_card: best.card.key };
@@ -72,7 +89,9 @@ export function judge(book, answers, cards) {
   if (hasHold(book)) {
     const card = cardFor(cards, book.hold_card) ?? cards[0];
     const mine = best.answers.find((a) => a.card.key === card?.key)?.avail;
-    return { patch, alert: mine?.owned && mine.available ? { kind: "hold_ready", card } : null };
+    if (mine?.owned && mine.available) return { patch, alert: { kind: "hold_ready", card } };
+    const drop = waitDrop(book, mine, now);
+    return { patch, alert: drop ? { kind: "wait_drop", card, ...drop } : null };
   }
   return { patch, alert: best.avail.owned && best.avail.available ? { kind: "available", card: best.card } : null };
 }
@@ -80,22 +99,35 @@ export function judge(book, answers, cards) {
 // ---- the email ----------------------------------------------------------------
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-// items: [{ book, kind, card }], all of one site. several: the account has
+const span = (days) => {
+  const [n, unit] = days < 14 ? [Math.max(1, Math.round(days)), "day"] : [Math.round(days / 7), "week"];
+  return `${n} ${unit}${n === 1 ? "" : "s"}`;
+};
+
+// items: [{ book, kind, card }] (a wait_drop also has days and left), all of one site. several: the account has
 // more than one card, so each line names its library.
 export function composeEmail({ site, kind, items, several, offUrl }) {
   const segment = kindConfig(kind).libby.searchSegment;
   const ready = items.filter((i) => i.kind === "hold_ready");
   const free = items.filter((i) => i.kind === "available");
+  const sooner = items.filter((i) => i.kind === "wait_drop");
   const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const subject = ready.length && free.length
-    ? `${count(ready.length, "hold", "holds")} may be ready, and ${count(free.length, "book", "books")} you want can be borrowed`
-    : ready.length
-      ? (ready.length === 1 ? `Your hold on ${ready[0].book.title} may be ready` : `${ready.length} of your holds may be ready`)
-      : (free.length === 1 ? `${free[0].book.title} is available to borrow` : `${free.length} books you want are available to borrow`);
+  // One kind of news is named; several are counted.
+  const parts = [
+    ready.length && `${count(ready.length, "hold", "holds")} may be ready`,
+    sooner.length && `${count(sooner.length, "hold", "holds")} may come sooner`,
+    free.length && `${count(free.length, "book", "books")} you want can be borrowed`,
+  ].filter(Boolean);
+  const holdNews = (list, what) => (list.length === 1 ? `Your hold on ${list[0].book.title} may ${what}` : `${list.length} of your holds may ${what}`);
+  const subject = parts.length > 1 ? `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}`
+    : ready.length ? holdNews(ready, "be ready")
+      : sooner.length ? holdNews(sooner, "come sooner")
+        : (free.length === 1 ? `${free[0].book.title} is available to borrow` : `${free.length} books you want are available to borrow`);
 
   const line = (i) => ({
     title: i.book.title, author: i.book.author ?? "",
-    where: several ? ` at ${cardLabel(i.card)}` : "",
+    where: (several ? ` at ${cardLabel(i.card)}` : "")
+      + (i.kind === "wait_drop" ? `: about ${span(i.days)} for a new hold today; yours had about ${span(i.left)} left` : ""),
     url: libbySearchUrl(i.book, i.card?.key, segment),
   });
   const section = (heading, list) => {
@@ -111,12 +143,13 @@ export function composeEmail({ site, kind, items, several, offUrl }) {
     };
   };
   const a = section("Holds that may be ready (copies are on the shelf)", ready);
+  const s = section("Holds that may come sooner (the library's wait has dropped)", sooner);
   const b = section("Available to borrow now", free);
   const why = `You are getting this because alerts are on in ${site.name}'s Settings. Libraries are checked once a day, so a copy may be gone by the time you look.`;
   return {
     subject,
-    text: [a.text, b.text, `Open ${site.name}: ${site.url}`, "", why, `Turn alerts off: ${offUrl}`].filter((x) => x !== "").join("\n"),
-    html: `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:14px;line-height:1.5;color:#18181b;max-width:560px">${a.html}${b.html}`
+    text: [a.text, s.text, b.text, `Open ${site.name}: ${site.url}`, "", why, `Turn alerts off: ${offUrl}`].filter((x) => x !== "").join("\n"),
+    html: `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:14px;line-height:1.5;color:#18181b;max-width:560px">${a.html}${s.html}${b.html}`
       + `<p style="margin:20px 0 0"><a href="${esc(site.url)}">Open ${esc(site.name)}</a></p>`
       + `<p style="margin:20px 0 0;font-size:12px;color:#71717a">${esc(why)} <a href="${esc(offUrl)}">Turn alerts off</a>.</p></div>`,
   };
@@ -134,8 +167,8 @@ async function mapLimit(items, limit, fn) {
 //   db.email(accountId)              -> address or null
 //   db.profiles(accountId)           -> [{ id, kind }]
 //   db.books(profileIds, limit)      -> book rows still being waited for
-//   db.sent(bookIds)                 -> [{ book_id, kind }]
-//   db.patchBook(id, patch), db.forget(bookId)
+//   db.sent(bookIds)                 -> [{ book_id, kind, sent_at }]
+//   db.patchBook(id, patch), db.forget(bookId, kinds)
 //   db.claim(rows)                   -> the rows newly recorded, of those given
 //   db.release(rows)                 takes those records back
 //   availability(cardKey, title, author, kind) -> the library's answer
@@ -156,24 +189,29 @@ export async function runAlerts({ db, availability, send, secret, now = () => ne
       const kindOf = new Map(profiles.map((p) => [p.id, p.kind ?? "audiobook"]));
       const books = await db.books(profiles.map((p) => p.id), MAX_BOOKS);
       if (!books.length) continue;
-      const already = new Set((await db.sent(books.map((b) => b.id))).map((r) => `${r.book_id}:${r.kind}`));
+      const already = new Map((await db.sent(books.map((b) => b.id))).map((r) => [`${r.book_id}:${r.kind}`, r.sent_at ?? ""]));
 
       const fresh = []; // { book, kind, card, site }
       await mapLimit(books, CONCURRENCY, async (book) => {
         const kind = kindOf.get(book.profile_id) ?? "audiobook";
         const answers = await Promise.all(cards.map((card) =>
           availability(card.key, book.title, book.author, kind).then((avail) => ({ card, avail }), () => ({ card, avail: null }))));
-        const verdict = judge(book, answers, cards);
+        const verdict = judge(book, answers, cards, now().getTime());
         if (!verdict) return; // no library answered: nothing is known
         out.checked++;
         await db.patchBook(book.id, { ...verdict.patch, libby_checked_at: now().toISOString() }).catch(() => {});
-        const had = ["available", "hold_ready"].filter((k) => already.has(`${book.id}:${k}`));
-        if (!verdict.alert) {
-          // No longer free: forget it, so the next time is told.
-          if (had.length) await db.forget(book.id).catch(() => {});
-          return;
-        }
-        if (!had.includes(verdict.alert.kind)) fresh.push({ book, kind: verdict.alert.kind, card: verdict.alert.card, site: kind });
+        const alert = verdict.alert;
+        // What no longer holds is forgotten, so the next time is told: a copy
+        // on the shelf when there is none, a shorter wait when that hold is
+        // over. A wait drifting back up is not enough: it would drop again
+        // and be told twice.
+        const over = (k) => (k === "wait_drop"
+          ? !hasHold(book) || already.get(`${book.id}:${k}`).slice(0, 10) < book.hold_date
+          : !alert || alert.kind === "wait_drop");
+        const had = ["available", "hold_ready", "wait_drop"].filter((k) => already.has(`${book.id}:${k}`));
+        const gone = had.filter(over);
+        if (gone.length) await db.forget(book.id, gone).catch(() => {});
+        if (alert && (!had.includes(alert.kind) || gone.includes(alert.kind))) fresh.push({ book, ...alert, site: kind });
       });
       if (!fresh.length) continue;
 
@@ -232,7 +270,7 @@ export function supabaseDb(supabaseUrl, secret, fetchImpl = fetch) {
       + `&profile_id=in.${list(profileIds)}&is_series=is.false&status=in.(wanttoread,recommended)`
       // Held books first, so the cap never drops one; then the newest.
       + `&order=hold_date.desc.nullslast,created_at.desc&limit=${limit}`),
-    sent: (bookIds) => rest(`book_alerts?select=book_id,kind&book_id=in.${list(bookIds)}`),
+    sent: (bookIds) => rest(`book_alerts?select=book_id,kind,sent_at&book_id=in.${list(bookIds)}`),
     patchBook: (id, patch) => rest(`books?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(patch), headers: { Prefer: "return=minimal" } }),
     // ignore-duplicates with return=representation: only new rows come back.
     // An unreadable reply must fail, not pass for "none were new".
@@ -249,7 +287,7 @@ export function supabaseDb(supabaseUrl, secret, fetchImpl = fetch) {
         await rest(`book_alerts?kind=eq.${kind}&book_id=in.${list(ids)}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
       }
     },
-    forget: (bookId) => rest(`book_alerts?book_id=eq.${bookId}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }),
+    forget: (bookId, kinds) => rest(`book_alerts?book_id=eq.${bookId}&kind=in.(${kinds.join(",")})`, { method: "DELETE", headers: { Prefer: "return=minimal" } }),
     // For the unsubscribe link: the one setting, merged in the database.
     setAlerts: (accountId, on) => rest("rpc/merge_user_settings", {
       method: "POST", body: JSON.stringify({ p_account: accountId, p_patch: { alerts: on } }),

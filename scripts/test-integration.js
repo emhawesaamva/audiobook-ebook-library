@@ -272,7 +272,11 @@ check("the connector is told what the library turned down",
   await alertsDb.release([row]);
   const left = await alertsDb.sent([bookId]);
   check("alerts: a release takes back only its own kind", left.length === 1 && left[0].kind === "hold_ready", JSON.stringify(left));
-  await alertsDb.forget(bookId);
+  check("alerts: a shorter wait can be recorded", (await alertsDb.claim([{ ...row, kind: "wait_drop" }])).length === 1);
+  await alertsDb.forget(bookId, ["available", "hold_ready"]);
+  const kept = await alertsDb.sent([bookId]);
+  check("alerts: forgetting is per kind, and says when each was sent", kept.length === 1 && kept[0].kind === "wait_drop" && !!kept[0].sent_at, JSON.stringify(kept));
+  await alertsDb.forget(bookId, ["wait_drop"]);
 }
 
 const crossRead = await tool("get_book", { book_id: book2Id });

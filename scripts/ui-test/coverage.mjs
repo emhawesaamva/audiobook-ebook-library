@@ -92,6 +92,7 @@ const REC_TITLES = [
   ["The Long Way to a Small, Angry Planet", "Becky Chambers"], ["Ancillary Justice", "Ann Leckie"],
 ];
 const STUB_NARRATOR = "Stubbed Narrator";
+const LIMIT_NARRATOR = "Limit Narrator";
 // The default catalogue stub: nothing, except for a lookup of one of the
 // model's picks, which the kind's own catalogue answers with that book.
 const SHELF_AUTHOR = "Adored Author";
@@ -108,6 +109,16 @@ function stubMetadata(url) {
         { title: SHELF_BOOK, author: SHELF_AUTHOR, asin: ebook ? null : "B0SHELF1", narrator: ebook ? null : STUB_NARRATOR,
           duration_minutes: ebook ? null : 480, page_count: ebook ? 250 : null, cover_url: null, year: 2020, series: null,
           public_rating: { average: 4.2, count: 300, polarizing: false } },
+      ],
+    };
+  }
+  // The narrator limit asks what a named narrator has read: one of the
+  // model's picks, in an edition only this listing has.
+  if (u.searchParams.get("by") === "narrator") {
+    return {
+      source: "audible",
+      results: u.searchParams.get("name") !== LIMIT_NARRATOR ? [] : [
+        { title: "Ancillary Justice", author: "Ann Leckie", asin: "B0LIMIT1", narrator: LIMIT_NARRATOR, duration_minutes: 700, cover_url: null, year: 2009, series: null, public_rating: null },
       ],
     };
   }
@@ -663,7 +674,20 @@ try {
         await page.keyboard.press("Escape");
         await savedSearch.click();
         await page.locator("[data-pick]").filter({ hasText: STUB_NARRATOR }).first().waitFor({ state: "visible" });
-      }
+        // Limited to a narrator, with nothing else asked: only their edition.
+        const narrator = page.getByLabel("Narrator", { exact: true });
+        await page.getByPlaceholder("What are you looking for?").fill("");
+        await narrator.fill(LIMIT_NARRATOR);
+        await narrator.press("Enter");
+        await page.getByRole("button", { name: /More recommendations/ }).waitFor({ state: "visible", timeout: 40000 });
+        const by = await page.locator("[data-pick-details]").allTextContents();
+        if (by.length !== 1 || !by[0].includes(LIMIT_NARRATOR)) throw new Error(`the narrator limit let others through: ${JSON.stringify(by)}`);
+        // A name the catalogue doesn't know is said, not searched for.
+        await narrator.fill("Nobody Atall");
+        await narrator.press("Enter");
+        await page.getByText(/nothing read by “Nobody Atall”/).waitFor({ state: "visible" });
+        await narrator.fill("");
+      } else if (await page.getByLabel("Narrator", { exact: true }).count()) throw new Error("StoryLib offers a narrator limit");
     }
   });
 

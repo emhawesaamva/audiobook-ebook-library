@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  runAlerts, judge, composeEmail, offToken, readOffToken, handleAlertsOff, supabaseDb, resendSender,
+  runAlerts, judge, waitDrop, composeEmail, offToken, readOffToken, handleAlertsOff, supabaseDb, resendSender,
   SITES, MAX_LISTED,
 } from "../api/_lib/alerts-core.js";
 
@@ -100,6 +100,57 @@ test("a book already told about is not told again, and is forgotten once it is g
   assert.equal(out.emails, 0);
   assert.deepEqual(w.log.mails, []);
   assert.deepEqual(w.log.forgotten, ["b"]);
+});
+
+test("a hold's wait has dropped sharply at half or less, and two weeks less, of what was left", () => {
+  const now = new Date("2026-12-28T15:00:00").getTime();
+  const hold = (weeks) => want("h", { hold_date: "2026-12-28", hold_weeks: weeks });
+  const at = (waitDays, extra = {}) => ({ owned: true, available: false, waitDays, ...extra });
+  assert.deepEqual(waitDrop(hold(8), at(28), now), { days: 28, left: 56 });
+  assert.equal(waitDrop(hold(8), at(29), now), null);       // not half
+  assert.equal(waitDrop(hold(3), at(8), now), null);        // half, but under two weeks less
+  assert.deepEqual(waitDrop(hold(4), at(14), now), { days: 14, left: 28 });
+  assert.equal(waitDrop(hold(8), at(null), now), null);     // no estimate is not zero days
+  assert.equal(waitDrop(hold(8), at(5, { owned: false }), now), null);
+  assert.equal(waitDrop(want("w"), at(5), now), null);      // no hold
+  // Judged at the hold's own card, and a copy on the shelf outranks it.
+  const answers = (spl, kcls) => [{ card: cards[0], avail: spl }, { card: cards[1], avail: kcls }];
+  const h = { ...hold(10), hold_card: "spl" };
+  assert.equal(judge(h, answers(at(70), at(7)), cards, now).alert, null);
+  assert.deepEqual(judge(h, answers(at(21), at(70)), cards, now).alert, { kind: "wait_drop", card: cards[0], days: 21, left: 70 });
+  assert.equal(judge(h, answers(SHELF, at(7)), cards, now).alert.kind, "hold_ready");
+});
+
+test("a shorter wait is told once a hold, however it moves after", async () => {
+  // Now is 2026-12-28; ten weeks from 2026-12-20 leaves about nine.
+  const book = want("h", { hold_date: "2026-12-20", hold_weeks: 10, hold_card: "spl" });
+  const days = (n) => ({ "spl:Book h": { owned: true, available: false, waitDays: n } });
+  const told = (sent_at) => [{ book_id: "h", kind: "wait_drop", sent_at }];
+
+  const first = world({ books: [book], shelf: days(14) });
+  assert.equal((await runAlerts(first.deps)).alerts, 1);
+  assert.equal(first.log.mails[0].subject, "Your hold on Book h may come sooner");
+  assert.match(first.log.mails[0].text, /at Seattle: about 2 weeks for a new hold today; yours had about 9 weeks left/);
+
+  for (const n of [14, 60]) { // still short, or back up: neither sent nor forgotten
+    const again = world({ books: [book], shelf: days(n), sent: told("2026-12-27T15:00:00Z") });
+    assert.equal((await runAlerts(again.deps)).emails, 0);
+    assert.deepEqual(again.log.forgotten, []);
+  }
+  // Told about an earlier hold: this one is new.
+  const newer = world({ books: [book], shelf: days(14), sent: told("2026-12-01T15:00:00Z") });
+  assert.equal((await runAlerts(newer.deps)).alerts, 1);
+  // The hold is over: forgotten.
+  const over = world({ books: [want("h")], sent: told("2026-12-27T15:00:00Z") });
+  await runAlerts(over.deps);
+  assert.deepEqual(over.log.forgotten, ["h"]);
+});
+
+test("the subject counts each kind of news", () => {
+  const item = (kind) => ({ book: { title: "T" }, kind, card: cards[0], days: 5, left: 40 });
+  const subject = (...kinds) => composeEmail({ site: SITES.audiobook, kind: "audiobook", items: kinds.map(item), several: false, offUrl: "x" }).subject;
+  assert.equal(subject("hold_ready", "wait_drop", "available"), "1 hold may be ready, 1 hold may come sooner, and 1 book you want can be borrowed");
+  assert.equal(subject("wait_drop", "wait_drop"), "2 of your holds may come sooner");
 });
 
 test("alerts off, or no library card, and nothing is asked of anyone", async () => {
