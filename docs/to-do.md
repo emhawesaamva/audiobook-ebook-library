@@ -13,10 +13,7 @@ Em decided on 2026-12-15 to ship everything left at once: R9-01 launch (#73),
 R9-02 (#72, no 14-day wait) and the backlog drafts #76–#78, in release PR #80.
 
 ### Waiting on Em
-- Alerts send nothing until `RESEND_API_KEY` is set in Vercel (Production).
-  Em creates the key in Resend ("Sending access") and adds it; it must not be
-  pasted into a chat or committed. Both sending domains are verified in Resend
-  (2026-12-28).
+Nothing open.
 
 ### Agent
 Nothing open.
@@ -41,6 +38,17 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-28: alerts are recorded before they are sent, so a database fault can
+  delay an email but not repeat it, and two runs at once can't both send. A
+  failed send takes its record back. An unclear answer from Resend is asked
+  again once under the same `Idempotency-Key`. `RESEND_API_KEY` is set in
+  Vercel (Production) and AudioLib's first real alert arrived this day.
+  Untested, accepted by Em: the off link in a real email, the daily schedule
+  firing by itself, and an email from StoryLib.
+- 2026-12-28: the MCP server reads the library's blocked narrators (one
+  SELECT, bound library only; `listBlockedNarrators` in `mcp-scope.js`). The
+  taste profile and the prompt name them, and `search_catalog` marks a result
+  `narrator_blocked`. It still can't see the turned-down list.
 - 2026-12-28: alerts (plan "Phase 5"). An account that turns them on in
   Settings (`alerts` in user settings; off by default; needs a library card)
   gets one email a day at most per site, listing wanted books that can be
@@ -88,8 +96,7 @@ When an item is finished, move it to "Done" below with the date.
   narrator for that library (`blocked_narrators`, `src/lib/narrators.js`).
   Searches, auto suggestions, saved searches and the shelves leave out any book
   crediting them; another edition by someone else can still be picked. Names
-  are removed in Settings. Not covered: the MCP server, whose scope doesn't
-  reach this table or the turned-down list.
+  are removed in Settings. The MCP server was added later the same day (above).
 - 2026-12-28: search speed. The owned-title check no longer re-derives every
   title's key on each call (63 ms to 1 ms a render at 320 books), the shelves
   are memoised, candidates are looked up in parallel, and a search asks the

@@ -25,6 +25,7 @@ import {
 import { computeStats, listeningYears } from "../../src/lib/stats.js";
 import { toLibbyState } from "../../src/lib/libbyStatus.js";
 import { buildTasteProfile, renderTasteBlock, nest } from "../../src/lib/tasteProfile.js";
+import { makeNarratorBlock } from "../../src/lib/narrators.js";
 
 // Every tool works on the bound library's kind (R7-02), which the scope
 // carries. A scope without one is an audiobook library, the server's original
@@ -235,9 +236,11 @@ export const TOOLS = [
       },
     },
     async handler(scope, args) {
-      const [profile, rows] = await Promise.all([scope.getProfile(), loadAllBooks(scope)]);
+      const [profile, rows, blockedNarrators] = await Promise.all([
+        scope.getProfile(), loadAllBooks(scope), scope.listBlockedNarrators(),
+      ]);
       const config = cfgOf(scope);
-      const profileData = buildTasteProfile(profile, rows, { maxTitles: args.max_titles ?? 400, config });
+      const profileData = buildTasteProfile(profile, rows, { maxTitles: args.max_titles ?? 400, config, blockedNarrators });
       const format = args.format ?? "both";
       const out = {};
       if (format !== "data") out.prompt_block = renderTasteBlock(profileData, config);
@@ -508,11 +511,14 @@ export const TOOLS = [
       },
     },
     async handler(scope, args) {
-      const [{ source, results }, settings, tag, rows] = await Promise.all([
+      const [{ source, results }, settings, tag, rows, blockedNarrators] = await Promise.all([
         search(scope, args.query, Math.min(args.limit ?? 8, 20)),
         scope.getSettings(), scope.getAffiliateTag(),
-        loadAllBooks(scope),
+        loadAllBooks(scope), scope.listBlockedNarrators(),
       ]);
+      // Flagged, not hidden: the listener may be asking about that very book.
+      const isBlocked = makeNarratorBlock(blockedNarrators);
+      const anyBlocked = (results ?? []).some((r) => isBlocked(r.narrator));
       const libbyKey = settings?.settings?.libby_key ?? null;
       const owned = new Set(rows.map((b) => titleKey(b.title)).filter(Boolean));
       return ok({
@@ -523,8 +529,11 @@ export const TOOLS = [
           ...storeLinks(scope, r, tag),
           libby_url: libbyUrl(scope, r, libbyKey),
           in_library: owned.has(titleKey(r.title)),
+          ...(isBlocked(r.narrator) ? { narrator_blocked: true } : {}),
         })),
-      }, "Call check_availability on the ones you intend to present, then show each with its links.");
+      }, (anyBlocked
+        ? "Never recommend a result marked narrator_blocked: the listener asked not to be suggested that narrator. Another edition read by someone else is fine. "
+        : "") + "Call check_availability on the ones you intend to present, then show each with its links.");
     },
   },
 
@@ -1182,8 +1191,10 @@ export const PROMPTS = [
       { name: "count", description: "How many suggestions. Defaults to 5.", required: false },
     ],
     async build(scope, args = {}) {
-      const [profile, rows] = await Promise.all([scope.getProfile(), loadAllBooks(scope)]);
-      const block = renderTasteBlock(buildTasteProfile(profile, rows));
+      const [profile, rows, blockedNarrators] = await Promise.all([
+        scope.getProfile(), loadAllBooks(scope), scope.listBlockedNarrators(),
+      ]);
+      const block = renderTasteBlock(buildTasteProfile(profile, rows, { blockedNarrators }));
       const count = Number(args.count) > 0 ? Number(args.count) : 5;
       const mood = args.mood ? ` They're in the mood for: ${args.mood}.` : "";
       return {

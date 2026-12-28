@@ -254,6 +254,24 @@ const titles = (listed.payload?.items ?? []).map((x) => x.title);
 check("the token reads its own library", titles.includes("Test Book"), titles.join(", ") || "no rows");
 check("the token cannot see the account's OTHER library", !titles.includes("Only In Library Two"));
 
+const taste = await tool("get_taste_profile", {});
+check("the connector is told the library's blocked narrators",
+  JSON.stringify(taste.payload?.data?.blocked_narrators) === '["Some Narrator"]', JSON.stringify(taste.payload?.data?.blocked_narrators ?? taste.payload));
+
+// Alerts: recording is what decides who sends, so it must return only new rows.
+{
+  const { supabaseDb } = await import("../api/_lib/alerts-core.js");
+  const alertsDb = supabaseDb(BASE, process.env.SUPABASE_SECRET_KEY);
+  const row = { book_id: bookId, kind: "available" };
+  check("alerts: a new record is claimed", (await alertsDb.claim([row])).length === 1);
+  const again = await alertsDb.claim([row, { ...row, kind: "hold_ready" }]);
+  check("alerts: only the new one of two is claimed", again.length === 1 && again[0].kind === "hold_ready", JSON.stringify(again));
+  await alertsDb.release([row]);
+  const left = await alertsDb.sent([bookId]);
+  check("alerts: a release takes back only its own kind", left.length === 1 && left[0].kind === "hold_ready", JSON.stringify(left));
+  await alertsDb.forget(bookId);
+}
+
 const crossRead = await tool("get_book", { book_id: book2Id });
 check("reading a book from another library fails", crossRead.isError && /No such book/.test(crossRead.payload), String(crossRead.payload));
 const crossWrite = await tool("update_books", { updates: [{ book_id: book2Id, patch: { rating: 1 } }] });

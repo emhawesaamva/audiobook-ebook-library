@@ -13,14 +13,17 @@
 //     been emailed. The row goes when the book stops being available, so the
 //     next time it comes free is a new alert.
 //   - A failed library check says nothing. The book keeps whatever was known.
-//   - A failed send records nothing, so tomorrow's run tries again.
+//   - Recorded before it is sent. A book that cannot be recorded is not sent,
+//     so a database fault can delay an email but never repeat one. Recording
+//     returns only the rows that were new, so two runs at once cannot both
+//     send. A failed send takes its record back, and tomorrow's run tries again.
 //   - Capped: at most MAX_EMAILS a run and MAX_BOOKS books an account.
 //   - Addresses are read from public.accounts with the service key, passed to
 //     the mail provider, and never logged or returned.
 //
 // Everything that reaches outside (the database, the libraries, the mail
 // provider) comes in through `deps`, so the tests run it with none of them.
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { cardsFromPrefs, cardFor, cardLabel, bestAvailability } from "../../src/lib/libbyCards.js";
 import { toLibbyState, LIBBY_TRACKED_STATUSES } from "../../src/lib/libbyStatus.js";
 import { hasHold, libbySearchUrl } from "../../src/lib/bookUtils.js";
@@ -132,7 +135,9 @@ async function mapLimit(items, limit, fn) {
 //   db.profiles(accountId)           -> [{ id, kind }]
 //   db.books(profileIds, limit)      -> book rows still being waited for
 //   db.sent(bookIds)                 -> [{ book_id, kind }]
-//   db.patchBook(id, patch), db.record(rows), db.forget(bookId)
+//   db.patchBook(id, patch), db.forget(bookId)
+//   db.claim(rows)                   -> the rows newly recorded, of those given
+//   db.release(rows)                 takes those records back
 //   availability(cardKey, title, author, kind) -> the library's answer
 //   send({ from, to, subject, html, text, replyTo, offUrl }) -> resolves when accepted
 //   secret: keys the unsubscribe link; siteUrl(kind) for it.
@@ -175,8 +180,18 @@ export async function runAlerts({ db, availability, send, secret, now = () => ne
       const to = await db.email(row.account_id);
       if (!to) continue;
       for (const kind of Object.keys(SITES)) {
-        const items = fresh.filter((f) => f.site === kind);
-        if (!items.length || out.emails >= MAX_EMAILS) continue;
+        const found = fresh.filter((f) => f.site === kind);
+        if (!found.length || out.emails >= MAX_EMAILS) continue;
+        let claimed;
+        try {
+          claimed = await db.claim(found.map((i) => ({ book_id: i.book.id, kind: i.kind })));
+        } catch {
+          out.failed++; // not recorded, so not sent: tomorrow's run tries again
+          continue;
+        }
+        const mine = new Set(claimed.map((r) => `${r.book_id}:${r.kind}`));
+        const items = found.filter((i) => mine.has(`${i.book.id}:${i.kind}`));
+        if (!items.length) continue; // another run has them
         const site = SITES[kind];
         const offUrl = `${site.url}/api/alerts?off=${offToken(row.account_id, secret)}`;
         const mail = composeEmail({ site, kind, items, several: cards.length > 1, offUrl });
@@ -184,9 +199,12 @@ export async function runAlerts({ db, availability, send, secret, now = () => ne
           await send({ from: site.from, to, replyTo: REPLY_TO, offUrl, ...mail });
           out.emails++;
           out.alerts += items.length;
-          await db.record(items.map((i) => ({ book_id: i.book.id, kind: i.kind })));
         } catch {
-          out.failed++; // nothing recorded: tomorrow's run tries again
+          out.failed++;
+          // Not sent: take the record back so tomorrow's run tries again. Worth
+          // a second go, as a record left behind would silence these books
+          // until they next come free.
+          await db.release(claimed).catch(() => db.release(claimed)).catch(() => {});
         }
       }
     } catch {
@@ -216,9 +234,21 @@ export function supabaseDb(supabaseUrl, secret, fetchImpl = fetch) {
       + `&order=hold_date.desc.nullslast,created_at.desc&limit=${limit}`),
     sent: (bookIds) => rest(`book_alerts?select=book_id,kind&book_id=in.${list(bookIds)}`),
     patchBook: (id, patch) => rest(`books?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(patch), headers: { Prefer: "return=minimal" } }),
-    record: (rows) => rest("book_alerts?on_conflict=book_id,kind", {
-      method: "POST", body: JSON.stringify(rows), headers: { Prefer: "return=minimal,resolution=merge-duplicates" },
-    }),
+    // ignore-duplicates with return=representation: only new rows come back.
+    // An unreadable reply must fail, not pass for "none were new".
+    claim: async (rows) => {
+      const added = await rest("book_alerts?on_conflict=book_id,kind&select=book_id,kind", {
+        method: "POST", body: JSON.stringify(rows), headers: { Prefer: "return=representation,resolution=ignore-duplicates" },
+      });
+      if (!Array.isArray(added)) throw new Error("Database reply was not readable");
+      return added;
+    },
+    release: async (rows) => {
+      for (const kind of new Set(rows.map((r) => r.kind))) {
+        const ids = rows.filter((r) => r.kind === kind).map((r) => r.book_id);
+        await rest(`book_alerts?kind=eq.${kind}&book_id=in.${list(ids)}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      }
+    },
     forget: (bookId) => rest(`book_alerts?book_id=eq.${bookId}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }),
     // For the unsubscribe link: the one setting, merged in the database.
     setAlerts: (accountId, on) => rest("rpc/merge_user_settings", {
@@ -229,17 +259,27 @@ export function supabaseDb(supabaseUrl, secret, fetchImpl = fetch) {
 
 // Resend's send endpoint. The List-Unsubscribe pair is what lets a mail app
 // show its own unsubscribe button and use it with one POST.
+//
+// No answer, or a 5xx, doesn't say whether the email went, so it is asked once
+// more with the same Idempotency-Key: Resend sends one email per key (kept 24
+// hours). A 409 on that second ask means the first is already being handled.
 export function resendSender(apiKey, fetchImpl = fetch) {
   return async ({ from, to, subject, html, text, replyTo, offUrl }) => {
-    const r = await fetchImpl("https://api.resend.com/emails", {
+    const request = {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": randomUUID() },
       body: JSON.stringify({
         from, to: [to], subject, html, text, reply_to: replyTo,
         headers: { "List-Unsubscribe": `<${offUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
       }),
-    });
-    if (!r.ok) throw new Error(`Mail provider refused the message (${r.status})`);
+    };
+    const first = await fetchImpl("https://api.resend.com/emails", request).catch(() => null);
+    if (first && first.status < 500) {
+      if (!first.ok) throw new Error(`Mail provider refused the message (${first.status})`);
+      return;
+    }
+    const r = await fetchImpl("https://api.resend.com/emails", request);
+    if (!r.ok && r.status !== 409) throw new Error(`Mail provider refused the message (${r.status})`);
   };
 }
 
