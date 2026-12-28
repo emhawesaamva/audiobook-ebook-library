@@ -561,20 +561,21 @@ export const TOOLS = [
       const shelves = (await Promise.all(wanted.map(async (s) => {
         let results;
         try { ({ results } = await listing(s)); } catch { failed.push(s); return null; }
-        const picks = shelfPicks(results, excluded, limit);
+        const picks = shelfPicks(results, excluded, limit, profile.age_group);
         return picks.length ? { ...s, books: picks.map((r) => shelfBook(scope, r, links)) } : null;
       }))).filter(Boolean);
 
       const next = nextInSeries(books).map(({ series, book }) => ({ series, book: summarise(book), ...links(book) }));
-      // The catalogue's listings carry no age rating, so a child's or teen's
-      // library sends its audience rule along for the client to apply.
+      // The catalogue shelves are kept to books shelved for that age, which is
+      // the store's word and not a rating; the next volumes come from their own
+      // library. So a child's or teen's library sends its rule along as well.
       const audience = audienceInstruction(profile.age_group, config);
       const step = next.length || shelves.length
         ? "Show these as shelves, with each book's links. Call check_availability on any they are interested in."
         : failed.length ? "" : "Nothing to show yet: shelves need a series they have started, or books they loved or rated 4 stars or more.";
       return ok(
         { ...(audience ? { audience_rule: audience } : {}), next_in_series: next, shelves, ...(failed.length ? { unavailable: failed } : {}) },
-        [audience ? "These listings are not checked for age. Apply audience_rule first and leave out anything that breaks it." : "", step, failed.length ? "The catalogue didn't answer for the shelves in unavailable: say so, and offer to try again." : ""].filter(Boolean).join(" "),
+        [audience ? "The shelves hold only books the catalogue files for this age, which is not a guarantee. Apply audience_rule too, and leave out anything that breaks it." : "", step, failed.length ? "The catalogue didn't answer for the shelves in unavailable: say so, and offer to try again." : ""].filter(Boolean).join(" "),
       );
     },
   },

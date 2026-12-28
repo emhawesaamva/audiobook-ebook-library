@@ -7,7 +7,7 @@ import { Cover, Stars, Spinner } from "./shared.jsx";
 import { browseBy, resultToBook } from "../lib/metadata.js";
 import { flattenBooks } from "../lib/bookUtils.js";
 import { makeExcluder } from "../lib/recommend.js";
-import { nextInSeries, shelfCreators, shelfGenres, shelfPicks } from "../lib/shelves.js";
+import { nextInSeries, shelfCreators, shelfGenres, shelfPicks, SHELF_BOOKS } from "../lib/shelves.js";
 import { useKind } from "../kinds/KindContext.jsx";
 import { Plus, ThumbsDown, Check } from "lucide-react";
 
@@ -52,7 +52,7 @@ const shelfTitle = (by, name) => (by === "genre" ? `Well loved in ${name}` : `${
 
 // One author's, narrator's or genre's shelf, loaded from the catalogue. Renders nothing
 // when the listing is empty, fails, or holds only books already on the shelf.
-function CreatorShelf({ by, name, excluded, onAdd, onReject }) {
+function CreatorShelf({ by, name, ageGroup, excluded, onAdd, onReject }) {
   const { t, config } = useKind();
   const [results, setResults] = useState(null);
   const [done, setDone] = useState({}); // title -> "adding" | "added" | "gone"
@@ -66,7 +66,7 @@ function CreatorShelf({ by, name, excluded, onAdd, onReject }) {
   }, [by, name, config.kind]);
 
   if (!results) return <Shelf title={shelfTitle(by, name)}><Spinner className="h-4 w-4 text-zinc-400" /></Shelf>;
-  const picks = shelfPicks(results.filter((r) => done[r.title] !== "gone"), (p) => done[p.title] !== "added" && done[p.title] !== "adding" && excluded(p));
+  const picks = shelfPicks(results.filter((r) => done[r.title] !== "gone"), (p) => done[p.title] !== "added" && done[p.title] !== "adding" && excluded(p), SHELF_BOOKS, ageGroup);
   if (!picks.length) return null;
 
   const add = async (r) => {
@@ -103,7 +103,7 @@ function CreatorShelf({ by, name, excluded, onAdd, onReject }) {
 // Memoised, and its lists worked out once per library change: the Recommend tab
 // re-renders on every keystroke in the search box and every pick that streams
 // in, and none of that changes what is on these shelves.
-function Discover({ books, rejected = [], blockedNarrators = [], onAdd, onReject }) {
+function Discover({ books, ageGroup, rejected = [], blockedNarrators = [], onAdd, onReject }) {
   const { config } = useKind();
   const { next, authors, narrators, genres } = useMemo(
     () => ({ next: nextInSeries(books), ...shelfCreators(books, config, blockedNarrators), genres: shelfGenres(books, config) }),
@@ -125,10 +125,10 @@ function Discover({ books, rejected = [], blockedNarrators = [], onAdd, onReject
           ))}
         </Shelf>
       )}
-      {authors.map((name) => <CreatorShelf key={`a:${name}`} by="author" name={name} excluded={excluded} onAdd={onAdd} onReject={onReject} />)}
-      {narrators.map((name) => <CreatorShelf key={`n:${name}`} by="narrator" name={name} excluded={excluded} onAdd={onAdd} onReject={onReject} />)}
+      {authors.map((name) => <CreatorShelf key={`a:${name}`} by="author" name={name} ageGroup={ageGroup} excluded={excluded} onAdd={onAdd} onReject={onReject} />)}
+      {narrators.map((name) => <CreatorShelf key={`n:${name}`} by="narrator" name={name} ageGroup={ageGroup} excluded={excluded} onAdd={onAdd} onReject={onReject} />)}
       {/* Audible best sellers that at least a thousand listeners rated 4.4 or higher. */}
-      {genres.map((name) => <CreatorShelf key={`g:${name}`} by="genre" name={name} excluded={excluded} onAdd={onAdd} onReject={onReject} />)}
+      {genres.map((name) => <CreatorShelf key={`g:${name}`} by="genre" name={name} ageGroup={ageGroup} excluded={excluded} onAdd={onAdd} onReject={onReject} />)}
     </div>
   );
 }

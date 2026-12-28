@@ -761,7 +761,7 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
         </div>
       )}
 
-      <Discover books={books} rejected={rejected} blockedNarrators={blockedNarrators} onAdd={onAdd} onReject={onReject} />
+      <Discover books={books} ageGroup={ageGroup} rejected={rejected} blockedNarrators={blockedNarrators} onAdd={onAdd} onReject={onReject} />
 
       {/* Exactly what the model is told about this reader, word for word. */}
       <div className="rounded-xl border border-zinc-300/90 bg-white dark:border-zinc-800 dark:bg-zinc-900">

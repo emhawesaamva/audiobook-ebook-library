@@ -1,7 +1,7 @@
 // The Recommend tab's no-model shelves (src/lib/shelves.js).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { nextInSeries, shelfCreators, shelfPicks, SHELF_CREATORS } from "../src/lib/shelves.js";
+import { nextInSeries, shelfCreators, shelfPicks, ageOk, SHELF_CREATORS } from "../src/lib/shelves.js";
 import { makeExcluder } from "../src/lib/recommend.js";
 import { kindConfig } from "../src/kinds/index.js";
 
@@ -63,4 +63,13 @@ test("genre shelves: the genres behind the most enjoyed books, two books at leas
   ];
   assert.deepEqual(shelfGenres(books, kc("audiobook")), ["Science Fiction", "Mystery"]);
   assert.deepEqual(shelfGenres(books, kc("ebook")), []);
+});
+
+test("a child's or teen's shelf holds only books shelved for that age", () => {
+  const listed = [{ title: "Kids", audience: "children" }, { title: "Teen", audience: "teens" }, { title: "General", audience: null }, { title: "Unsaid" }];
+  const titles = (age) => shelfPicks(listed, () => false, 10, age).map((b) => b.title);
+  assert.deepEqual(titles("children"), ["Kids"]);
+  assert.deepEqual(titles("teens"), ["Kids", "Teen"]);
+  assert.deepEqual(titles("adult"), ["Kids", "Teen", "General", "Unsaid"]);
+  assert.equal(ageOk(undefined, undefined), true);
 });

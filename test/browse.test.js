@@ -2,7 +2,7 @@
 // the data behind the Recommend tab's shelves, which use no model.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { browseBooks, browseEbooks, handleMetadataRequest } from "../api/_lib/metadata-core.js";
+import { audienceFromLadders, browseBooks, browseEbooks, handleMetadataRequest } from "../api/_lib/metadata-core.js";
 
 const product = (title, authors, narrators, extra = {}) => ({
   asin: `B0${title.replace(/\W/g, "").slice(0, 8)}`, title, language: "english",
@@ -121,4 +121,39 @@ test("crowd favourites: many ratings, a high average, the right genre, no later 
     { asin: "x" },
   ], "Fantasy");
   assert.deepEqual(out.map((p) => p.title), ["Loved", "Book One"]);
+});
+
+const ladders = (...tops) => tops.map((name) => ({ ladder: [{ name }, { name: "Science Fiction & Fantasy" }] }));
+test("who a book is for comes from the top of its category ladders", () => {
+  assert.equal(audienceFromLadders(ladders("Children's Audiobooks", "Children's Audiobooks")), "children");
+  assert.equal(audienceFromLadders(ladders("Children's Audiobooks", "Teen & Young Adult")), "teens");
+  assert.equal(audienceFromLadders(ladders("Children's Audiobooks", "Literature & Fiction")), "teens");
+  assert.equal(audienceFromLadders(ladders("Teen & Young Adult")), "teens");
+  assert.equal(audienceFromLadders(ladders("Science Fiction & Fantasy")), null);
+  assert.equal(audienceFromLadders(ladders("Teen & Young Adult"), true), null);
+  assert.equal(audienceFromLadders(undefined), null);
+});
+
+test("an ebook's age comes from Audible's listing, else Google's word, which never says children", async () => {
+  const volume = (id, title, categories, extra = {}) => ({ id, volumeInfo: { title, authors: ["Roald Dahl"], categories, ...extra } });
+  const items = [
+    volume("g1", "Matilda", ["Juvenile Fiction"]), volume("g2", "Switch Bitch", ["Juvenile Fiction"]),
+    volume("g3", "The Twits", ["Juvenile Fiction"]), volume("g4", "Going Solo", ["Biography"]),
+    volume("g5", "Odd One", ["Young Adult Fiction"], { maturityRating: "MATURE" }),
+  ];
+  let audibleUp = true;
+  const s = stub((url) => {
+    if (url.includes("googleapis")) return { items };
+    if (!audibleUp) throw new Error("down");
+    return { products: [
+      product("Matilda", ["Roald Dahl"], ["X"], { category_ladders: ladders("Children's Audiobooks") }),
+      product("Switch Bitch", ["Roald Dahl"], ["X"], { category_ladders: ladders("Literature & Fiction") }),
+    ] };
+  });
+  const ages = async () => (await browseEbooks("author", "Roald Dahl")).results.map((r) => r.audience);
+  try {
+    assert.deepEqual(await ages(), ["children", null, "teens", null, null]);
+    audibleUp = false;
+    assert.deepEqual(await ages(), ["teens", "teens", "teens", null, null]);
+  } finally { s.restore(); }
 });

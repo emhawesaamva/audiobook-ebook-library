@@ -59,8 +59,16 @@ export function shelfGenres(books, config) {
 
 // What a catalogue listing puts on a shelf: nothing owned or turned down
 // (excluded: src/lib/recommend.js makeExcluder), best sellers first as listed.
-export function shelfPicks(results, excluded, limit = SHELF_BOOKS) {
+//
+// A child's or teen's library gets only what the catalogue shelves for that
+// age (audience, api/_lib/metadata-core.js); a book it says nothing about is
+// left out. Adults' libraries are not filtered.
+export const ageOk = (audience, ageGroup) =>
+  (ageGroup === "children" ? audience === "children"
+    : ageGroup === "teens" ? audience === "children" || audience === "teens"
+      : true);
+export function shelfPicks(results, excluded, limit = SHELF_BOOKS, ageGroup = "adult") {
   return (results ?? [])
-    .filter((r) => r?.title && !excluded({ title: r.title, catalog: r }))
+    .filter((r) => r?.title && ageOk(r.audience, ageGroup) && !excluded({ title: r.title, catalog: r }))
     .slice(0, limit);
 }
