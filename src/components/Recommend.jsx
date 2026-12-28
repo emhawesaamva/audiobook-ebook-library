@@ -7,14 +7,14 @@
 // profile.
 import { useState, useEffect, useRef } from "react";
 import { Dialog, Spinner, Stars, Cover, btnPrimary, btnSecondary, inputCls, labelCls } from "./shared.jsx";
-import { fetchRecommendations, friendlyAiError, tasteBlockFor, DEFAULT_PICKS, CANDIDATES, PROMPT_VERSION, DEFAULT_MODEL } from "../lib/ai.js";
+import { fetchRecommendations, friendlyAiError, tasteBlockFor, DEFAULT_PICKS, PROMPT_VERSION, DEFAULT_MODEL } from "../lib/ai.js";
 import { verifyPicks, startAtBookOne, makeExcluder, pickForSaving } from "../lib/recommend.js";
 import { searchBooks, seriesVolumes, resultToBook, libbyAvailability } from "../lib/metadata.js";
 import { flattenBooks, libbySearchUrl, sameTitle } from "../lib/bookUtils.js";
 import { fieldWithRole } from "../kinds/fields.js";
 import Discover from "./Discover.jsx";
 import SearchProgress from "./SearchProgress.jsx";
-import { thinkingLines, expectedMs, lastMs, rememberMs, CATALOGUE_NAMES } from "../lib/searchProgress.js";
+import { thinkingLines, waitingCovers, expectedMs, lastMs, rememberMs, CATALOGUE_NAMES } from "../lib/searchProgress.js";
 import { suggestedHoldWeeks } from "../lib/libbyStatus.js";
 import { BookOpen, Plus, Check, ThumbsDown } from "lucide-react";
 import { useBrand } from "../kinds/BrandContext.jsx";
@@ -174,7 +174,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     report({ phase: "checking", total: fresh.length, results });
     const { checked, picks } = await verifyPicks(fresh, {
       search: searchBooks, kind: config.kind, source: config.metadata.source,
-      onProgress: ({ pick, found }) => { results.push({ title: pick.title, found }); report({ results: [...results] }); },
+      onProgress: ({ pick, found, hit }) => { results.push({ title: hit?.title || pick.title, found, cover_url: hit?.cover_url ?? null }); report({ results: [...results] }); },
     });
     // A series they haven't started is offered from its first book.
     const fromTheStart = checked
@@ -221,6 +221,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
     setProgress({
       phase: "thinking", startedAt, results: [], total: 0, library: !!(filters.availableNow && libbyKey),
       lines: thinkingLines({ books, profileName, ageGroup, rejected, config }),
+      covers: waitingCovers(books),
     });
     try {
       const result = await fetchRecommendations({ books, profileName, ageGroup, query: `${q}${limitsText()}`, model, rejected, config });
@@ -375,7 +376,7 @@ export default function Recommend({ books, profileName, ageGroup, model, libbyKe
 
       {loading && progress && (
         <SearchProgress
-          progress={progress} expected={expectedMs()} last={lastMs()} candidates={CANDIDATES}
+          progress={progress} covers={progress.covers} expected={expectedMs()} last={lastMs()}
           catalogue={CATALOGUE_NAMES[config.metadata.source] ?? "the catalogue"}
         />
       )}

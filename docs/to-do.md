@@ -39,7 +39,9 @@ When an item is finished, move it to "Done" below with the date.
 
 ### Done
 - 2026-12-27: search wait and book one. A search shows a shelf that fills as
-  it runs (`src/components/SearchProgress.jsx`, `src/lib/searchProgress.js`):
+  it runs (`src/components/SearchProgress.jsx`, `src/lib/searchProgress.js`;
+  since redrawn with real covers: the reader's own while the model chooses,
+  each confirmed pick's as it is checked):
   lines about what the model was handed while it chooses, paced by how long
   the last search took on this device, then a real count as each candidate is
   checked. A verified pick that is a later volume of a series the reader has
