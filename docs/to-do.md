@@ -38,6 +38,12 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-28: the no-AI shelves check age. The catalogue's own shelving gives
+  each listed book an `audience` (`audienceFromLadders`), and a child's or
+  teen's library is shown only books filed for that age; one the catalogue
+  says nothing about is left out. Also: the MCP server saves settings through
+  `merge_user_settings`, so it can't undo a change made in the app, and
+  production's migration history was made to match the repo.
 - 2026-12-28: the MCP server has the no-AI shelves (`get_shelves`), by the
   Recommend tab's own rules (`src/lib/shelves.js`): next in series, more by
   loved authors, and for audiobooks loved narrators and genres. A listing the

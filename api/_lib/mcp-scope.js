@@ -40,6 +40,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // Exported for test/mcp-scope-columns.test.js only. Not for mutation.
 export const TABLES = new Set(["books", "book_reads", "profiles", "user_settings", "mcp_tokens"]);
 
+// The one function it may call: merges settings into the bound account's row.
+const SETTINGS_RPC = "rpc/merge_user_settings";
+
 // The first narrow exception: Audible links carry the affiliate tag the app
 // appends everywhere else, and it lives in app_settings. That table is already
 // world-readable (appsettings_read ... using (true)), so this grants no
@@ -84,7 +87,7 @@ export function makeScope(env, { accountId, profileId, tokenId, canWrite, kind =
 
   // Every PostgREST request in the MCP path goes through this one function.
   async function rest(table, query, { method = "GET", body, prefer } = {}) {
-    if (!TABLES.has(table)) throw new McpScopeError(`Table not permitted: ${table}`);
+    if (!TABLES.has(table) && table !== SETTINGS_RPC) throw new McpScopeError(`Table not permitted: ${table}`);
     const res = await fetch(`${env.supabaseUrl}/rest/v1/${table}?${query}`, {
       method,
       headers: prefer ? { ...headers, Prefer: prefer } : headers,
@@ -260,14 +263,9 @@ export function makeScope(env, { accountId, profileId, tokenId, canWrite, kind =
   // past the bound library — see the Libby-key note in docs/DESIGN-mcp-server.md.
   async function mergeSettings(patch) {
     assertWritable();
-    const current = await getSettings();
-    const merged = { ...(current?.settings ?? {}), ...patch };
-    const rows = await rest("user_settings", "select=*", {
-      method: "POST",
-      body: [{ account_id: aid, settings: merged }],
-      prefer: "resolution=merge-duplicates,return=representation",
-    });
-    return rows?.[0] ?? null;
+    // Merged in the database (20270103000000): writing back the whole object
+    // could undo a change made in the app between our read and our write.
+    await rest(SETTINGS_RPC, "", { method: "POST", body: { p_account: aid, p_patch: patch } });
   }
 
   async function stampUsage(patch) {

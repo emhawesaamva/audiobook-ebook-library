@@ -84,3 +84,17 @@ See `docs/DESIGN-ai-assisted-imports.md` for the stubbing rationale.
 - `npm run dev` running on `:5173` for the E2E and mobile suites.
 - `.env` with `VITE_SUPABASE_URL`, `SUPABASE_SECRET_KEY` (self-provisioning test
   accounts) and `GEMINI_API_KEY` (for live AI runs).
+
+## Production's schema and migration history
+
+Production's recorded history names the files in `supabase/migrations/` one for
+one (put right on 2026-12-28; before that most were never recorded). Keep it so:
+a migration applied through the Supabase MCP is recorded under the time it ran,
+so afterwards set that row's `version` and `name` in
+`supabase_migrations.schema_migrations` to the file's.
+
+`scripts/schema-fingerprint.sql` checks the schema itself. Run it on production
+and on a database built from the migrations (`supabase db start` in a copy with
+its own `project_id` and ports) and compare the rows. Production also has two
+tables from the old app that no migration makes, `audiobook_library` and
+`audiobook_library_backup_20260612`; leave them out of the comparison.

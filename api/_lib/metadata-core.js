@@ -76,6 +76,19 @@ export function categoriesToGenre(ladders) {
   return { genre, subgenre };
 }
 
+// Who the catalogue shelves a title for, from the top of each category ladder:
+//   "children"  only on children's shelves
+//   "teens"     on a teen shelf, or on children's and general ones
+//   null        general, adult, or not said
+// Strict on purpose: a book also shelved for teens is not a children's book.
+export function audienceFromLadders(ladders, adultProduct = false) {
+  const tops = (ladders ?? []).map((l) => String(l?.ladder?.[0]?.name ?? "").toLowerCase()).filter(Boolean);
+  if (adultProduct || !tops.length) return null;
+  const child = tops.filter((n) => /^children/.test(n)).length;
+  if (child === tops.length) return "children";
+  return child || tops.some((n) => /^teen/.test(n)) ? "teens" : null;
+}
+
 // What the store says a title costs, and which subscriptions include it.
 //
 // The catalogue returns a list price (what a non-member pays; a member's sale
@@ -112,6 +125,7 @@ function normalizeProduct(p) {
     : 0;
   return {
     ...categoriesToGenre(p.category_ladders),
+    audience: audienceFromLadders(p.category_ladders, p.is_adult_product === true),
     public_rating: dist?.num_ratings
       ? {
           average: Math.round(dist.average_rating * 10) / 10,
@@ -190,6 +204,9 @@ export function normalizeVolume(item) {
   const cover = v.imageLinks?.thumbnail ?? v.imageLinks?.smallThumbnail ?? null;
   return {
     ...genreFromCategories(v.categories),
+    // Google files teen books under "Juvenile" too, so that alone never says
+    // "children"; browseEbooks asks Audible for that.
+    audience: v.maturityRating !== "MATURE" && (v.categories ?? []).some((c) => /^(juvenile|young adult)\b/i.test(c)) ? "teens" : null,
     public_rating: Number(v.ratingsCount) >= MIN_RATINGS && v.averageRating
       ? { average: Math.round(Number(v.averageRating) * 10) / 10, count: Number(v.ratingsCount), polarizing: false }
       : null,
@@ -524,11 +541,21 @@ export async function browseGenre(genre, limit = 20) {
 // Ebooks by an author. There is no narrator to browse by.
 export async function browseEbooks(by, name, limit = 20) {
   if (by !== "author") throw new Error(`Ebooks can't be browsed by ${by}`);
-  const data = await googleGet({ q: `inauthor:"${name}"`, maxResults: "40", langRestrict: "en", printType: "books", orderBy: "relevance" });
+  // Audible's listing rides along for who each book is for, which Google
+  // rarely says well. Without it the books still come, on Google's word.
+  const [data, audible] = await Promise.all([
+    googleGet({ q: `inauthor:"${name}"`, maxResults: "40", langRestrict: "en", printType: "books", orderBy: "relevance" }),
+    jget(`${AUDIBLE}?author=${encodeURIComponent(name)}&num_results=50&products_sort_by=BestSellers&response_groups=${RESPONSE_GROUPS}`)
+      .then((d) => (d.products ?? []).filter((p) => p.title && p.category_ladders?.length).map(normalizeProduct)).catch(() => []),
+  ]);
   const results = (data.items ?? [])
     .filter((i) => i.volumeInfo?.title)
     .map(normalizeVolume)
-    .filter((r) => credited(r.author, name));
+    .filter((r) => credited(r.author, name))
+    .map((r) => {
+      const same = audible.find((p) => sameWork(p.title, p.author, r));
+      return same ? { ...r, audience: same.audience } : r;
+    });
   return { source: "google_books", results: onePerWork(results).slice(0, limit) };
 }
 

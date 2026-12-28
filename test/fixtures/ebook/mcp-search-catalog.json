@@ -4,6 +4,7 @@
     {
       "genre": "Fantasy",
       "subgenre": null,
+      "audience": null,
       "public_rating": {
         "average": 4.1,
         "count": 300,

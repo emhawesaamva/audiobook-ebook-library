@@ -413,10 +413,16 @@ test("every step of the recommendation chain points at the next one", async () =
 });
 
 test("set_libby_key normalises the code and tells the client to retry", async () => {
-  stubFetch((url) => (url.includes("user_settings") ? [{ settings: {} }] : []));
+  const calls = stubFetch((url) => (url.includes("user_settings") ? [{ settings: {} }] : []));
   const out = await TOOLS_BY_NAME.get("set_libby_key").handler(scopeFor(), { libby_key: "  LAPL " });
   assert.equal(out.libby_key, "lapl");
   assert.equal(out.scope, "account-wide");
+  // Only the change is sent, merged in the database: writing the whole object
+  // back could undo a setting changed in the app meanwhile.
+  const writes = calls.filter((c) => c.method === "POST");
+  assert.equal(writes.length, 1);
+  assert.match(writes[0].url, /\/rpc\/merge_user_settings/);
+  assert.deepEqual(writes[0].body, { p_account: ACCOUNT, p_patch: { libby_key: "lapl" } });
   assert.match(out.next_step, /check_availability/);
 });
 
@@ -785,7 +791,7 @@ test("get_shelves browses without a model: next in series, then creators and gen
       if (!by) return { products: [], categories: [] };
       asked.push(`${by[1]}:${decodeURIComponent(by[2])}`);
       if (by[1] === down) throw new Error("catalogue down");
-      return { products: [product("Loved Alone", "Robin Miles"), product("Refused", "Robin Miles"), product("Blocked One", "Ray Porter"), product("Fresh", "Robin Miles"), product("Newer", "Robin Miles")] };
+      return { products: [product("Loved Alone", "Robin Miles"), product("Refused", "Robin Miles"), product("Blocked One", "Ray Porter"), product("Fresh", "Robin Miles"), { ...product("Newer", "Robin Miles"), category_ladders: [{ ladder: [{ name: "Children's Audiobooks" }] }] }] };
     });
     return TOOLS_BY_NAME.get("get_shelves").handler(scopeFor(), args);
   };
@@ -807,12 +813,13 @@ test("get_shelves browses without a model: next in series, then creators and gen
   assert.equal(part.shelves.length, 1);
   assert.match(part.next_step, /unavailable/);
 
-  // The catalogue has no age rating: a child's library sends its rule along.
+  // A child's library gets only children's books, and its rule along with them.
   assert.ok(!("audience_rule" in out));
   age_group = "children";
   const child = await run(null);
   assert.match(child.audience_rule, /child/i);
-  assert.match(child.next_step, /not checked for age/);
+  assert.deepEqual(child.shelves.map((s) => s.books.map((b) => b.title)), [["Newer"], ["Newer"]]);
+  assert.match(child.next_step, /audience_rule/);
 });
 
 // ---- several library cards --------------------------------------------------
@@ -893,12 +900,12 @@ test("set_hold records the card, refuses one they don't have, and asks when it i
 test("clearing the library code clears one card, but won't discard several", async () => {
   const clear = async (settings) => {
     let saved = null;
-    stubFetch((url, init) => { if (init?.method === "POST") saved = JSON.parse(init.body)[0].settings; return [{ settings }]; });
+    stubFetch((url, init) => { if (init?.method === "POST") saved = JSON.parse(init.body).p_patch; return [{ settings }]; });
     const failed = await TOOLS_BY_NAME.get("set_libby_key").handler(scopeFor(), { libby_key: null }).then(() => null, (e) => e.message);
     return { saved, failed };
   };
   const one = await clear({ view: "grid", libby_key: "spl", libby_cards: [{ key: "spl" }] });
-  assert.deepEqual(one.saved, { view: "grid", libby_key: null, libby_cards: [], hold_limit: null });
+  assert.deepEqual(one.saved, { libby_key: null, libby_cards: [], hold_limit: null });
   const two = await clear(TWO_CARDS);
   assert.equal(two.saved, null);
   assert.match(two.failed, /Seattle, King County.*Settings/);
