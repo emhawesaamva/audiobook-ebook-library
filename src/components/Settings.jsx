@@ -10,12 +10,12 @@ import ImportConfirm from "./ImportConfirm.jsx";
 import UpdateConfirm from "./UpdateConfirm.jsx";
 import PasteImport from "./PasteImport.jsx";
 import McpTokens from "./McpTokens.jsx";
-import { Upload, Download, RefreshCw } from "lucide-react";
+import { Upload, Download, RefreshCw, X } from "lucide-react";
 import { searchBooks, resultToBook } from "../lib/metadata.js";
 import { updateBook } from "../lib/db.js";
 import { runImport, diffImport, formatToSource } from "../lib/importBooks.js";
 import { useKind } from "../kinds/KindContext.jsx";
-import { fieldList } from "../kinds/fields.js";
+import { fieldList, fieldWithRole } from "../kinds/fields.js";
 import { flattenBooks } from "../lib/bookUtils.js";
 import { MAX_CARDS, prefsForCards } from "../lib/libbyCards.js";
 
@@ -31,6 +31,7 @@ export default function Settings({
   subs = {}, onSubsChange,
   alerts = false, onAlertsChange,
   autoRecommend = true, onAutoRecommendChange,
+  blockedNarrators = [], onUnblockNarrator,
   onSelectProfile, onRenameProfile, onAgeGroupChange, onDeleteProfile, onImportBooks, onUpdateBooks,
   onCardsChange, onRefreshDone, onClose, onSignOut, onToast,
 }) {
@@ -256,6 +257,26 @@ export default function Settings({
           ))}
         </div>
       </div>
+
+      {/* Shown only once there is one: they are added from a pick on the
+          Recommend tab. */}
+      {fieldWithRole(config, "secondaryCreator") && blockedNarrators.length > 0 && (
+        <div className="mt-4" data-blocked-narrators>
+          <div className={labelCls}>Narrators never suggested</div>
+          <ul className="flex flex-wrap gap-2">
+            {blockedNarrators.map((n) => (
+              <li key={n}>
+                <button onClick={() => onUnblockNarrator?.(n)} aria-label={`Allow ${n} again`} className={`${btnSecondary} !py-1 text-xs`}>
+                  {n} <X className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            Remove a name to let their books be suggested again. Books already in your library are not affected.
+          </p>
+        </div>
+      )}
 
       {/* ---- Libby ---- */}
       <div className={section}>

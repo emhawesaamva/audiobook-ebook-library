@@ -211,11 +211,11 @@ export const takesEffort = (model) => /^claude-(fable|mythos|opus|sonnet|haiku)-
 // The taste profile exactly as the model receives it. The Recommend tab shows
 // this to the reader, so what is said about them is never hidden.
 // rejected: recommendations this reader turned down (title or { title, reason }).
-export function tasteBlockFor({ books, profileName, ageGroup, rejected = [], config = kindConfig(DEFAULT_KIND) }) {
+export function tasteBlockFor({ books, profileName, ageGroup, rejected = [], blockedNarrators = [], config = kindConfig(DEFAULT_KIND) }) {
   const profile = buildTasteProfile(
     { name: profileName, age_group: ageGroup || "adult" },
     flatRows(books),
-    { config, rejected, maxTitles: OWNED_TITLES_CAP },
+    { config, rejected, blockedNarrators, maxTitles: OWNED_TITLES_CAP },
   );
   return renderTasteBlock(profile, config, { instructions: false });
 }
@@ -226,12 +226,12 @@ export function tasteBlockFor({ books, profileName, ageGroup, rejected = [], con
 // onHeadline(text) once for the headline. Every candidate is passed to onPick
 // exactly once, streamed or not, before the promise resolves.
 export async function fetchRecommendations({
-  books, profileName, ageGroup, query, model, rejected = [],
+  books, profileName, ageGroup, query, model, rejected = [], blockedNarrators = [],
   candidates = CANDIDATES, maxTokens = SEARCH_MAX_TOKENS, config = kindConfig(DEFAULT_KIND),
   effort, onPick, onHeadline,
 }) {
   const sys = config.prompts.recommenderSystem({
-    tasteBlock: tasteBlockFor({ books, profileName, ageGroup, rejected, config }),
+    tasteBlock: tasteBlockFor({ books, profileName, ageGroup, rejected, blockedNarrators, config }),
     candidates,
   });
 

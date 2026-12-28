@@ -117,6 +117,12 @@ check("app_settings not writable by non-admin", settingsWrite.status === 403 || 
 // 9. rejected_recommendations + snapshots + goals + book_reads round-trip
 const rej = await a.rest("rejected_recommendations", { method: "POST", body: { profile_id: profileId, title: "Bad Book" } });
 check("rejected insert", rej.status === 201);
+const nar = await a.rest("blocked_narrators", { method: "POST", body: { profile_id: profileId, name: "Some Narrator" } });
+check("blocked narrator insert", nar.status === 201);
+check("blocked narrator: same name in another case is a duplicate",
+  (await a.rest("blocked_narrators", { method: "POST", body: { profile_id: profileId, name: "some narrator" } })).status === 409);
+check("blocked narrator: B can't read A's", (await b.rest(`blocked_narrators?profile_id=eq.${profileId}`)).data?.length === 0);
+check("blocked narrator: B can't add to A's", (await b.rest("blocked_narrators", { method: "POST", body: { profile_id: profileId, name: "X" } })).status === 403);
 const goal = await a.rest("reading_goals", { method: "POST", body: { profile_id: profileId, year: 2026, goal_type: "books", target: 12 } });
 check("goal insert", goal.status === 201);
 const read = await a.rest("book_reads", { method: "POST", body: { book_id: bookId, date_finished: "2026-01-15" } });

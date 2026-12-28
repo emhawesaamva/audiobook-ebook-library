@@ -83,6 +83,13 @@ When an item is finished, move it to "Done" below with the date.
   `20270101000000_library_cards.sql` was applied to production on 2026-12-28,
   before the code. Changing the cards makes cached availability stale
   (`libby_cards_changed_at`). The MCP server still reads the first card only.
+- 2026-12-28: "never this narrator again" (Em's choice for the narrator limit).
+  After "Not for me" and "Don't like the narrator", the reader can block the
+  narrator for that library (`blocked_narrators`, `src/lib/narrators.js`).
+  Searches, auto suggestions, saved searches and the shelves leave out any book
+  crediting them; another edition by someone else can still be picked. Names
+  are removed in Settings. Not covered: the MCP server, whose scope doesn't
+  reach this table or the turned-down list.
 - 2026-12-28: search speed. The owned-title check no longer re-derives every
   title's key on each call (63 ms to 1 ms a render at 320 books), the shelves
   are memoised, candidates are looked up in parallel, and a search asks the
@@ -98,8 +105,7 @@ When an item is finished, move it to "Done" below with the date.
 - 2026-12-27: shelf "Well loved in <genre>" for the reader's two most enjoyed
   genres (`/api/metadata?by=genre&name=`, `browseGenre` in
   `api/_lib/metadata-core.js`): Audible best sellers in the matching category
-  with at least 1,000 ratings averaging 4.4 or more. Audiobooks only. Still not
-  built from Phase 2: a narrator limit.
+  with at least 1,000 ratings averaging 4.4 or more. Audiobooks only.
 - 2026-12-27: hold-aware queue, first part (plan "Phase 3"). The Holds tab
   works out, with no model (`src/lib/holdQueue.js`): hold slots used and left
   against a limit the reader types (`hold_limit` in user settings), which

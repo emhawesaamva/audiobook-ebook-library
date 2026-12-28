@@ -2,6 +2,7 @@
 // Pure: what to ask the catalogue for, and what to keep of its answer.
 import { flattenBooks } from "./bookUtils.js";
 import { fieldWithRole } from "../kinds/fields.js";
+import { makeNarratorBlock } from "./narrators.js";
 
 // How many authors and narrators get a shelf, and how many books each shows.
 export const SHELF_CREATORS = 3;
@@ -32,15 +33,16 @@ export function nextInSeries(books) {
 // Whose shelves to show: the authors, and for a kind that has them the
 // narrators, behind the most books the reader loved or rated 4★ and up.
 // An author needs one such book; a narrator two, since one good book says
-// more about the book than about who read it.
-export function shelfCreators(books, config) {
+// more about the book than about who read it. A blocked narrator gets none.
+export function shelfCreators(books, config, blockedNarrators = []) {
+  const blocked = makeNarratorBlock(blockedNarrators);
   const enjoyed = flattenBooks(books).filter((b) => b.loved || Number(b.rating) >= 4);
   const authors = tally(enjoyed.flatMap((b) => people(b.author).slice(0, 1)))
     .slice(0, SHELF_CREATORS).map(([name]) => name);
   const secondary = fieldWithRole(config, "secondaryCreator");
   const narrators = secondary
     ? tally(enjoyed.flatMap((b) => people(b[secondary.key])))
-      .filter(([, n]) => n >= 2).slice(0, SHELF_CREATORS).map(([name]) => name)
+      .filter(([name, n]) => n >= 2 && !blocked(name)).slice(0, SHELF_CREATORS).map(([name]) => name)
     : [];
   return { authors, narrators };
 }

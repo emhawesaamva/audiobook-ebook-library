@@ -17,6 +17,7 @@ import Discover from "./Discover.jsx";
 import SearchProgress from "./SearchProgress.jsx";
 import { BestWayLine } from "./BestWay.jsx";
 import { bestWay } from "../lib/bestWay.js";
+import { creditNames, makeNarratorBlock } from "../lib/narrators.js";
 import { thinkingLines, waitingCovers, expectedMs, lastMs, rememberMs, CATALOGUE_NAMES } from "../lib/searchProgress.js";
 import { suggestedHoldWeeks } from "../lib/libbyStatus.js";
 import { BookOpen, Plus, Check, ThumbsDown } from "lucide-react";
@@ -94,14 +95,19 @@ const MORE_PICKS = 5;
 // Reasons offered after "Not for me". The narrator one only where the kind
 // has narrators. Free text is not offered: the reasons go into a prompt, and
 // a fixed list keeps them short and comparable.
-const REJECT_REASONS = ["Not my kind of book", "Too long", "Don't like the narrator", "Heard bad things about it"];
+const NARRATOR_REASON = "Don't like the narrator";
+const REJECT_REASONS = ["Not my kind of book", "Too long", NARRATOR_REASON, "Heard bad things about it"];
+// A full-cast credit can run to dozens of names; offer the first few.
+const BLOCK_CHOICES = 6;
 
 // rejected: [{ title, reason }], the recommendations this library turned down.
+// blockedNarrators: names never to suggest; onBlockNarrator(name) adds one and
+// resolves to whether it was saved.
 // onLogPicks / onPickOutcome record what was shown and what became of it;
 // both are best-effort and never hold up the screen.
 // searches: this library's saved searches, newest first; onSaveSearch /
 // onDeleteSearch keep them. Best-effort, like the event log.
-export default function Recommend({ books, profileName, ageGroup, model, effort, libbyKey, cards = [], subs = {}, affiliateTag, rejected = [], searches = [], onSaveSearch, onDeleteSearch, onLibbyKeyChange, onAdd, onReject, onRejectReason, onLogPicks, onPickOutcome, onLibbyHold, onRate, onToast }) {
+export default function Recommend({ books, profileName, ageGroup, model, effort, libbyKey, cards = [], subs = {}, affiliateTag, rejected = [], blockedNarrators = [], onBlockNarrator, searches = [], onSaveSearch, onDeleteSearch, onLibbyKeyChange, onAdd, onReject, onRejectReason, onLogPicks, onPickOutcome, onLibbyHold, onRate, onToast }) {
   const brand = useBrand();
   const { t, config } = useKind();
   const [q, setQ] = useState("");
@@ -131,6 +137,9 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
   const lengthSteps = config.kind === "ebook" ? [200, 300, 400, 600] : [300, 600, 900, 1200];
   const lengthLabel = (n) => (config.kind === "ebook" ? `${n} pages` : `${n / 60} hours`);
   const rejectedTitles = rejected.map((r) => r.title);
+  // The current list, for a search already running when a name is added.
+  const blockedNow = useRef(blockedNarrators);
+  blockedNow.current = blockedNarrators;
   // Pick title -> its recommendation_events id, once logged.
   const events = useRef(new Map());
 
@@ -190,12 +199,12 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
   // anything owned or turned down. Returns { checked, picks }.
   // report: called with what to merge into the search-progress state.
   const screen = async (candidates, alsoSkip = [], report = () => {}) => {
-    const excluded = makeExcluder({ owned, rejected: [...rejectedTitles, ...dismissed, ...alsoSkip] });
+    const excluded = makeExcluder({ owned, rejected: [...rejectedTitles, ...dismissed, ...alsoSkip], blockedNarrators });
     const fresh = candidates.filter((r) => !excluded(r));
     const results = [];
     report({ phase: "checking", total: fresh.length, results });
     const { checked, picks } = await verifyPicks(fresh, {
-      search: searchBooks, kind: config.kind, source: config.metadata.source,
+      search: searchBooks, kind: config.kind, source: config.metadata.source, blockedNarrators,
       onProgress: ({ pick, found, hit }) => { results.push({ title: hit?.title || pick.title, found, cover_url: hit?.cover_url ?? null }); report({ results: [...results] }); },
     });
     // A series they haven't started is offered from its first book.
@@ -270,7 +279,7 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
         else answered = true;
         const pick = checked ? picks[0] : null;
         const key = pick && (pick.catalog.asin || pick.catalog.google_id || pick.catalog.title);
-        const fresh = !!pick && !keys.has(key);
+        const fresh = !!pick && !keys.has(key) && !makeNarratorBlock(blockedNow.current)(pick.catalog.narrator);
         if (fresh) {
           keys.add(key);
           found.push(pick);
@@ -289,7 +298,7 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
     };
     try {
       const result = await fetchRecommendations({
-        books, profileName, ageGroup, query: `${q}${limitsText()}`, model, effort, rejected, config,
+        books, profileName, ageGroup, query: `${q}${limitsText()}`, model, effort, rejected, blockedNarrators, config,
         onPick, onHeadline: (h) => { headline = h; },
       });
       await queue;
@@ -330,7 +339,7 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
     const seen = res.shown.map((r) => r.title);
     try {
       const result = await fetchRecommendations({
-        books, profileName, ageGroup, model, effort, rejected, config,
+        books, profileName, ageGroup, model, effort, rejected, blockedNarrators, config,
         query: `${lastQ}${limitsText()}\n\nGive me MORE recommendations for the same request. Do not repeat any of these already-suggested titles: ${seen.join(", ")}.`,
       });
       const { picks } = await screen(result.recommendations, seen);
@@ -347,7 +356,7 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
   // A saved search, back on screen: its picks minus anything since added or
   // turned down. Nothing is asked of the model or the catalogue.
   const reopen = (s) => {
-    const excluded = makeExcluder({ owned, rejected: [...rejectedTitles, ...dismissed] });
+    const excluded = makeExcluder({ owned, rejected: [...rejectedTitles, ...dismissed], blockedNarrators });
     const picks = (s.picks ?? []).filter((r) => !excluded(r));
     setQ(s.query);
     setLastQ(s.query);
@@ -410,11 +419,26 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
     setRes((p) => ({ ...p, shown: p.shown.filter((x) => x !== r) }));
     onReject?.(title);
     outcome(r, "rejected");
-    setLastRejected({ title, hasNarrator: !!(secondary && r.catalog?.[secondary.key]) });
+    setLastRejected({ title, narrators: secondary ? creditNames(r.catalog?.[secondary.key]) : [] });
   };
   const giveReason = (reason) => {
     onRejectReason?.(lastRejected.title, reason);
-    setLastRejected(null);
+    // One bad voice can be one book or every book: ask which.
+    const isBlocked = makeNarratorBlock(blockedNarrators);
+    const names = lastRejected.narrators.filter((n) => !isBlocked(n)).slice(0, BLOCK_CHOICES);
+    setLastRejected(reason === NARRATOR_REASON && onBlockNarrator && names.length ? { ...lastRejected, choosing: names } : null);
+  };
+  // Never this narrator again: saved, and their other picks leave the screen.
+  // A pick already added stays, since it is on the shelf now.
+  const block = async (name) => {
+    if (!(await onBlockNarrator(name))) return;
+    const isBlocked = makeNarratorBlock([name]);
+    const keep = (r) => added[r.title] || !isBlocked(r.catalog?.narrator);
+    setRes((p) => (p?.shown ? { ...p, shown: p.shown.filter(keep), reserve: p.reserve.filter(keep) } : p));
+    setLastRejected((l) => {
+      const choosing = (l?.choosing ?? []).filter((n) => n !== name);
+      return choosing.length ? { ...l, choosing } : null;
+    });
   };
 
   return (
@@ -480,12 +504,21 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
           )}
         </div>
       )}
-      {lastRejected && (
+      {lastRejected?.choosing && (
+        <div data-block-narrator className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-300/90 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-800 dark:bg-zinc-900/60">
+          <span className="text-zinc-600 dark:text-zinc-300">Never suggest books read by</span>
+          {lastRejected.choosing.map((name) => (
+            <button key={name} onClick={() => block(name)} className={`${btnSecondary} !py-1 text-xs`}>{name}</button>
+          ))}
+          <button onClick={() => setLastRejected(null)} className="cursor-pointer px-1 text-xs text-zinc-500 hover:underline dark:text-zinc-400">No, just this book</button>
+        </div>
+      )}
+      {lastRejected && !lastRejected.choosing && (
         <div data-reject-reason className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-300/90 bg-zinc-50 px-3 py-2.5 text-sm dark:border-zinc-800 dark:bg-zinc-900/60">
           <span className="text-zinc-600 dark:text-zinc-300">
             Won't suggest <span className="font-medium">{lastRejected.title}</span> again. Why not?
           </span>
-          {REJECT_REASONS.filter((why) => lastRejected.hasNarrator || !/narrator/.test(why)).map((why) => (
+          {REJECT_REASONS.filter((why) => lastRejected.narrators.length || why !== NARRATOR_REASON).map((why) => (
             <button key={why} onClick={() => giveReason(why)} className={`${btnSecondary} !py-1 text-xs`}>{why}</button>
           ))}
           <button onClick={() => setLastRejected(null)} className="cursor-pointer px-1 text-xs text-zinc-500 hover:underline dark:text-zinc-400">Skip</button>
@@ -661,7 +694,7 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
         </div>
       )}
 
-      <Discover books={books} rejected={rejected} onAdd={onAdd} onReject={onReject} />
+      <Discover books={books} rejected={rejected} blockedNarrators={blockedNarrators} onAdd={onAdd} onReject={onReject} />
 
       {/* Exactly what the model is told about this reader, word for word. */}
       <div className="rounded-xl border border-zinc-300/90 bg-white dark:border-zinc-800 dark:bg-zinc-900">
@@ -679,7 +712,7 @@ export default function Recommend({ books, profileName, ageGroup, model, effort,
               ratings, statuses, tags and the picks you turned down. Your notes are never included.
             </p>
             <pre data-taste-profile className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-zinc-50 p-3 text-xs text-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
-              {tasteBlockFor({ books, profileName, ageGroup, rejected, config })}
+              {tasteBlockFor({ books, profileName, ageGroup, rejected, blockedNarrators, config })}
             </pre>
           </div>
         )}

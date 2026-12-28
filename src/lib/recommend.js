@@ -11,6 +11,7 @@
 // Pure apart from the `search` it is given (src/lib/metadata.js searchBooks in
 // the app, a stub in tests).
 import { sameTitle, titleKey } from "./bookUtils.js";
+import { makeNarratorBlock } from "./narrators.js";
 
 const norm = (s) => (s ?? "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
 const firstAuthor = (s) => norm(String(s ?? "").split(/,|&|\band\b/i)[0]);
@@ -62,14 +63,18 @@ async function mapLimit(items, limit, fn) {
 //
 // onProgress({ done, total, pick, found, hit }) is called as each lookup comes back,
 // in the order they finish, so a waiting screen can count them.
-export async function verifyPicks(picks, { search, kind, source, concurrency = 4, onProgress }) {
+//
+// blockedNarrators: listings read by one of them are passed over, so another
+// edition of the same book can still match.
+export async function verifyPicks(picks, { search, kind, source, concurrency = 4, onProgress, blockedNarrators = [] }) {
+  const blocked = makeNarratorBlock(blockedNarrators);
   let done = 0;
   const looked = await mapLimit(picks, concurrency, async (pick) => {
     let out;
     try {
       const reply = await search(`${pick.title} ${pick.author ?? ""}`.trim(), 5, kind);
       const answered = reply?.source === source;
-      out = { pick, answered, hit: answered ? matchPick(pick, reply.results) : null };
+      out = { pick, answered, hit: answered ? matchPick(pick, (reply.results ?? []).filter((r) => !blocked(r?.narrator))) : null };
     } catch {
       out = { pick, answered: false, hit: null };
     }
@@ -165,13 +170,15 @@ export function pickForSaving(pick, config) {
 // and, once verified, on the catalogue's title and id too: "The Martian
 // (Unabridged)" and a different ASIN can both be the book the reader owns.
 // owned: [{ title, asin }] (every row, volumes included); rejected: [title].
+// blockedNarrators: [name]; a pick whose catalogue record credits one is out.
 //
 // The owned titles are reduced to their keys once, here, not on every check:
 // the Recommend tab asks this of every pick and every shelf listing on each
 // render, and comparing title by title cost 60ms a render at 300 books.
 // The rule is sameTitle's: equal keys, or one a prefix of the other when the
 // shorter is at least 8 characters.
-export function makeExcluder({ owned = [], rejected = [] }) {
+export function makeExcluder({ owned = [], rejected = [], blockedNarrators = [] }) {
+  const blocked = makeNarratorBlock(blockedNarrators);
   const ids = new Set(owned.map((b) => b.asin).filter(Boolean));
   const exact = new Set([...owned.map((b) => b.title), ...rejected].map(titleKey).filter(Boolean));
   const keys = [...exact];
@@ -185,5 +192,6 @@ export function makeExcluder({ owned = [], rejected = [] }) {
     }
     return answers.get(k);
   };
-  return (pick) => taken(pick.title) || taken(pick.catalog?.title) || (!!pick.catalog?.asin && ids.has(pick.catalog.asin));
+  return (pick) => taken(pick.title) || taken(pick.catalog?.title) || (!!pick.catalog?.asin && ids.has(pick.catalog.asin))
+    || blocked(pick.catalog?.narrator);
 }
