@@ -38,6 +38,13 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-28: emails about new books by authors a reader rates well, and in
+  series they have started (`api/_lib/new-books.js`, `newReleases` in
+  `metadata-core.js`). Its own switch in Settings (`settings.new_books`), no
+  library card needed, same daily run and email as the library alerts.
+  `new_book_alerts` (migration `20270106000000`) keeps each to one mention.
+  "New" is strict, as a listing by date is mostly podcasts and re-recordings;
+  a genuine book can be missed, chiefly by someone in a large anthology.
 - 2026-12-28: the no-AI shelves check age. The catalogue's own shelving gives
   each listed book an `audience` (`audienceFromLadders`), and a child's or
   teen's library is shown only books filed for that age; one the catalogue

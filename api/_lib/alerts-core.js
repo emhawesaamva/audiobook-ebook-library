@@ -6,9 +6,13 @@
 // .alerts), asks the account's library cards about each book it is waiting
 // for, and sends one email per account and site listing what changed.
 //
+// The same run, and the same email, tells of new books by authors and in
+// series the reader likes (settings.new_books; new-books.js). That one needs
+// no library card.
+//
 // Rules it keeps:
-//   - Opt-in. An account with alerts off, or with no library card, is skipped
-//     before anything is asked about it.
+//   - Opt-in. An account with both off is skipped before anything is asked
+//     about it, and so is the library part without a library card.
 //   - Once per change. book_alerts holds one row per book and kind that has
 //     been emailed. The row goes when the book stops being available, so the
 //     next time it comes free is a new alert.
@@ -29,10 +33,12 @@ import { toLibbyState, LIBBY_TRACKED_STATUSES } from "../../src/lib/libbyStatus.
 import { hasHold, libbySearchUrl } from "../../src/lib/bookUtils.js";
 import { holdDaysLeft } from "../../src/lib/holdQueue.js";
 import { kindConfig } from "../../src/kinds/index.js";
+import { followed, pickNew, bookKey } from "./new-books.js";
 
 export const MAX_EMAILS = 50;
 export const MAX_BOOKS = 60;
 export const MAX_LISTED = 15;
+export const MAX_LOOKUPS = 400; // authors asked about in one run
 const CONCURRENCY = 3;
 
 // The two sites. Replies go to an address that can receive: audiolib.io has
@@ -104,31 +110,37 @@ const span = (days) => {
   return `${n} ${unit}${n === 1 ? "" : "s"}`;
 };
 
-// items: [{ book, kind, card }] (a wait_drop also has days and left), all of one site. several: the account has
+// items: [{ book, kind, card }] (a wait_drop also has days and left; a
+// new_book has no card, and its book comes from the catalogue), all of one site. several: the account has
 // more than one card, so each line names its library.
 export function composeEmail({ site, kind, items, several, offUrl }) {
   const segment = kindConfig(kind).libby.searchSegment;
   const ready = items.filter((i) => i.kind === "hold_ready");
   const free = items.filter((i) => i.kind === "available");
   const sooner = items.filter((i) => i.kind === "wait_drop");
+  const fresh = items.filter((i) => i.kind === "new_book");
   const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   // One kind of news is named; several are counted.
   const parts = [
     ready.length && `${count(ready.length, "hold", "holds")} may be ready`,
     sooner.length && `${count(sooner.length, "hold", "holds")} may come sooner`,
     free.length && `${count(free.length, "book", "books")} you want can be borrowed`,
+    fresh.length && `${count(fresh.length, "new book", "new books")} from authors you like`,
   ].filter(Boolean);
   const holdNews = (list, what) => (list.length === 1 ? `Your hold on ${list[0].book.title} may ${what}` : `${list.length} of your holds may ${what}`);
   const subject = parts.length > 1 ? `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}`
     : ready.length ? holdNews(ready, "be ready")
       : sooner.length ? holdNews(sooner, "come sooner")
+      : fresh.length ? (fresh.length === 1 ? `New from ${fresh[0].by}: ${fresh[0].book.title}` : `${fresh.length} new books from authors you like`)
         : (free.length === 1 ? `${free[0].book.title} is available to borrow` : `${free.length} books you want are available to borrow`);
 
   const line = (i) => ({
     title: i.book.title, author: i.book.author ?? "",
-    where: (several ? ` at ${cardLabel(i.card)}` : "")
+    where: i.kind === "new_book" ? (i.book.series?.title ? ` (${i.book.series.title}${i.book.series.position ? ` #${i.book.series.position}` : ""})` : "") : (several ? ` at ${cardLabel(i.card)}` : "")
       + (i.kind === "wait_drop" ? `: about ${span(i.days)} for a new hold today; yours had about ${span(i.left)} left` : ""),
-    url: libbySearchUrl(i.book, i.card?.key, segment),
+    url: i.kind !== "new_book" ? libbySearchUrl(i.book, i.card?.key, segment)
+      : i.book.asin && kind === "audiobook" ? `https://www.audible.com/pd/${encodeURIComponent(i.book.asin)}`
+        : kindConfig(kind).links.store(i.book),
   });
   const section = (heading, list) => {
     if (!list.length) return { text: "", html: "" };
@@ -145,11 +157,12 @@ export function composeEmail({ site, kind, items, several, offUrl }) {
   const a = section("Holds that may be ready (copies are on the shelf)", ready);
   const s = section("Holds that may come sooner (the library's wait has dropped)", sooner);
   const b = section("Available to borrow now", free);
-  const why = `You are getting this because alerts are on in ${site.name}'s Settings. Libraries are checked once a day, so a copy may be gone by the time you look.`;
+  const n = section("New from authors and series you like", fresh);
+  const why = `You are getting this because alerts are on in ${site.name}'s Settings.${items.length > fresh.length ? " Libraries are checked once a day, so a copy may be gone by the time you look." : ""}`;
   return {
     subject,
-    text: [a.text, s.text, b.text, `Open ${site.name}: ${site.url}`, "", why, `Turn alerts off: ${offUrl}`].filter((x) => x !== "").join("\n"),
-    html: `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:14px;line-height:1.5;color:#18181b;max-width:560px">${a.html}${s.html}${b.html}`
+    text: [a.text, s.text, b.text, n.text, `Open ${site.name}: ${site.url}`, "", why, `Turn alerts off: ${offUrl}`].filter((x) => x !== "").join("\n"),
+    html: `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:14px;line-height:1.5;color:#18181b;max-width:560px">${a.html}${s.html}${b.html}${n.html}`
       + `<p style="margin:20px 0 0"><a href="${esc(site.url)}">Open ${esc(site.name)}</a></p>`
       + `<p style="margin:20px 0 0;font-size:12px;color:#71717a">${esc(why)} <a href="${esc(offUrl)}">Turn alerts off</a>.</p></div>`,
   };
@@ -165,31 +178,35 @@ async function mapLimit(items, limit, fn) {
 // deps:
 //   db.optedIn()                     -> [{ account_id, settings }]
 //   db.email(accountId)              -> address or null
-//   db.profiles(accountId)           -> [{ id, kind }]
+//   db.profiles(accountId)           -> [{ id, kind, age_group }]
 //   db.books(profileIds, limit)      -> book rows still being waited for
 //   db.sent(bookIds)                 -> [{ book_id, kind, sent_at }]
 //   db.patchBook(id, patch), db.forget(bookId, kinds)
 //   db.claim(rows)                   -> the rows newly recorded, of those given
 //   db.release(rows)                 takes those records back
+//   db.library(profileId)            -> { rows, rejected, blockedNarrators }
+//   db.claimNew(rows), db.releaseNew(rows)   the same for new books,
+//                                    rows being { profile_id, book_key }
+//   newReleases(author, kind)        -> that author's books of the last days
 //   availability(cardKey, title, author, kind) -> the library's answer
 //   send({ from, to, subject, html, text, replyTo, offUrl }) -> resolves when accepted
 //   secret: keys the unsubscribe link; siteUrl(kind) for it.
-// Returns counts only: { accounts, checked, emails, alerts, failed }.
-export async function runAlerts({ db, availability, send, secret, now = () => new Date() }) {
-  const out = { accounts: 0, checked: 0, emails: 0, alerts: 0, failed: 0 };
+// Returns counts only: { accounts, checked, emails, alerts, new_books, failed }.
+export async function runAlerts({ db, availability, newReleases, send, secret, now = () => new Date() }) {
+  const out = { accounts: 0, checked: 0, emails: 0, alerts: 0, new_books: 0, failed: 0 };
+  const asked = new Map(); // releases by author, shared between accounts
   for (const row of await db.optedIn()) {
     if (out.emails >= MAX_EMAILS) break;
-    if (row.settings?.alerts !== true) continue;
-    const cards = cardsFromPrefs(row.settings);
-    if (!cards.length) continue;
+    const cards = row.settings?.alerts === true ? cardsFromPrefs(row.settings) : [];
+    const wantsNew = row.settings?.new_books === true;
+    if (!cards.length && !wantsNew) continue;
     out.accounts++;
     try {
       const profiles = await db.profiles(row.account_id);
       if (!profiles.length) continue;
       const kindOf = new Map(profiles.map((p) => [p.id, p.kind ?? "audiobook"]));
-      const books = await db.books(profiles.map((p) => p.id), MAX_BOOKS);
-      if (!books.length) continue;
-      const already = new Map((await db.sent(books.map((b) => b.id))).map((r) => [`${r.book_id}:${r.kind}`, r.sent_at ?? ""]));
+      const books = cards.length ? await db.books(profiles.map((p) => p.id), MAX_BOOKS) : [];
+      const already = new Map(!books.length ? [] : (await db.sent(books.map((b) => b.id))).map((r) => [`${r.book_id}:${r.kind}`, r.sent_at ?? ""]));
 
       const fresh = []; // { book, kind, card, site }
       await mapLimit(books, CONCURRENCY, async (book) => {
@@ -213,6 +230,12 @@ export async function runAlerts({ db, availability, send, secret, now = () => ne
         if (gone.length) await db.forget(book.id, gone).catch(() => {});
         if (alert && (!had.includes(alert.kind) || gone.includes(alert.kind))) fresh.push({ book, ...alert, site: kind });
       });
+      if (wantsNew) {
+        for (const p of profiles) {
+          // Trouble here must not hold back the library's news.
+          await findNew(p, { db, newReleases, asked }).then((found) => fresh.push(...found), () => { out.failed++; });
+        }
+      }
       if (!fresh.length) continue;
 
       const to = await db.email(row.account_id);
@@ -220,15 +243,19 @@ export async function runAlerts({ db, availability, send, secret, now = () => ne
       for (const kind of Object.keys(SITES)) {
         const found = fresh.filter((f) => f.site === kind);
         if (!found.length || out.emails >= MAX_EMAILS) continue;
-        let claimed;
-        try {
-          claimed = await db.claim(found.map((i) => ({ book_id: i.book.id, kind: i.kind })));
-        } catch {
-          out.failed++; // not recorded, so not sent: tomorrow's run tries again
-          continue;
-        }
-        const mine = new Set(claimed.map((r) => `${r.book_id}:${r.kind}`));
-        const items = found.filter((i) => mine.has(`${i.book.id}:${i.kind}`));
+        const lib = found.filter((i) => i.kind !== "new_book");
+        const news = found.filter((i) => i.kind === "new_book");
+        // Not recorded, so not sent: tomorrow's run tries again.
+        const record = (list, claim) => (list.length ? claim(list).catch(() => { out.failed++; return []; }) : []);
+        const claimed = await record(lib, (l) => db.claim(l.map((i) => ({ book_id: i.book.id, kind: i.kind }))));
+        const claimedNew = await record(news, (l) => db.claimNew(l.map((i) => ({ profile_id: i.profile_id, book_key: i.key }))));
+        const mine = new Set([...claimed.map((r) => `${r.book_id}:${r.kind}`), ...claimedNew.map((r) => `${r.profile_id}:${r.book_key}`)]);
+        // Two libraries of one account may follow the same author: one line.
+        const listed = new Set();
+        const items = [
+          ...lib.filter((i) => mine.has(`${i.book.id}:${i.kind}`)),
+          ...news.filter((i) => mine.has(`${i.profile_id}:${i.key}`) && !listed.has(i.key) && listed.add(i.key)),
+        ];
         if (!items.length) continue; // another run has them
         const site = SITES[kind];
         const offUrl = `${site.url}/api/alerts?off=${offToken(row.account_id, secret)}`;
@@ -236,13 +263,16 @@ export async function runAlerts({ db, availability, send, secret, now = () => ne
         try {
           await send({ from: site.from, to, replyTo: REPLY_TO, offUrl, ...mail });
           out.emails++;
-          out.alerts += items.length;
+          out.new_books += items.filter((i) => i.kind === "new_book").length;
+          out.alerts += items.filter((i) => i.kind !== "new_book").length;
         } catch {
           out.failed++;
           // Not sent: take the record back so tomorrow's run tries again. Worth
           // a second go, as a record left behind would silence these books
           // until they next come free.
-          await db.release(claimed).catch(() => db.release(claimed)).catch(() => {});
+          const undo = (rows, release) => rows.length && release(rows).catch(() => release(rows)).catch(() => {});
+          await undo(claimed, db.release);
+          await undo(claimedNew, db.releaseNew);
         }
       }
     } catch {
@@ -250,6 +280,27 @@ export async function runAlerts({ db, availability, send, secret, now = () => ne
     }
   }
   return out;
+}
+
+// One library's new books: [{ book, kind: "new_book", by, key, profile_id, site }].
+// An author the catalogue doesn't answer for is skipped; the days a release
+// counts as new for leave time to be told of it tomorrow.
+async function findNew(profile, { db, newReleases, asked }) {
+  const site = profile.kind ?? "audiobook";
+  const { rows, rejected, blockedNarrators } = await db.library(profile.id);
+  const found = [];
+  await mapLimit(followed(rows), CONCURRENCY, async (author) => {
+    const k = `${site}:${author.name.toLowerCase()}`;
+    if (!asked.has(k)) {
+      if (asked.size >= MAX_LOOKUPS) return;
+      asked.set(k, newReleases(author.name, site).catch(() => []));
+    }
+    for (const book of pickNew(await asked.get(k), author, { rows, rejected, blockedNarrators, ageGroup: profile.age_group })) {
+      found.push({ book, kind: "new_book", by: author.name, key: bookKey(book), profile_id: profile.id, site });
+    }
+  });
+  // A book by two authors they follow is one book.
+  return found.filter((f, i) => found.findIndex((g) => g.key === f.key) === i);
 }
 
 // ---- the real outside world ----------------------------------------------------
@@ -260,11 +311,18 @@ export function supabaseDb(supabaseUrl, secret, fetchImpl = fetch) {
     if (!r.ok) throw new Error(`Database request failed (${r.status})`);
     return r.status === 204 ? null : r.json().catch(() => null);
   };
+  const claimIn = async (table, key, rows) => {
+    const added = await rest(`${table}?on_conflict=${key}&select=${key}`, {
+      method: "POST", body: JSON.stringify(rows), headers: { Prefer: "return=representation,resolution=ignore-duplicates" },
+    });
+    if (!Array.isArray(added)) throw new Error("Database reply was not readable");
+    return added;
+  };
   const list = (ids) => `(${ids.map((id) => `"${id}"`).join(",")})`;
   return {
-    optedIn: () => rest("user_settings?select=account_id,settings&settings->>alerts=eq.true&limit=1000"),
+    optedIn: () => rest("user_settings?select=account_id,settings&or=(settings->>alerts.eq.true,settings->>new_books.eq.true)&limit=1000"),
     email: async (id) => (await rest(`accounts?select=email&id=eq.${id}`))?.[0]?.email ?? null,
-    profiles: (id) => rest(`profiles?select=id,kind&account_id=eq.${id}`),
+    profiles: (id) => rest(`profiles?select=id,kind,age_group&account_id=eq.${id}`),
     books: (profileIds, limit) => rest(
       `books?select=id,profile_id,title,author,status,hold_date,hold_weeks,hold_card`
       + `&profile_id=in.${list(profileIds)}&is_series=is.false&status=in.(wanttoread,recommended)`
@@ -274,12 +332,28 @@ export function supabaseDb(supabaseUrl, secret, fetchImpl = fetch) {
     patchBook: (id, patch) => rest(`books?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(patch), headers: { Prefer: "return=minimal" } }),
     // ignore-duplicates with return=representation: only new rows come back.
     // An unreadable reply must fail, not pass for "none were new".
-    claim: async (rows) => {
-      const added = await rest("book_alerts?on_conflict=book_id,kind&select=book_id,kind", {
-        method: "POST", body: JSON.stringify(rows), headers: { Prefer: "return=representation,resolution=ignore-duplicates" },
-      });
-      if (!Array.isArray(added)) throw new Error("Database reply was not readable");
-      return added;
+    claim: (rows) => claimIn("book_alerts", "book_id,kind", rows),
+    claimNew: (rows) => claimIn("new_book_alerts", "profile_id,book_key", rows),
+    releaseNew: async (rows) => {
+      for (const r of rows) {
+        await rest(`new_book_alerts?profile_id=eq.${r.profile_id}&book_key=eq.${encodeURIComponent(r.book_key)}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      }
+    },
+    // Everything on one library's shelf, a page at a time: PostgREST returns
+    // at most 1000 rows, and a missed one could be emailed as new.
+    library: async (profileId) => {
+      const rows = [];
+      for (;;) {
+        const page = await rest(`books?select=id,parent_id,is_series,title,author,status,rating,loved,asin,series_position&profile_id=eq.${profileId}&order=id&limit=1000&offset=${rows.length}`);
+        if (!Array.isArray(page)) throw new Error("Database reply was not readable");
+        rows.push(...page);
+        if (page.length < 1000) break;
+      }
+      const [rejected, blocked] = await Promise.all([
+        rest(`rejected_recommendations?select=title&profile_id=eq.${profileId}`),
+        rest(`blocked_narrators?select=name&profile_id=eq.${profileId}`),
+      ]);
+      return { rows, rejected: rejected.map((r) => r.title), blockedNarrators: blocked.map((b) => b.name) };
     },
     release: async (rows) => {
       for (const kind of new Set(rows.map((r) => r.kind))) {
@@ -288,9 +362,9 @@ export function supabaseDb(supabaseUrl, secret, fetchImpl = fetch) {
       }
     },
     forget: (bookId, kinds) => rest(`book_alerts?book_id=eq.${bookId}&kind=in.(${kinds.join(",")})`, { method: "DELETE", headers: { Prefer: "return=minimal" } }),
-    // For the unsubscribe link: the one setting, merged in the database.
+    // For the unsubscribe link: both kinds of alert, merged in the database.
     setAlerts: (accountId, on) => rest("rpc/merge_user_settings", {
-      method: "POST", body: JSON.stringify({ p_account: accountId, p_patch: { alerts: on } }),
+      method: "POST", body: JSON.stringify({ p_account: accountId, p_patch: { alerts: on, new_books: on } }),
     }),
   };
 }

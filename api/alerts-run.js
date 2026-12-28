@@ -6,7 +6,7 @@
 // never half-runs.
 import { handleSchedule } from "@vercel/schedules";
 import { runAlerts, supabaseDb, resendSender } from "./_lib/alerts-core.js";
-import { libbyAvailability } from "./_lib/metadata-core.js";
+import { libbyAvailability, newReleases } from "./_lib/metadata-core.js";
 
 export const POST = handleSchedule(async () => {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
@@ -19,6 +19,7 @@ export const POST = handleSchedule(async () => {
   const counts = await runAlerts({
     db: supabaseDb(supabaseUrl, secret),
     availability: libbyAvailability,
+    newReleases,
     send: resendSender(resendKey),
     secret,
   });
