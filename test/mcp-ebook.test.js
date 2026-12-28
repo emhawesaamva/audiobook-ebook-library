@@ -153,6 +153,7 @@ test("R7-02 every read tool on an ebook library: ebook fields, Kindle links, no 
     out.list_series = await call(client, "list_series");
     out.get_up_next = await call(client, "get_up_next");
     out.get_stats = await call(client, "get_stats", { year: 2026 });
+    out.get_shelves = await call(client, "get_shelves");
     out.search_catalog = await call(client, "search_catalog", { query: "Jonathan Strange Susanna Clarke", limit: 1 });
     out.check_availability = await call(client, "check_availability", { books: [{ title: "Piranesi", author: "Susanna Clarke" }] });
     out.prompt = await client.getPrompt({ name: "recommend_from_my_library", arguments: { count: "3" } });
@@ -182,6 +183,13 @@ test("R7-02 every read tool on an ebook library: ebook fields, Kindle links, no 
     assert.match(pick.kindle_url, /^https:\/\/www\.amazon\.com\/s\?k=.*&i=digital-text&tag=storylib-20$/);
     assert.match(pick.libby_url, /\/search\/lapl\/search\/scope-auto\/books\//);
     assert.equal("audible_url" in pick, false);
+
+    // Authors only, from the ebook catalogue, with Kindle links.
+    assert.ok(out.get_shelves.shelves.length > 0);
+    for (const s of out.get_shelves.shelves) {
+      assert.equal(s.by, "author");
+      for (const b of s.books) assert.ok("page_count" in b && b.kindle_url && !("narrator" in b) && !("audible_url" in b));
+    }
 
     const avail = out.check_availability.results[0];
     assert.equal(avail.library_owns, true);
@@ -328,7 +336,7 @@ test("P-101 tool and prompt names", async () => {
   stub();
   const e = await surfaceOf(STORYLIB, ebookScope());
   const a = await surfaceOf(brandConfig("audiolib"), makeScope(ENV, { accountId: ACCOUNT, profileId: PROFILE, tokenId: "tok", canWrite: true }));
-  assert.equal(e.tools.length, 21);
+  assert.equal(e.tools.length, 22);
   assert.deepEqual(e.tools.map((t) => t.name), a.tools.map((t) => t.name));
   assert.deepEqual(e.prompts.map((p) => p.name), a.prompts.map((p) => p.name));
 });

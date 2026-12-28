@@ -38,6 +38,10 @@ When an item is finished, move it to "Done" below with the date.
 ## StoryLib log
 
 ### Done
+- 2026-12-28: the MCP server has the no-AI shelves (`get_shelves`), by the
+  Recommend tab's own rules (`src/lib/shelves.js`): next in series, more by
+  loved authors, and for audiobooks loved narrators and genres. A listing the
+  catalogue doesn't answer is named rather than left out silently.
 - 2026-12-28: plan leftovers. Phase 2: the Recommend tab can be limited to a
   named narrator (AudioLib). The catalogue's own list for that narrator
   (`by=narrator`) goes to the model, and only their editions are shown; it

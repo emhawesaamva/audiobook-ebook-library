@@ -15,7 +15,7 @@
 import { kindConfig } from "../../src/kinds/index.js";
 import { brandForKind } from "../../src/brand/index.js";
 import { fieldList, mcpProperties, copyFields } from "../../src/kinds/fields.js";
-import { searchBooks, seriesVolumes, libbyAvailability, searchEbooks, seriesEbookVolumes } from "./metadata-core.js";
+import { searchBooks, seriesVolumes, libbyAvailability, searchEbooks, seriesEbookVolumes, browseBooks, browseEbooks, browseGenre } from "./metadata-core.js";
 import { McpScopeError, assertUuid } from "./mcp-scope.js";
 import {
   cleanFields, withStatusEffects, getStatus, calcSeriesRating, titleKey, sameTitle,
@@ -27,6 +27,7 @@ import { toLibbyState } from "../../src/lib/libbyStatus.js";
 import { buildTasteProfile, renderTasteBlock, nest } from "../../src/lib/tasteProfile.js";
 import { makeNarratorBlock } from "../../src/lib/narrators.js";
 import { makeExcluder } from "../../src/lib/recommend.js";
+import { nextInSeries, shelfCreators, shelfGenres, shelfPicks, SHELF_BOOKS } from "../../src/lib/shelves.js";
 import { cardsFromPrefs, prefsForCards, cardFor, cardLabel, bestAvailability } from "../../src/lib/libbyCards.js";
 
 // Every tool works on the bound library's kind (R7-02), which the scope
@@ -122,6 +123,18 @@ const severalCards = (cards) => (cards.length > 1
 const cardAnswer = (avail) => (avail
   ? { library_owns: !!avail.owned, available: !!avail.available, wait_days: avail.waitDays ?? null }
   : { check_failed: true });
+
+// One catalogue book on a shelf, in brief: no description or cover, since a
+// reply can hold dozens. search_catalog has the rest.
+const shelfBook = (scope, r, links) => ({
+  title: r.title, author: r.author ?? null, year: r.year ?? null,
+  ...(isEbook(scope)
+    ? { page_count: r.page_count ?? null }
+    : { narrator: r.narrator ?? null, duration_minutes: r.duration_minutes ?? null, asin: r.asin ?? null }),
+  series: r.series?.title ? { title: r.series.title, position: r.series.position ?? null } : null,
+  public_rating: r.public_rating ?? null,
+  ...links(r),
+});
 
 function ok(payload, nextStep) {
   return nextStep ? { ...payload, next_step: nextStep } : payload;
@@ -505,6 +518,64 @@ export const TOOLS = [
         crowd: s.crowd ? { ...s.crowd, spiciest: s.crowd.spiciest ? summarise(s.crowd.spiciest) : null } : null,
         hidden_gems: s.gems.map(summarise), contrarian_authors: s.contrarians,
       };
+    },
+  },
+
+  // The Recommend tab's shelves (src/components/Discover.jsx), by the same
+  // rules: src/lib/shelves.js picks whose shelves, the catalogue lists them.
+  {
+    name: "get_shelves",
+    write: false,
+    description:
+      "Books to browse, with no AI choosing them: the next volume of each series they have started, more by authors they rate well, " +
+      "more read by narrators they rate well, and well-loved best sellers in their genres. Built from their library and Audible's own " +
+      "listings; anything owned, turned down or read by a narrator they blocked is already left out. Use it when they want to browse, " +
+      "ask what's next in their series or what else an author they love has written, or don't want AI picks. For a recommendation, " +
+      "call get_taste_profile.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        limit: { type: "integer", minimum: 1, maximum: 12, description: `Books on each catalogue shelf. Default ${SHELF_BOOKS}.` },
+      },
+    },
+    async handler(scope, args) {
+      const config = cfgOf(scope);
+      const [profile, rows, settings, tag, blockedNarrators, rejected] = await Promise.all([
+        scope.getProfile(), loadAllBooks(scope), scope.getSettings(), scope.getAffiliateTag(), scope.listBlockedNarrators(), scope.listTurnedDown(),
+      ]);
+      const books = nest(rows);
+      const { authors, narrators } = shelfCreators(books, config, blockedNarrators);
+      const excluded = makeExcluder({ owned: rows, rejected: rejected.map((r) => r.title), blockedNarrators });
+      const libbyKey = cardsFromPrefs(settings?.settings ?? {})[0]?.key ?? null;
+      const limit = Math.min(Math.max(Number(args.limit) || SHELF_BOOKS, 1), 12);
+      const links = (b) => ({ ...storeLinks(scope, b, tag), libby_url: libbyUrl(scope, b, libbyKey) });
+
+      const wanted = [
+        ...authors.map((name) => ({ by: "author", name })),
+        ...narrators.map((name) => ({ by: "narrator", name })),
+        ...shelfGenres(books, config).map((name) => ({ by: "genre", name })),
+      ];
+      const listing = ({ by, name }) => (by === "genre" ? browseGenre(name)
+        : isEbook(scope) ? browseEbooks(by, name) : browseBooks(by, name));
+      const failed = [];
+      const shelves = (await Promise.all(wanted.map(async (s) => {
+        let results;
+        try { ({ results } = await listing(s)); } catch { failed.push(s); return null; }
+        const picks = shelfPicks(results, excluded, limit);
+        return picks.length ? { ...s, books: picks.map((r) => shelfBook(scope, r, links)) } : null;
+      }))).filter(Boolean);
+
+      const next = nextInSeries(books).map(({ series, book }) => ({ series, book: summarise(book), ...links(book) }));
+      // The catalogue's listings carry no age rating, so a child's or teen's
+      // library sends its audience rule along for the client to apply.
+      const audience = audienceInstruction(profile.age_group, config);
+      const step = next.length || shelves.length
+        ? "Show these as shelves, with each book's links. Call check_availability on any they are interested in."
+        : failed.length ? "" : "Nothing to show yet: shelves need a series they have started, or books they loved or rated 4 stars or more.";
+      return ok(
+        { ...(audience ? { audience_rule: audience } : {}), next_in_series: next, shelves, ...(failed.length ? { unavailable: failed } : {}) },
+        [audience ? "These listings are not checked for age. Apply audience_rule first and leave out anything that breaks it." : "", step, failed.length ? "The catalogue didn't answer for the shelves in unavailable: say so, and offer to try again." : ""].filter(Boolean).join(" "),
+      );
     },
   },
 
@@ -1121,6 +1192,11 @@ const EBOOK_DESCRIPTIONS = {
     "recommend those). This server does no inference — reason from this block yourself.",
   get_book: "One book in full, with its series siblings and re-read history. Give book_id, or title for a fuzzy match.",
   get_stats: "Reading statistics: pages, books finished, top authors/genres, rating distribution, how their ratings compare to the crowd, hidden gems, re-reads and DNFs.",
+  get_shelves:
+    "Books to browse, with no AI choosing them: the next volume of each series they have started, and more by authors they rate well. " +
+    "Built from their library and the ebook catalogue's own listings; anything owned or turned down is already left out. Use it when " +
+    "they want to browse, ask what's next in their series or what else an author they love has written, or don't want AI picks. For a " +
+    "recommendation, call get_taste_profile.",
   search_catalog:
     "Look a book up in the ebook catalogue. Use this to verify that every book you are about to recommend actually exists, " +
     "and to get its real page count, cover and crowd rating. Results carry a Kindle link, a Libby link, and an " +
