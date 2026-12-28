@@ -320,6 +320,31 @@ export default function App({ session, onSignOut }) {
     db.listRejected(activeId).then((list) => !cancelled && setRejected(list)).catch(() => {});
     return () => { cancelled = true; };
   }, [activeId]);
+  // ---- narrators this library never wants suggested ----
+  const [blockedNarrators, setBlockedNarrators] = useState([]);
+  useEffect(() => {
+    setBlockedNarrators([]);
+    if (!activeId) return;
+    let cancelled = false;
+    db.listBlockedNarrators(activeId).then((list) => !cancelled && setBlockedNarrators(list)).catch(() => {});
+    return () => { cancelled = true; };
+  }, [activeId]);
+  // Both wait for the save: a block that silently failed would come back as a
+  // suggestion. Resolves to whether it was saved.
+  const changeBlocked = async (name, blocked) => {
+    const profileId = activeId;
+    try {
+      await (blocked ? db.blockNarrator : db.unblockNarrator)(profileId, name);
+    } catch (e) {
+      setToast({ text: `Couldn't save that: ${e.message}`, isError: true });
+      return false;
+    }
+    if (activeIdRef.current === profileId) {
+      setBlockedNarrators((l) => (blocked ? [...l.filter((n) => n !== name), name] : l.filter((n) => n !== name)));
+    }
+    setToast({ text: blocked ? `Won't suggest books read by ${name}. Undo in Settings.` : `${name} can be suggested again` });
+    return true;
+  };
   const rejectTitle = (title) => {
     setRejected((r) => [...r, { title, reason: null }]);
     db.addRejected(activeId, title).catch(() => {});
@@ -365,7 +390,7 @@ export default function App({ session, onSignOut }) {
     const { name, age_group } = activeProfile;
     (async () => {
       try {
-        const turnedDown = await db.listRejected(profileId);
+        const [turnedDown, blocked] = await Promise.all([db.listRejected(profileId), db.listBlockedNarrators(profileId)]);
         const turnedDownTitles = turnedDown.map((r) => r.title);
         let current = [...books];
         for (let i = 0; i < needed; i++) {
@@ -376,7 +401,7 @@ export default function App({ session, onSignOut }) {
             ...flattenBooks(current).map((b) => b.title),
             ...turnedDownTitles,
           ];
-          const excluded = makeExcluder({ owned: [...current, ...flattenBooks(current)], rejected: turnedDownTitles });
+          const excluded = makeExcluder({ owned: [...current, ...flattenBooks(current)], rejected: turnedDownTitles, blockedNarrators: blocked });
           // Cold start (empty library): no assumptions about taste — pull
           // highly rated crowd-pleasers, each from a different genre, with
           // some randomness so every new library starts differently.
@@ -388,11 +413,11 @@ export default function App({ session, onSignOut }) {
           let rec = null;
           try {
             const result = await fetchRecommendations({
-              books: current, profileName: name, ageGroup: age_group, query, rejected: turnedDown,
+              books: current, profileName: name, ageGroup: age_group, query, rejected: turnedDown, blockedNarrators: blocked,
               model: appSettings.default_model, maxTokens: AUTO_MAX_TOKENS, effort: AUTO_EFFORT, candidates: AUTO_CANDIDATES, config,
             });
             const fresh = result.recommendations.filter((r) => !excluded(r));
-            const { checked, picks } = await verifyPicks(fresh, { search: metaSearch, kind: config.kind, source: config.metadata.source });
+            const { checked, picks } = await verifyPicks(fresh, { search: metaSearch, kind: config.kind, source: config.metadata.source, blockedNarrators: blocked });
             // With the catalogue unreachable nothing can be checked, and an
             // unchecked book is not worth saving unasked: try again next visit.
             // A series they haven't started is offered from its first book.
@@ -1289,6 +1314,8 @@ export default function App({ session, onSignOut }) {
             subs={subs}
             affiliateTag={appSettings.affiliate_tag || null}
             rejected={rejected}
+            blockedNarrators={blockedNarrators}
+            onBlockNarrator={(name) => changeBlocked(name, true)}
             onReject={rejectTitle}
             onRejectReason={setRejectReason}
             searches={searches}
@@ -1431,6 +1458,8 @@ export default function App({ session, onSignOut }) {
           onAlertsChange={(v) => savePrefs({ alerts: v })}
           autoRecommend={prefs.auto_recommend !== false}
           onAutoRecommendChange={(v) => savePrefs({ auto_recommend: v })}
+          blockedNarrators={blockedNarrators}
+          onUnblockNarrator={(name) => changeBlocked(name, false)}
           onClose={() => { setSettingsOpen(false); setOnboarding(false); }}
           onSignOut={onSignOut}
           onToast={setToast}

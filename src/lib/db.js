@@ -192,6 +192,28 @@ export async function setRejectedReason(profileId, title, reason) {
   throwOn(error);
 }
 
+// ---- narrators never to suggest (src/lib/narrators.js) ----
+
+export async function listBlockedNarrators(profileId) {
+  const { data, error } = await supabase
+    .from("blocked_narrators").select("name")
+    .eq("profile_id", profileId).order("created_at");
+  throwOn(error);
+  return data.map((r) => r.name);
+}
+
+export async function blockNarrator(profileId, name) {
+  const { error } = await supabase
+    .from("blocked_narrators").insert({ profile_id: profileId, name });
+  if (error && error.code !== "23505") throw new Error(error.message); // 23505: already blocked
+}
+
+export async function unblockNarrator(profileId, name) {
+  const { error } = await supabase
+    .from("blocked_narrators").delete().eq("profile_id", profileId).eq("name", name);
+  throwOn(error);
+}
+
 // ---- saved searches (Recommend-tab requests and their picks) ----
 
 export const SAVED_SEARCHES = 20;

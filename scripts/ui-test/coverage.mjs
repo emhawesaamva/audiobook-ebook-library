@@ -640,6 +640,30 @@ try {
       await savedSearch.click();
       await page.locator("[data-pick]").first().waitFor({ state: "visible" });
       if (await page.locator("[data-pick]").filter({ hasText: first }).count()) throw new Error("a reopened search brought back a turned-down pick");
+      // "Don't like the narrator" offers never to suggest them again. Every
+      // stub pick shares one narrator, so blocking them clears the screen.
+      if (KIND.kind !== "ebook") {
+        await page.locator("[data-pick]").first().getByRole("button", { name: "Not for me" }).click();
+        await page.locator("[data-reject-reason]").getByRole("button", { name: "Don't like the narrator" }).click();
+        await page.locator("[data-block-narrator]").getByRole("button", { name: STUB_NARRATOR, exact: true }).click();
+        await page.locator("[data-block-narrator]").waitFor({ state: "hidden" });
+        if (await page.locator("[data-pick]").filter({ hasText: STUB_NARRATOR }).count()) throw new Error("a pick by a blocked narrator stayed on screen");
+        // Saved: after a reload the same search has none of their books.
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page.getByRole("button", { name: "Recommend", exact: true }).click();
+        await savedSearch.waitFor({ state: "visible" });
+        await page.waitForTimeout(800);
+        await savedSearch.click();
+        await page.waitForTimeout(300);
+        if (await page.locator("[data-pick]").filter({ hasText: STUB_NARRATOR }).count()) throw new Error("a reopened search brought back a blocked narrator");
+        // Settings lists them, and removing the name brings the picks back.
+        await page.locator('button[aria-label="Settings"]').click();
+        await page.getByRole("button", { name: `Allow ${STUB_NARRATOR} again` }).click();
+        await page.locator("[data-blocked-narrators]").waitFor({ state: "detached" });
+        await page.keyboard.press("Escape");
+        await savedSearch.click();
+        await page.locator("[data-pick]").filter({ hasText: STUB_NARRATOR }).first().waitFor({ state: "visible" });
+      }
     }
   });
 

@@ -7,6 +7,7 @@
 // plain Node. Notes are deliberately left out. They are private free text, and
 // the ratings, abandon reasons and rejections already say what the reader
 // thinks of a book.
+import { makeNarratorBlock } from "./narrators.js";
 import { kindConfig } from "../kinds/index.js";
 import { titleKey, audienceInstruction } from "./bookUtils.js";
 import { computeStats } from "./stats.js";
@@ -94,7 +95,7 @@ export function ownedTitles(rows, cap = 400) {
 // rejected: recommendations the reader turned down, oldest first, each a
 // title or { title, reason } (the app knows these; the MCP server's scope does
 // not reach that table).
-export function buildTasteProfile(profile, rows, { maxTitles = 400, config = BOOK_CONFIG, rejected = [] } = {}) {
+export function buildTasteProfile(profile, rows, { maxTitles = 400, config = BOOK_CONFIG, rejected = [], blockedNarrators = [] } = {}) {
   const ebook = config.kind === "ebook";
   const nested = nest(rows);
   const flat = rows.filter((b) => !b.is_series);
@@ -154,6 +155,7 @@ export function buildTasteProfile(profile, rows, { maxTitles = 400, config = BOO
     .filter((s) => s.finished > 0 && s.next);
 
   const stats = computeStats(flat, new Date().getFullYear(), config);
+  const isBlocked = makeNarratorBlock(blockedNarrators);
 
   // Loved titles are never dropped by truncation — they are the strongest
   // signal, and recommending something the listener already adores is the most
@@ -186,7 +188,8 @@ export function buildTasteProfile(profile, rows, { maxTitles = 400, config = BOO
       rating: num(b.rating), date_finished: b.date_finished,
     })),
     top_authors: stats.topAuthors,
-    ...(ebook ? {} : { top_narrators: stats.topNarrators }),
+    ...(ebook ? {} : { top_narrators: stats.topNarrators?.filter(([name]) => !isBlocked(name)) }),
+    ...(ebook || !blockedNarrators.length ? {} : { blocked_narrators: blockedNarrators }),
     top_genres: stats.topGenres,
     typical_length: typicalLength,
     relistened: relistened.slice(0, CAP.relistened).map((b) => ({ title: b.title, times: Number(b.reread_count) })),
@@ -264,6 +267,9 @@ export function renderTasteBlock(p, config = BOOK_CONFIG, { instructions = true 
   }
   if (p.top_narrators?.length) {
     L.push(`NARRATORS THEY RETURN TO: ${p.top_narrators.map(([na, c]) => `${na} (${c})`).join(", ")}`);
+  }
+  if (p.blocked_narrators?.length) {
+    L.push(`NARRATORS THEY NEVER WANT — never suggest a book read by any of these: ${p.blocked_narrators.join(", ")}`);
   }
   if (p.typical_length) {
     L.push(`LENGTH OF BOOKS THEY FINISH AND RATE 4★+: about ${p.typical_length.typical}, usually ${p.typical_length.from} to ${p.typical_length.to}`);

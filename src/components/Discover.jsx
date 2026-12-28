@@ -103,14 +103,14 @@ function CreatorShelf({ by, name, excluded, onAdd, onReject }) {
 // Memoised, and its lists worked out once per library change: the Recommend tab
 // re-renders on every keystroke in the search box and every pick that streams
 // in, and none of that changes what is on these shelves.
-function Discover({ books, rejected = [], onAdd, onReject }) {
+function Discover({ books, rejected = [], blockedNarrators = [], onAdd, onReject }) {
   const { config } = useKind();
   const { next, authors, narrators, genres } = useMemo(
-    () => ({ next: nextInSeries(books), ...shelfCreators(books, config), genres: shelfGenres(books, config) }),
-    [books, config]);
+    () => ({ next: nextInSeries(books), ...shelfCreators(books, config, blockedNarrators), genres: shelfGenres(books, config) }),
+    [books, config, blockedNarrators]);
   const excluded = useMemo(
-    () => makeExcluder({ owned: [...books, ...flattenBooks(books)], rejected: rejected.map((r) => r.title) }),
-    [books, rejected]);
+    () => makeExcluder({ owned: [...books, ...flattenBooks(books)], rejected: rejected.map((r) => r.title), blockedNarrators }),
+    [books, rejected, blockedNarrators]);
   if (!next.length && !authors.length && !narrators.length && !genres.length) return null;
 
   return (
