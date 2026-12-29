@@ -228,7 +228,7 @@ export async function handleMessages(req, res, { anthropicKey, geminiKey, supaba
   const json = makeJson(res);
 
   // Only POST carries a request. Anything else answers 400, as it always did
-  // (the route baseline in docs/baselines/audiolib-routes.json records GET → 400).
+  // (the route baseline in test/fixtures/audiolib-routes.json records GET → 400).
   if (req.method && req.method !== "POST") {
     return json(400, { type: "error", error: { type: "invalid_request_error", message: "POST only" } });
   }

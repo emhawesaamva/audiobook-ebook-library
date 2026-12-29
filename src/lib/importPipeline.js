@@ -1,4 +1,4 @@
-// Tiered import cascade (see docs/DESIGN-ai-assisted-imports.md):
+// Tiered import cascade (see docs/README.md):
 //   Tier 1 — deterministic parse of recognized exports (no AI).
 //   Tier 2 — unknown format: AI infers a column mapping, then we parse locally.
 //   Tier 3 — repair detectably-malformed rows via AI (applies to any path).

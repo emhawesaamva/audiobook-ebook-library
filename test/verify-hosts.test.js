@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CHECKS } from "../scripts/verify-hosts.mjs";
 
-const baseline = JSON.parse(readFileSync(new URL("../docs/baselines/audiolib-routes.json", import.meta.url), "utf8"));
+const baseline = JSON.parse(readFileSync(new URL("../test/fixtures/audiolib-routes.json", import.meta.url), "utf8"));
 const P01 = CHECKS["P-01 routes"];
 
 test("P-01 routes: the AudioLib baseline holds", () => {
