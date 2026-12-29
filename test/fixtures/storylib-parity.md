@@ -1,24 +1,7 @@
-# StoryLib parity checklist
+# StoryLib's features, and the check that proves each
 
-Created by R0-06 of `docs/storylib/PLAN-ebooks-addition.md`. One row per parity-matrix row
-(Part C, P-01…P-113) and per deliberate difference (Part B, DIFF-01…13). The
-plan is the source of truth for *what* each row requires; this file records
-**who delivers it**, **which check proves it**, and **whether it is done**.
-
-`test/parity.test.js` (R6-09) parses this file and fails if any row lacks a
-check, or names a check that doesn't exist in the suite. Keep the format below
-exact.
-
-## How to read a row
-
-- **Owner** is the release that delivers the StoryLib side and creates its
-  check. It is R6 unless the plan names an earlier release for the row (Part C,
-  "Release ownership"). **Also** lists releases that do groundwork for the row
-  without owning it.
-- **Status** is empty until the owning release merges, then `done`. A row is
-  `done` only when its check exists and passes on both brands where it applies.
-- **Check** names one or more checks, separated by `;`. Each takes one of
-  these forms:
+Read by `test/parity.test.js`: every row names a check, and every check on a
+`done` row exists. Keep the format. Checks are separated by `;`:
 
 | Form | Means | Resolves to |
 |---|---|---|
@@ -28,22 +11,6 @@ exact.
 | `leak` | R6-07 leak check | runs over every captured StoryLib page |
 | `colour` | R6-08 colour check | runs over every captured StoryLib page |
 | `manual:<release> <what>` | a manual check in that release's verification | the release's PR description records the result |
-
-Names follow R0-06's rules: an existing step where one exercises the surface,
-otherwise a new step `<surface>-<action>` appended in R6-06; unit names are
-`"<row id> <surface>"`; copy checks are `test/kinds.test.js › <row id> copy`.
-
-Most named checks don't exist yet; the owning release creates them. Nine e2e
-steps were named here under the `<surface>-<action>` rule and are **not** in
-R6-06's list, so R6-06 must add them too: `toolbar-size-and-contact`,
-`up-next-crowd-nudge`, `series-create`, `series-fetch-missing`,
-`recommend-libby-setup`, `recommend-loved-authors`, `import-guides-open`,
-`library-delete`, `password-recovery-dialog`.
-
-AudioLib's side of every row was proven by INV-1 (the `invariance` CI job and
-the contract snapshots) while StoryLib was built, so it isn't repeated per row.
-INV-1 was retired on 2026-12-27 and the job removed; the snapshots remain as
-`test/contract-snapshots.test.js`.
 
 ## C.1 Shell and navigation
 
@@ -213,9 +180,6 @@ INV-1 was retired on 2026-12-27 and the job removed; the snapshots remain as
 | P-112 | Library names unique per account and kind | R5 | | `script:scripts/test-integration.js › library name unique per kind` | done |
 | P-113 | Crowd thresholds (`config.crowd`) | R3 | R4 | `test:test/crowd.test.js › P-113 crowd thresholds` | done |
 
-P-105…P-108 name existing checks; R5-04 runs them a second time against an
-ebook library, which is what makes them StoryLib checks.
-
 ## Deliberate differences
 
 | ID | Difference | Owner | Also | Check | Status |
@@ -233,17 +197,3 @@ ebook library, which is what makes them StoryLib checks.
 | DIFF-11 | Reading vocabulary | R6 | R2 | `leak` | done |
 | DIFF-12 | Google consent screen names AudioLib; auth emails are the shared brand-neutral ones (D-14 fallback, Em 2026-12-14: Supabase needs custom SMTP to edit templates) | R8 | | `manual:R8 Google sign-in on storylib.io (F-07, passed 2026-12-14)` | done |
 | DIFF-13 | Libby search and availability for ebook formats | R4 | | `test:test/metadata-core.test.js › ebook format list pinned`; `test:test/bookUtils.test.js › P-50 libbySearchUrl` | done |
-
-## Definition of done (plan G.1, R9-03) — status 2026-12-26
-
-| ID | Status | Evidence |
-|---|---|---|
-| DOD-1 | done | All 113 P-rows done; `test/parity.test.js` green |
-| DOD-2 | done | `npm test`, StoryLib e2e and mobile green on master (#74's run, 2026-12-14) |
-| DOD-3 | done | leak check in the StoryLib e2e run; R7 ebook MCP snapshots (`test/mcp-ebook.test.js`) |
-| DOD-4 | done | colour check in the StoryLib e2e run |
-| DOD-5 | done | invariance green on master (#74, 2026-12-14); `verify-hosts.mjs` on audiolib.io 13/13 against the baseline as changed by Em's RA-1 decision; auth emails unchanged (F-06 not applied) |
-| DOD-6 | done | E.0 smoke recorded on #64, #67, #63. Vercel only looks back 7 days, so the "7 days before R0" window (R0 merged 2026-12-08) was not retrievable in full; 2026-12-07 → 2026-12-14 shows **no runtime errors** on the project, and that is the baseline to compare against after R9. Smoke recorded after R6, R7, R8 and #74 (all clean). Checked 2026-12-26: `get_runtime_errors` over the last 7 days shows **no runtime errors**. Limits: this covers about 12-19 → 12-26, not all of the 7 days after R9 (12-15 → 12-22); and the Hobby plan keeps raw runtime logs for only 1 hour, so how far back the error summary really reaches is unconfirmed |
-| DOD-7 | done | storylib.io live on production 2026-12-14; Em's fresh-Google-account walk-through (F-07): sign-in, ebook library created, two books added; no runtime errors |
-| DOD-8 | done | DIFF-01…11 and 13 have passing checks; DIFF-12 passed the manual F-07 sign-in |
-| DOD-9 | done | `verify-ebooks-migration.mjs` passed before R5 went to production; R9-02 applied to production 2026-12-15 after release #80 (Em waived the 14-day wait): `kind` has no default, an insert without it is refused (23502) and one with it succeeds (both checked in rolled-back transactions); Em's library still 301 books |

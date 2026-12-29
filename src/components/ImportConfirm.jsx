@@ -1,7 +1,7 @@
 // Confirmation preview shown whenever AI was involved in an import (tier 2
 // column mapping or tier 3 row repair). The user sees how the file was
 // interpreted — the inferred column mapping and a sample of parsed rows —
-// before anything is committed. See docs/DESIGN-ai-assisted-imports.md.
+// before anything is committed. See docs/README.md.
 import { Dialog, btnPrimary, btnSecondary, StatusChip } from "./shared.jsx";
 import { Sparkles } from "lucide-react";
 import { useKind } from "../kinds/KindContext.jsx";

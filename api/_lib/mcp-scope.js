@@ -262,7 +262,7 @@ export function makeScope(env, { accountId, profileId, tokenId, canWrite, kind =
   }
 
   // user_settings is keyed on account_id, so this is the one write that reaches
-  // past the bound library — see the Libby-key note in docs/DESIGN-mcp-server.md.
+  // past the bound library — see the Libby-key note in docs/README.md.
   async function mergeSettings(patch) {
     assertWritable();
     // Merged in the database (20270103000000): writing back the whole object

@@ -15,7 +15,7 @@
 //   node scripts/verify-hosts.mjs --host https://storylib.io   StoryLib (R8):
 //                                                   P-01 and its own host files
 //
-// The baseline is docs/baselines/audiolib-routes.json, recorded once in R0
+// The baseline is test/fixtures/audiolib-routes.json, recorded once in R0
 // against production before any StoryLib change shipped. Re-record it only in a
 // PR that says why (plan R0-02, "Re-baselining"). R8 extends this script to
 // storylib.io.
@@ -48,7 +48,7 @@ export const ROUTES = [
   { path: "/v1/messages", method: "GET" },
 ];
 
-// Named checks on a probe's results (docs/storylib/parity-checklist.md names them).
+// Named checks on a probe's results (test/fixtures/storylib-parity.md names them).
 // Each returns a list of problems; empty means it holds.
 const APP_ROUTES = ["/", "/signin", "/login", `/share/${SHARE_ID}`];
 const isHtml200 = (r) => r?.status === 200 && /^text\/html/.test(r.content_type ?? "");
@@ -154,7 +154,7 @@ export async function probe(host, { path, method = "HEAD" }) {
 
 async function main() {
   const host = arg("--host") ?? "https://audiolib.io";
-  const file = resolve(root, arg("--file") ?? "docs/baselines/audiolib-routes.json");
+  const file = resolve(root, arg("--file") ?? "test/fixtures/audiolib-routes.json");
   const record = process.argv.includes("--record");
 
   const results = [];

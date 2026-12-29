@@ -25,7 +25,6 @@
 import { execFileSync } from "node:child_process";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readFileSync } from "node:fs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
@@ -33,7 +32,7 @@ const force = argv.includes("--force");
 const dryRun = argv.includes("--dry-run");
 const message = argv.find((a) => !a.startsWith("--"));
 
-const APP_URL = (readFileSync(resolve(root, "docs", "APP_URL.md"), "utf8").match(/https:\/\/\S+/) ?? [])[0];
+const APP_URL = "https://audiolib.io";
 
 // Anything here changes behaviour the two-second pre-flight cannot see.
 const NEVER_MINOR = [

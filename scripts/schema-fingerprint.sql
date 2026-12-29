@@ -1,6 +1,6 @@
 -- What the public schema looks like, one hash per object, to compare two
 -- databases: production against one built from supabase/migrations.
--- Read-only. Run it on both and compare the rows (docs/TESTING.md).
+-- Read-only. Run it on both and compare the rows (docs/README.md).
 with facts as (
   select 'column' as kind, c.relname || '.' || a.attname as name,
          concat_ws(' ', format_type(a.atttypid, a.atttypmod), case when a.attnotnull then 'not null' end,

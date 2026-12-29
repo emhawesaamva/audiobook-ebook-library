@@ -62,7 +62,7 @@ const check = (name, actual, expected) => {
   console.log(`${ok ? "✓" : "✗"} ${name}${ok ? "" : `: got ${actual}, expected ${expected}`}`);
 };
 // Individual readings, grouped under the named checks the parity checklist
-// cites (docs/storylib/parity-checklist.md: "chip colours" P-24, "sparkline colour"
+// cites (test/fixtures/storylib-parity.md: "chip colours" P-24, "sparkline colour"
 // P-45). Each group passes only if every reading in it did, on both brands.
 const groupFailures = {};
 const reading = (group, name, actual, expected) => {

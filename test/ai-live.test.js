@@ -1,6 +1,6 @@
 // Live end-to-end smoke test of the AI import tiers against the real AI provider.
 // Forcing real AI in tests uses GEMINI (not Anthropic) — see api/_lib/messages-core.js
-// and docs/TESTING.md. SKIPPED by default so `npm test` stays offline and free.
+// and docs/README.md. SKIPPED by default so `npm test` stays offline and free.
 // Run explicitly:  RUN_AI_TESTS=1 node --test test/ai-live.test.js
 // It loads GEMINI_API_KEY from .env and shims global fetch so the real
 // inferImportMapping / parseImportFile code paths (which POST to /v1/messages)
