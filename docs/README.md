@@ -1,187 +1,172 @@
-# AudioLib and StoryLib: the guide
+# The guide
 
-Audiobooks at audiolib.io, ebooks at storylib.io: one codebase, one database.
-What is left to do is in [`to-do.md`](to-do.md). These are the only two
-documents; when something changes, change it here and remove what stopped being
-true. Git keeps the past.
+AudioLib (audiobooks, audiolib.io) and StoryLib (ebooks, storylib.io) are one
+codebase, one database and one deployment. The address picks the brand
+(`src/brand/`); the library's kind picks its words, fields and links
+(`src/kinds/`).
 
-- [Rules](#rules)
-- [Making a change](#making-a-change)
-- [Running it locally](#running-it-locally)
-- [Tests](#tests)
-- [Services](#services)
-- [How the connector works](#how-the-connector-works)
-- [How imports work](#how-imports-work)
+What is left to do is in [`to-do.md`](to-do.md).
 
-## Rules
+1. [Rules](#1-rules)
+2. [Make a change](#2-make-a-change)
+3. [Run it locally](#3-run-it-locally)
+4. [Test it](#4-test-it)
+5. [Services](#5-services)
+6. [How it works](#6-how-it-works)
 
-- This repository is **public**. No secrets, no `.env`, nothing private, these
-  documents included. `.personal` stays untracked, so avoid `git add -A`.
-- Don't change Em's library data without asking.
-- Keep Em's personal details out of requests to outside services.
-- Don't spend Em's AI budget on reproducing problems.
-- Ask Em one question at a time; otherwise keep working, and record what needs
-  Em in `to-do.md`.
+## 1. Rules
 
-## Making a change
+- **This repository is public.** No secrets, no `.env`, nothing private.
+  `.personal` stays untracked, so never `git add -A`.
+- **Ask Em before** changing their library data or deleting anything in
+  production.
+- **Don't** put Em's personal details in requests to outside services, or spend
+  their AI budget on reproducing problems.
+- **Two documents only:** this one and the to-do list. Correct them as things
+  change, and delete what stops being true. Git keeps the past.
 
-Branch, open a PR, and merge when the checks pass
-(`gh pr merge <n> --merge`). `master` is protected and deploys by itself; a
-branch must be up to date to merge. Em has delegated merges and production
-migrations to the agent.
+## 2. Make a change
 
-**Small changes** (copy, labels, spacing): `npm run deploy:quick -- "what
-changed"` runs the unit tests and a build, then pushes straight to `master`. It
-refuses changes to `supabase/`, `api/`, `.github/`, `package.json` and
-`vercel.json`. The browser tests run only afterwards, so don't use it for
-anything a person clicks.
+1. Branch, and open a PR.
+2. If it has a migration, apply that to production first (below).
+3. When the checks pass, `gh pr merge <n> --merge`. `master` deploys itself. Em
+   has delegated merges and migrations to the agent.
+4. Once it is deployed, check production:
+   - `node scripts/verify-hosts.mjs`, then again with
+     `--host https://storylib.io`
+   - on both sites, `POST /api/mcp` answers 401 and `/api/alerts?off=nope`
+     answers 400
 
-**A migration** goes in `supabase/migrations/`, and to production **before**
-the code that needs it merges:
+**A migration** is a file in `supabase/migrations/`. Apply it with the Supabase
+MCP (`apply_migration`), then set the new row's `version` and `name` in
+`supabase_migrations.schema_migrations` to the file's. New tables are open to
+the browser by default: turn on RLS and revoke what isn't needed.
+`scripts/schema-fingerprint.sql` compares production's schema with the repo's.
 
-1. Apply it with the Supabase MCP (`apply_migration`).
-2. In `supabase_migrations.schema_migrations`, set the new row's `version` and
-   `name` to the file's, so production's history keeps matching the repo.
+**A small wording or spacing change** can skip the PR:
+`npm run deploy:quick -- "what changed"`. The browser tests then run only after
+it is live, so not for anything a person clicks.
 
-A new table is granted to the browser roles by default: turn on RLS, and revoke
-what they don't need. To compare production's schema with the repo's, run
-`scripts/schema-fingerprint.sql` on both.
+## 3. Run it locally
 
-**After a merge**, once Production has deployed:
-
-1. `node scripts/verify-hosts.mjs`, and again with `--host https://storylib.io`.
-2. On both hosts, `POST /api/mcp` with no token gives 401 and
-   `/api/alerts?off=nope` gives 400.
-3. Through the AudioLib connector, `get_library` counts are unchanged.
-
-A preview has no Supabase secret, so `/api/mcp` and `/api/alerts` answer 500
-there. That is expected.
-
-## Running it locally
+Docker must be running.
 
 ```bash
 npm install
 cp .env.example .env
+npm run db:start      # the database, with Studio at http://127.0.0.1:54323
+npm run db:reset      # build it from the migrations, and add a test account
+npm run db:use-local  # point .env at it (your old .env is backed up)
 npm run dev
 ```
 
-The dev server runs the same `/api/*` handlers as production. Use a local
-database (Docker must be running):
+The test account's sign-in is printed by `db:reset`. To choose its books, arrange
+them in the app and run `db:capture`. `db:clone-prod` copies a real library from
+production, which it only reads. Both write files that are never committed.
 
-```bash
-npm run db:start      # Postgres, auth and Studio (http://127.0.0.1:54323)
-npm run db:reset      # apply every migration to a clean database, then seed it
-npm run db:use-local  # point .env at it; your hosted .env is backed up
-npm run db:stop
-```
-
-The seed is a test account and library; its sign-in details are printed.
-`npm run db:capture` saves the current local library as the seed, `db:seed`
-applies it again, and `db:clone-prod` makes one from the hosted project
-(read-only there). Seed files are gitignored, as they are someone's real
-library. Seeding refuses to touch production.
-
-| Variable | Where | Notes |
+| Variable | Set in | For |
 |---|---|---|
-| `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | `.env`, Vercel | go into the browser bundle |
-| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | `.env`, Vercel | server only; the key bypasses RLS, and is Production-only in Vercel |
-| `ANTHROPIC_API_KEY` | `.env`, Vercel | recommendations and imports |
-| `GEMINI_API_KEY` | `.env`, Vercel | fallback when Anthropic credit runs out, and live AI tests |
-| `GOOGLE_BOOKS_API_KEY` | Vercel | StoryLib's catalogue |
-| `RESEND_API_KEY` | Vercel, Production | email alerts |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | `.env`, Vercel | the browser |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | `.env`, Vercel (key: Production only) | the server; the key bypasses RLS |
+| `ANTHROPIC_API_KEY` | `.env`, Vercel | picks and imports |
+| `GEMINI_API_KEY` | `.env`, Vercel | when Anthropic credit runs out, and live AI tests |
+| `GOOGLE_BOOKS_API_KEY` | Vercel | ebook search |
+| `RESEND_API_KEY` | Vercel (Production only) | email alerts |
 
-A variable changed in Vercel takes effect at the next deploy.
+A change in Vercel takes effect at the next deploy. Previews have no secret key,
+so `/api/mcp` and `/api/alerts` answer 500 there.
 
-## Tests
+## 4. Test it
 
-| Command | Covers | Needs |
+| Command | Checks | Needs |
 |---|---|---|
-| `npm test` | Logic, with no network | nothing |
-| `npm run test:components` | Single screens | nothing |
-| `npm run test:e2e` | Every user flow in a real browser | dev server, local database |
-| `npm run test:mobile` | Layout at 390px; `MOBILE_WIDTH=320` for 320px | the same |
-| `npm run test:theme` | Colours in both themes | the same |
-| `npm run test:integration` | Permissions, sign-up and the connector, on a real database | local database |
+| `npm test` | logic | nothing |
+| `npm run test:components` | single screens | nothing |
+| `npm run test:e2e` | every flow, in a browser | `npm run dev`, local database |
+| `npm run test:mobile` | phone layout; `MOBILE_WIDTH=320` for small phones | the same |
+| `npm run test:theme` | colors, light and dark | the same |
+| `npm run test:integration` | permissions, sign-up, connector, alerts | local database |
 
-- Set `UI_TEST_BRAND=storylib` to run the browser suites as StoryLib.
-- **In CI:** a PR runs all of them for both sites. Integration runs only when
-  the database or connector files change, and every night. If Supabase fails to
-  start with "Rate exceeded", `gh run rerun <run> --failed`.
-- **Paid services are stubbed.** `USE_REAL_AI=1` on the browser suites, or
-  `RUN_AI_TESTS=1 node --test test/ai-live.test.js`, uses the real ones, through
-  Gemini.
-- **They create and delete real accounts,** so they refuse to run against
-  production (`scripts/production-refs.js`).
-- `UI_TEST_CAPTURE=<dir>` saves each step's text and screenshot.
-- `test/fixtures/storylib-parity.md` lists each StoryLib feature with the check
-  that proves it; `test/parity.test.js` fails if a check goes missing.
-- Snapshots: `UPDATE_SNAPSHOTS=1 node --test test/contract-snapshots.test.js
-  test/mcp-ebook.test.js`, then read the diff.
+- `UI_TEST_BRAND=storylib` runs the browser tests as StoryLib.
+- A PR runs them all on both sites, except integration, which runs only when
+  certain files change, and nightly. If Supabase won't start ("Rate exceeded"),
+  `gh run rerun <run> --failed`.
+- Outside services are faked. `USE_REAL_AI=1` uses the real ones, with Gemini
+  for the AI.
+- The tests delete accounts, so they refuse to touch production.
+- After a deliberate change to the connector's output, run
+  `UPDATE_SNAPSHOTS=1 node --test test/contract-snapshots.test.js
+  test/mcp-ebook.test.js` and read the diff.
+- `test/fixtures/storylib-parity.md` ties every StoryLib feature to its test.
 
-## Services
+## 5. Services
 
-- **Vercel:** project `library` (`prj_DFUTXaWVZznuDXqN0qK5g8zIXQVK`), team
-  `team_vHiHvmTEuq6rCYoqBxB3Xgn5`. Domain settings are Em's to change.
-- **Supabase:** project "Library" (`lschyxipktswvmicodij`). Site URL
-  `https://audiolib.io`; redirect list `https://storylib.io/**` and
-  `http://localhost:5173`. Its built-in mailer sends the same neutral sign-in
-  emails for both sites.
-- **Google sign-in:** a Google Cloud OAuth web client. Origins: both sites and
-  `http://localhost:5173`. Redirect:
-  `https://lschyxipktswvmicodij.supabase.co/auth/v1/callback`. Its id and secret
-  are in Supabase, Authentication, Providers.
-- **Email alerts:** `api/alerts-run.js`, daily at 15:00 UTC, through Resend.
-  Replies go to `hello@storylib.io`, which only forwards; storylib.io's MX
-  records at DreamHost serve it and must not be touched.
-- **Catalogues:** Audible, Google Books and OverDrive (Libby). Audible's and
-  OverDrive's are unofficial and could change. The plan name "US Minerva" is
-  read as Audible's Plus catalogue, which is inferred.
-- **Google Analytics tag** in `audiolib.html` and `storylib.html` also verifies
-  both sites in Search Console. Don't remove it.
-- **Search effort** (`app_settings.search_effort` in production) is `low`, for
-  speed.
+| Service | What to know |
+|---|---|
+| **Vercel** | Project `library`, `prj_DFUTXaWVZznuDXqN0qK5g8zIXQVK`; team `team_vHiHvmTEuq6rCYoqBxB3Xgn5` |
+| **Supabase** | Project "Library", `lschyxipktswvmicodij`. Site URL `https://audiolib.io`; also allows `https://storylib.io/**` and `http://localhost:5173` |
+| **Google sign-in** | A Google Cloud web client, for both sites and localhost, returning to `https://lschyxipktswvmicodij.supabase.co/auth/v1/callback` |
+| **Resend** | Sends alerts from both domains. Replies go to `hello@storylib.io` |
+| **DreamHost** | storylib.io's DNS. Its MX records forward `hello@storylib.io`: don't touch them |
+| **Google Analytics** | The tag in `audiolib.html` and `storylib.html` also proves to Search Console that the sites are ours: don't remove it |
 
-## How the connector works
+**Where book data comes from.** Only Google Books has a key and terms for this
+use; the others could change or stop, so every feature needs to cope without
+them.
 
-`https://audiolib.io/api/mcp`, and StoryLib's, let Claude or another assistant
-use one library. To connect: add the address as a custom connector, sign in,
-choose a library. An assistant that can't sign in can send a token made in
-Settings, which also has the steps.
+- **Audible:** audiobooks, prices, narrators, and series for both apps. Its
+  `sequence` is the number on the book; `sort` is only list order. We read the
+  plan name "US Minerva" as "included with membership", which is a guess.
+- **Google Books:** ebooks. Good for titles, covers and page counts, poor for
+  genres and ratings. Genres come from the matching Audible book, ratings from
+  Open Library.
+- **Open Library:** ratings run lower than Audible's, so StoryLib has its own
+  thresholds (`crowd` in `src/kinds/ebook.js`). Its terms rule out using it as
+  the main source.
+- **OverDrive (Libby):** availability. In Libby's web addresses ebooks are
+  `books`; `ebooks` is silently ignored. Its JSON export says which format a
+  loan was; its CSV doesn't.
 
-- **It never calls a model.** The assistant has its own; the server stores and
-  looks things up. `api/_lib/mcp-*.js` must never import `messages-core.js`.
-- **It can only steer.** The server's instructions, the tool descriptions and
-  each answer's `next_step` suggest what to do; nothing makes an assistant
-  comply. That includes the age rule for children's libraries.
-- **One connection, one library.** `api/_lib/mcp-scope.js` is the security
-  boundary, because the server's key bypasses RLS:
-  - every read and write is filtered by the connection's own library, so an id
-    from elsewhere matches nothing
-  - the library id is stamped on inserts last, after the fields are cleaned
-  - only listed tables can be reached
-  - ids are checked and values URL-encoded, as they come from a model. Don't
-    copy `admin-core.js`, which does neither
-- **One exception:** a connection can set the library card code, which the whole
-  account shares.
-- **Tokens** are stored only as SHA-256 hashes, which is enough for 256 random
-  bits. Pasted ones are made in the browser so the server never sees them.
-  `api/_lib/oauth-core.js` is the sign-in, and its header lists its rules.
-  Changing the Supabase secret makes every assistant connect again.
-- **Library text reaches a model,** so descriptions are cut short and personal
-  notes are left out of the taste profile.
-- **No transactions.** A bulk change can stop part-way; each is safe to repeat
-  and answers with the resulting state.
+## 6. How it works
 
-## How imports work
+**Picks** (`src/lib/recommend.js`, `tasteProfile.js`). One taste profile feeds
+both the app and the connector. The model suggests about 15 books; each is
+checked against the catalogue before it is shown, and owned, turned-down and
+blocked ones are dropped. What was shown and what became of it is recorded in
+`recommendation_events` and reported in Admin; change `PROMPT_VERSION` when the
+prompt changes. Production runs at `low` effort (`app_settings.search_effort`)
+for speed: first card in about 16 seconds instead of 28.
 
-`src/lib/importPipeline.js` tries the cheapest way first:
+**Shelves** (`src/lib/shelves.js`) use no AI. A child's or teen's library shows
+only books the catalogue files for that age.
 
-1. **Known exports** (Goodreads, StoryGraph, Audible, Libby) are read by plain
-   code in `src/lib/csv.js`. No AI.
-2. **An unknown layout:** a model sees the header and a few rows, and says which
-   column is which. Plain code then reads every row.
-3. **Broken rows** are sent to a model to repair.
+**Alerts** (`api/alerts-run.js`, daily at 15:00 UTC). At most one email a day per
+site: a wanted book is in, a hold is ready or its wait dropped sharply, a new book
+by a loved author or in a series. Each is recorded before it is sent, so a fault
+can delay an email but not repeat it. Limits are at the top of
+`api/_lib/alerts-core.js`.
 
-Whenever a model was involved, the reader confirms a preview before anything is
-saved. A model can be confidently wrong, and a wrong column spoils a whole
-import.
+**Imports** (`src/lib/importPipeline.js`). Known exports are read by plain code. For
+an unknown layout, a model says what each column means and plain code reads the
+rows; it may also repair broken rows. Whenever a model was involved the reader
+confirms a preview, because a wrong column would spoil the whole import.
+
+**Commissions** are off: one switch, `src/lib/commission.js`.
+
+**The connector** (`/api/mcp`) lets Claude or another assistant use one library.
+People add the address, sign in and choose the library; the steps are in Settings.
+
+- It never calls a model: the assistant has its own. `api/_lib/mcp-*.js` must
+  never import `messages-core.js`.
+- It can suggest what an assistant should do, but not make it. That includes the
+  age rule for children's libraries.
+- `api/_lib/mcp-scope.js` is the security boundary, because the server's key
+  bypasses RLS. Every read and write is limited to the connection's library, the
+  library id is stamped on last, only listed tables are reachable, and ids are
+  checked and values encoded because they come from a model. Don't copy
+  `admin-core.js`, which does neither.
+- One setting reaches beyond the library: the library card, shared by the account.
+- Tokens are stored only as hashes. `api/_lib/oauth-core.js` is the sign-in and
+  lists its own rules. Changing the Supabase secret disconnects everyone.
+- Personal notes never go into the taste profile.
+- A bulk change can stop part-way. Each is safe to repeat.

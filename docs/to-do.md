@@ -1,34 +1,51 @@
 # To-do
 
-**The only list of unfinished work**, for AudioLib and StoryLib. When something
-is finished or dropped, delete it.
+Everything left, for both apps. Delete an item when it is done or dropped.
 
-## Next: finding, measured and redesigned
-- [ ] Discovery measurement (P0-8): record which suggestions are shown, added,
-      turned down or opened, and where in the app. First, so there is a
-      "before" to compare with. Needs a migration.
-- [ ] Pick quality test (P0-9): low against medium search effort. Spends AI
-      budget, so agree the number of runs with Em first.
-- [ ] Three to five readers try the prototype.
-- [ ] The redesigned screens.
+## Next
 
-## Features set aside for later
-- [ ] Installable phone app: home-screen icon, full-screen view
-- [ ] Year in review
-- [ ] Narrator pages, and rating the narration separately
-- [ ] Browser extension that syncs Audible, Libby and Goodreads
-- [ ] Audiobookshelf and Hardcover connectors
+- [ ] **Correct the home page.** Both still promote a free trial
+      (`landing.storeBody` in `src/kinds/*.strings.js`), which has been dropped.
+      `landing.libbyBody` needs its claims about Libby checked: Libby now
+      suggests books too. `landing.mcpOwnership` still says connecting takes a
+      token; people now sign in.
+- [ ] **Discovery redesign.** Discover becomes the front page: one great pick, why
+      it suits you, and the cheapest way to get it. Next step: three to five
+      readers try the prototype.
+- [ ] **Measure discovery before it changes.** Search picks are recorded today
+      (`recommendation_events`). Shelves, automatic picks and opening a book are
+      not. Needs a migration.
+- [ ] **Compare pick quality** at `low` and `medium` effort. Only speed was
+      measured. Costs AI budget, so agree the number of runs with Em.
 
-## Cleanup
-- [ ] Two tables from the old app are still in production, `audiobook_library`
-      and `audiobook_library_backup_20260612`. Check that nothing uses them and
-      that everything was carried over, then ask Em before dropping them.
-- [ ] The Integration check runs on a PR only when certain files change. Add
-      `api/_lib/oauth-core.js` and `api/_lib/alerts-core.js`, which it tests.
+## Later
 
-## Live, but not yet seen working for real
-Tests cover each of these.
+- [ ] **Phone app:** home-screen icon, full screen
+- [ ] **Year in review**
+- [ ] **Narrator pages,** and rating the narration separately
+- [ ] **Import from a screenshot,** which a competitor offers
+- [ ] **Browser extension** that syncs Audible, Libby and Goodreads
+- [ ] **Audiobookshelf and Hardcover connections.** Hardcover could also supply
+      series if Audible's stopped working.
+- [ ] **Branded sign-in emails.** Ready in `supabase/templates/branching/`
+      (`npm run build:auth-templates`). Supabase needs custom SMTP first, which
+      also changes the sender for AudioLib.
+- [ ] **Stronger connector limits:** move the library check into a database
+      function, which would also make bulk changes all-or-nothing.
+
+## Tidy up
+
+- [ ] **Two old tables** in production, `audiobook_library` and
+      `audiobook_library_backup_20260612`. Check nothing uses them and everything
+      was carried over, then ask Em.
+- [ ] **Integration check:** also run it when `api/_lib/oauth-core.js` or
+      `api/_lib/alerts-core.js` changes (`.github/workflows/nightly.yml`).
+
+## Not yet seen working for real
+
+Tested, but watch the first time:
+
 - Connecting from the Claude app by signing in
-- A new-book email
-- An email about a hold's wait dropping
+- A new-book email, and a wait-dropped email
 - Two real library cards
+- The off link, the daily run by itself, and a StoryLib alert
