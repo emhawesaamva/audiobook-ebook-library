@@ -4,11 +4,6 @@ Everything left, for both apps. Delete an item when it is done or dropped.
 
 ## Next
 
-- [ ] **Correct the home page.** Both still promote a free trial
-      (`landing.storeBody` in `src/kinds/*.strings.js`), which has been dropped.
-      `landing.libbyBody` needs its claims about Libby checked: Libby now
-      suggests books too. `landing.mcpOwnership` still says connecting takes a
-      token; people now sign in.
 - [ ] **Discovery redesign.** Discover becomes the front page: one great pick, why
       it suits you, and the cheapest way to get it. Next step: three to five
       readers try the prototype.
