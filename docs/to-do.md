@@ -5,16 +5,25 @@ Everything left, for both apps. Delete an item when it is done or dropped.
 ## Next
 
 - [ ] **Discovery redesign.** Discover becomes the front page: one great pick, why
-      it suits you, and the cheapest way to get it. Next step: three to five
-      readers try the prototype.
-- [ ] **Measure discovery before it changes.** Search picks are recorded today
-      (`recommendation_events`). Shelves, automatic picks and opening a book are
-      not. Needs a migration.
+      it suits you, and the best way we found to get it. The home page headline
+      and link previews already say so. Next step: Em checks real picks on their
+      own library, one favorite and one new find. Costs AI budget, so agree the
+      number of runs with Em.
+- [ ] **Design what's missing,** for Em to approve. First Discover for a reader
+      with no library card.
+- [ ] **Build the pick card** on today's Recommend tab and Holds: the reason, and
+      the best way to get it.
+- [ ] **Record what readers do,** built with the pick card. Search picks are
+      recorded today (`recommendation_events`). Shelves, automatic picks, opening
+      a book and the tap through to Libby or Audible are not. Needs a migration.
 - [ ] **Compare pick quality** at `low` and `medium` effort. Only speed was
       measured. Costs AI budget, so agree the number of runs with Em.
 
 ## Later
 
+- [ ] **Email links add the book as a want.** Clicking a link in an email could
+      put that book on the reader's shelf as a want. Mail scanners follow links
+      too, so the click should open a page that adds it, not add it by itself.
 - [ ] **Phone app:** home-screen icon, full screen
 - [ ] **Year in review**
 - [ ] **Narrator pages,** and rating the narration separately
